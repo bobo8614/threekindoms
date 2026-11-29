@@ -4,6 +4,8 @@
 // Needs python3, Playwright (global @playwright/mcp works) and hd2d-mvp/desktop/node_modules (see tools/serve.py).
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
+import { readFileSync } from 'node:fs';
+import { crc32, deflateRawSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { launchChrome } from '../tools/headless.mjs';
 
@@ -148,4 +150,40 @@ export const cmdRow = (page, act) => page.locator('.dock .acts .cmd', { has: pag
 export async function cmd(page, tab, act, sub) {
   await openCmds(page, tab); await cmdRow(page, act).click();
   if (sub) await page.locator(`.shade .cities .btn[data-k="${sub}"]`).click();
+}
+
+// A 旧版立绘包 (src/artset.js, tools/build_classic_art_pack.mjs) to import in a test: a zip Buffer with every officer but
+// CLASSIC_LEFT_OUT (one drawn after the pack was made), one small WebP standing in for every picture. faces: the mood list to
+// give; drop: paths inside classic-art/ to leave out of the zip though listed (a pack unzipped in part); put: more files
+// ({ path inside the zip: Buffer or string }); top: the folder the pack is in.
+export const CLASSIC_LEFT_OUT = 5;
+export function classicPackFiles({ faces, drop = [], put = {}, top = 'classic-art/' } = {}) {
+  const mvp = fileURLToPath(new URL('..', import.meta.url));
+  const ids = JSON.parse(readFileSync(`${mvp}data/game-data.json`, 'utf8')).officers.map((o) => String(o.id)).filter((id) => id !== String(CLASSIC_LEFT_OUT));
+  faces ??= ids.flatMap((id) => ['calm', 'angry', 'joy', 'grief'].map((m) => `${id}-${m}`));
+  const pic = readFileSync(`${mvp}assets/ai/icon/equip/5.webp`);
+  const files = { 'pack.json': JSON.stringify({ name: '旧版立绘', version: '0.4.4' }), 'portraits/index.json': JSON.stringify(ids),
+    'faces/index.json': JSON.stringify(faces), 'halfbody/index.json': JSON.stringify(ids) };
+  for (const id of ids) { files[`portraits/${id}.webp`] = pic; files[`halfbody/${id}.webp`] = pic; }
+  for (const k of faces) files[`faces/${k}.webp`] = pic;
+  for (const d of drop) delete files[d];
+  const out = Object.fromEntries(Object.entries(files).map(([k, v]) => [`${top}${k}`, Buffer.from(v)]));
+  for (const [k, v] of Object.entries(put)) out[k] = Buffer.from(v);
+  return out;
+}
+// The files as a zip (deflated, as tools/build_classic_art_pack.mjs makes it).
+export function zipOf(files) {
+  const local = [], dir = [];
+  let at = 0;
+  for (const [name, data] of Object.entries(files)) {
+    const n = Buffer.from(name), z = deflateRawSync(data), crc = crc32(data);
+    const head = Buffer.alloc(30); head.writeUInt32LE(0x04034b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(0x800, 6); head.writeUInt16LE(8, 8);
+    head.writeUInt32LE(crc, 14); head.writeUInt32LE(z.length, 18); head.writeUInt32LE(data.length, 22); head.writeUInt16LE(n.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(0x800, 8); c.writeUInt16LE(8, 10);
+    c.writeUInt32LE(crc, 16); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(n.length, 28); c.writeUInt32LE(at, 42);
+    local.push(head, n, z); dir.push(c, n); at += 30 + n.length + z.length;
+  }
+  const d = Buffer.concat(dir), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(dir.length / 2, 8); end.writeUInt16LE(dir.length / 2, 10); end.writeUInt32LE(d.length, 12); end.writeUInt32LE(at, 16);
+  return Buffer.concat([...local, d, end]);
 }

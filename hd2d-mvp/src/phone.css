@@ -487,3 +487,27 @@ body.phone .tq:has(.tq-row.open, .tq-tactics.open) .tq-start { opacity: 0; point
 body.phone .tq-orders:has(.tq-row.open) { z-index: 5; } body.phone .tq-orders .tq-row.open { background: rgba(14, 10, 6, .97); }
 /* the shortest phones (568×320): the cells a little lower, so the five still keep under the top cards */
 @media (max-height: 340px) { body.phone .tq-orders .tq-row:not(.open) .tq-cmd.on, body.phone .tq-orders .tq-fold, body.phone .tq-orders .tq-row.open .tq-kind, body.phone .tq-orders .tq-cmd { min-height: 34px; } }
+
+/* ---------- 片尾 (src/ending.js) ----------
+   A phone held sideways is under ui.css's 720 px, whose stacked ending (frame above, numbers below) is for a narrow window
+   and runs off the bottom of a 360 px screen: here the portrait and its numbers stand side by side, sized to the height. */
+body.phone .end-result, body.phone .end-card { flex-direction: row; justify-content: center; align-items: center; gap: 4vw; padding: 2vh 5vw; }
+body.phone .end-result .end-frame { height: 82vh; }
+body.phone .end-card { inset: 13vh 0 4vh; }
+body.phone .end-card .end-frame { height: 76vh; }
+body.phone :is(.end-result-body, .end-card-body) { width: min(340px, 50vw); }
+body.phone .end-result h2 { font-size: 34px; margin-bottom: 4px; }
+body.phone .end-when { font-size: 14px; }
+body.phone .end-level { font-size: 11px; margin-bottom: 8px; }
+body.phone .end-score { gap: 10px; padding-bottom: 6px; margin-bottom: 6px; }
+body.phone .end-score span { font-size: 14px; }
+body.phone .end-score b { font-size: 40px; }
+body.phone .end-parts { gap: 2px; }
+body.phone .end-part { font-size: 14px; gap: 6px; }
+body.phone .end-part b { font-size: 18px; }
+body.phone .end-part small { font-size: 11px; }
+body.phone .end-hint { margin-top: 6px; font-size: 12px; }
+body.phone .end-card h3 { font-size: 40px; margin: 0 0 6px; }
+body.phone .end-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); padding: 6px 0; gap: 4px 10px; }
+body.phone .end-stats b { font-size: 22px; }
+body.phone .end-heading.small { top: 2vh; font-size: 18px; }

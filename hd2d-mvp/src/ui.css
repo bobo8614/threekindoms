@@ -1452,3 +1452,11 @@ body.picking .record-hints { opacity: .55; }
 .modal .update-auto { display: inline-flex; align-items: center; gap: 6px; min-width: 0; color: var(--ink); cursor: pointer; }
 .update-auto input { accent-color: #d8a050; width: 15px; height: 15px; }
 .update-revert-btn { font-size: 13px; padding: 4px 10px; }
+
+/* 立绘 (src/app.js artDialog): the set in use, the two sets side by side, and the 旧版立绘包's import */
+.modal[aria-label="立绘"] { width: min(560px, 94vw); }
+.art-pick { display: flex; gap: 8px; margin: 0 0 6px; }
+.art-pick .btn { flex: 1; }
+.art-body { min-height: 0; }
+.modal[aria-label="立绘"] .foot { flex-wrap: wrap; }
+.modal[aria-label="立绘"] .foot .art-remove { margin-right: auto; }

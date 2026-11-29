@@ -8,6 +8,7 @@ const { zoomFor, screenZoom, SIZES: UI_SIZES } = require('./uiscale.js');
 const Updater = require('./updater.js');
 const { appendFileSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } = require('node:fs');
 const os = require('node:os');
+const { createHash } = require('node:crypto');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
@@ -110,6 +111,11 @@ const UPDATE_MANIFEST = `${UPDATES_REPO}/-/git/raw/main/desktop-latest.json`, DO
 // A check of this shell (tools/desktop_window_check.cjs) turns them on in an unpackaged run with its own server and keys; a
 // package ignores this.
 const updateTest = (() => { if (app.isPackaged || !process.env.HD2D_UPDATES_TEST) return null; try { return JSON.parse(process.env.HD2D_UPDATES_TEST); } catch { return null; } })();
+// 旧版立绘包 在线下载 (src/artset.js downloadArt): fetched here, not by the page, because CNB refuses any request that carries an
+// Origin, which every fetch from a page does. Only files of the updates repository's Releases, of the size and SHA-256 the page
+// names; the bytes reach the page only once both match. Off where the repository is (the open-source build). A check of this shell
+// (tools/desktop_window_check.cjs) gives its own server's address in an unpackaged run; a package ignores it.
+const DOWNLOAD_FROM = (!app.isPackaged && process.env.HD2D_DOWNLOAD_TEST) || (UPDATES_REPO ? `${UPDATES_REPO}/-/releases/download/` : '');
 const updatesOn = !smokeDir && (baseBuild.updates === 'official' || !!updateTest) && (!!UPDATES_REPO || !!updateTest);
 let updater = null;
 let overlay = { version: null, lookup: () => ({ base: true }) }; // what serve() reads: the package alone until an update is active
@@ -364,6 +370,35 @@ function createWindow() {
   const toggleFullscreen = () => win.setFullScreen(!win.isFullScreen());
   ipcMain.on('desktop:fullscreen', (e) => { if (e.sender === wc) toggleFullscreen(); });
   ipcMain.handle('desktop:is-fullscreen', (e) => e.sender === wc && win.isFullScreen());
+  // 在线下载 (DOWNLOAD_FROM above): one at a time; answers { data } or { error: 'denied' | 'busy' | 'http-NNN' | 'size' | 'hash' |
+  // 'network' | 'cancelled' }, and tells the page how far it has got ('desktop:download-progress', bytes so far and in all).
+  let fetching = null;
+  ipcMain.handle('desktop:download', async (e, spec) => {
+    const { url, size, sha256 } = spec ?? {};
+    if (e.sender !== wc || !DOWNLOAD_FROM || typeof url !== 'string' || !url.startsWith(DOWNLOAD_FROM) || !Number.isInteger(size) || size <= 0
+      || size > 512 << 20 || typeof sha256 !== 'string' || !/^[0-9a-f]{64}$/.test(sha256)) return { error: 'denied' };
+    if (fetching) return { error: 'busy' };
+    const ac = new AbortController(); fetching = ac;
+    try {
+      const res = await net.fetch(url, { signal: ac.signal });
+      if (!res.ok) return { error: `http-${res.status}` };
+      const buf = Buffer.allocUnsafe(size), hash = createHash('sha256');
+      let n = 0, told = 0;
+      for await (const chunk of res.body) {
+        if (n + chunk.length > size) { ac.abort(); return { error: 'size' }; }
+        buf.set(chunk, n); n += chunk.length; hash.update(chunk);
+        if (Date.now() - told > 200 && !wc.isDestroyed()) { told = Date.now(); wc.send('desktop:download-progress', n, size); }
+      }
+      if (n !== size) return { error: 'size' };
+      if (hash.digest('hex') !== sha256) return { error: 'hash' };
+      log(`downloaded ${url} (${size} bytes)`);
+      return { data: buf };
+    } catch (err) {
+      if (!ac.signal.aborted) log(`download ${url}: ${err.message || err}`);
+      return { error: ac.signal.aborted ? 'cancelled' : 'network' };
+    } finally { fetching = null; }
+  });
+  ipcMain.on('desktop:download-cancel', (e) => { if (e.sender === wc) fetching?.abort(); });
   win.on('enter-full-screen', () => wc.send('desktop:fullscreen', true));
   win.on('leave-full-screen', () => wc.send('desktop:fullscreen', false));
   wc.on('before-input-event', (e, input) => {

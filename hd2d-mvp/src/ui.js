@@ -43,6 +43,7 @@ export const setPortraits = (p) => (portraitFiles = p);
 // Painted art is indexed by officer id; an 阿会喃 copy (原版漏洞, core/ahuinan.js) wears 阿会喃's.
 // Every officer has a painted portrait and four expressions (tests/artcoverage.test.mjs);
 // 阿会喃's portrait is only a last resort, never the original pixel art.
+// Which set they come from (the shipped 铁线工笔 one or the player's 旧版立绘包) is src/artset.js's to say.
 const art = artOf; // a pack's officer, or an 阿会喃 copy, shows the officer whose pictures he borrows
 const FALLBACK = 'assets/ai/portraits/0.webp';
 export const portrait = (id) => portraitFiles[art(id)] || portraitFiles[0] || FALLBACK;
@@ -52,21 +53,51 @@ export const portrait = (id) => portraitFiles[art(id)] || portraitFiles[0] || FA
 export const MOODS = { calm: 0, angry: 2, joy: 3, grief: 4 };
 let faceFiles = {};
 export const setFaces = (f) => (faceFiles = f);
+// Waist-up figures: only the 旧版立绘包 has them (its halfbody/, the set the game showed up to 0.4.4). The 铁线工笔 set
+// has none (user's decision, 2026-11-28), so with it this stays empty and the large slots show the calm bust.
+let halfbodyFiles = {};
+export const setHalfbody = (f) => (halfbodyFiles = f);
 // Three framings (F08): every slot uses one of them, so officers line up the same way side by side.
 // - avatar(id, mood): head and shoulders, the expression bust — every small slot (rosters, tables, legend,
 //   result ledgers, battle cards, dialogs).
-// - figure(id): the large slots (ruler select, war unit panel, 白兵 face-off). Since the 铁线工笔 set
-//   (tools/portraits_v2/, 2026-11-28) became the default it is the calm bust: the old waist-up set
-//   (assets/ai/halfbody/, tools/build_halfbody.py) was in the previous style, and none was drawn for the new
-//   one (user's decision), so it is neither loaded nor shipped.
-// - face(id): the portrait, shown whole on the officer card and in the 片尾 frames (src/ending.js).
+// - figure(id): the large slots (ruler select, war unit panel, 白兵 face-off): the waist-up figure where the set has
+//   one (旧版), else the calm bust.
+// - face(id): the portrait, shown whole on the officer card. frame(id): the 片尾's 2:3 frames (src/ending.js), the
+//   waist-up figure where there is one (as up to 0.4.4), else the whole portrait (waist-up in the 铁线工笔 set).
+// Each picture says what it shows (data-art), so a change of set (restyleArt) repaints those already on screen.
+// A picture of the 旧版立绘包 that will not load (its store cleared under the page) shows the shipped one in its place, once.
+let shipped = null;
+export const setShipped = (set) => (shipped = set);
+function srcOf(what, id, { portraits, faces, halfbody }) {
+  const a = art(id), hb = halfbody[a], f = faces[a], p = portraits[a] || portraits[0] || FALLBACK;
+  const mood = (m) => f?.[m] || f?.calm || p;
+  return what === 'portrait' ? p : what === 'frame' ? hb || p : what === 'figure' ? hb || mood('calm') : what.startsWith('mood-') ? mood(what.slice(5)) : null;
+}
+function shippedInstead(e) {
+  const i = e.currentTarget, [what, raw] = i.dataset.art.split(':');
+  const src = shipped && srcOf(what, Number(raw), { ...shipped, halfbody: {} });
+  if (src && i.getAttribute('src') !== src) i.src = src;
+}
+const img = (src, cls, id, what) => h('img', { src, class: `${cls} ai`, alt: name(id), 'data-art': `${what}:${id}`, onerror: shippedInstead });
 export const avatar = (id, mood = 'calm', cls = '') => face(id, `${cls} avatar`, mood);
-export const figure = (id, cls = '') => avatar(id, 'calm', `${cls} figure`);
+export function figure(id, cls = '') {
+  if (halfbodyFiles[art(id)]) return img(halfbodyFiles[art(id)], `${cls} figure`, id, 'figure');
+  return avatar(id, 'calm', `${cls} figure`);
+}
+export const frame = (id, cls = '') => (halfbodyFiles[art(id)] ? img(halfbodyFiles[art(id)], `${cls} figure`, id, 'frame') : face(id, cls, null, 'frame'));
+const moodSrc = (id, mood) => { const f = faceFiles[art(id)]; return f?.[mood] || f?.calm || portrait(id); };
 // face(id) is the officer's portrait; face(id, cls, mood) is the dialog bust with that expression.
-export function face(id, cls = '', mood = null) {
-  if (mood == null) return h('img', { src: portrait(id), class: `${cls} ai`, alt: name(id) });
-  const f = faceFiles[art(id)];
-  return h('img', { src: f?.[mood] || f?.calm || portrait(id), class: `${cls} ai`, alt: name(id) });
+export function face(id, cls = '', mood = null, what = null) {
+  return mood == null ? img(portrait(id), cls, id, what ?? 'portrait') : img(moodSrc(id, mood), cls, id, `mood-${mood}`);
+}
+// After the set changed: every picture on the page shows the new set's (a large slot of the 旧版 set has a waist-up figure
+// where the 铁线工笔 one has the calm bust, so its src is worked out again from what it shows, not swapped by file name).
+export function restyleArt(el = document) {
+  const now = { portraits: portraitFiles, faces: faceFiles, halfbody: halfbodyFiles };
+  for (const i of el.querySelectorAll('img[data-art]')) {
+    const [what, raw] = i.dataset.art.split(':'), src = srcOf(what, Number(raw), now);
+    if (src && i.getAttribute('src') !== src) i.src = src;
+  }
 }
 
 // Modal: build(close) returns content; close(value) resolves. Esc / backdrop click resolves null.

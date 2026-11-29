@@ -54,7 +54,7 @@ if (!process.versions.electron) {
     assert.ok(inside(r.options, r.primary), `the first window is on the screen: ${JSON.stringify(r.options)} in ${JSON.stringify(r.primary)}`);
     assert.ok(r.options.width <= 1600 && r.options.height <= 900 && r.options.minWidth <= r.primary.width && r.options.minHeight <= r.primary.height);
     assert.equal(r.calls.includes('maximize'), r.primary.width < 1600 || r.primary.height < 900, 'maximized only on a screen too small for 1600x900');
-    assert.deepEqual(Object.keys(r.page.desktop).sort(), ['isFullscreen', 'mac', 'onFullscreen', 'onUiZoom', 'quit', 'setLang', 'setUiSize', 'setUnsaved', 'toggleFullscreen', 'updater'], 'what the page is given');
+    assert.deepEqual(Object.keys(r.page.desktop).sort(), ['cancelDownload', 'download', 'isFullscreen', 'mac', 'onFullscreen', 'onUiZoom', 'quit', 'setLang', 'setUiSize', 'setUnsaved', 'toggleFullscreen', 'updater'], 'what the page is given');
     assert.deepEqual(r.page.desktop.updater, { enabled: false, getState: 'function', check: 'function', download: 'function', cancel: 'function', apply: 'function', revert: 'function', setAutoCheck: 'function', openDownloadPage: 'function', onEvent: 'function' },
       'the updater, off in a build that is not the release one');
     assert.equal(r.page.node, 'undefined', 'and nothing of Node');
@@ -98,6 +98,43 @@ if (!process.versions.electron) {
     for (const l of probes) {
       assert.match(l, /frames \d+\/0\.5s, screen \S+, visible, page \d+x\d+ dpr [\d.]+, canvas \d+x\d+, context ok, picture (none|\d+x\d+ lit \d+% mean \d+|error .*)$/, l);
       assert.ok(Number(/frames (\d+)/.exec(l)[1]) > 0, `the page draws: ${l}`);
+    }
+
+    // 系统 → 立绘 → 导入压缩包 (src/artset.js) in this shell, the 0.4.5 one: the file picked, the pictures kept in the page's own
+    // store and shown from it, again after the page is loaded anew. Nothing of the shell is needed, so an online update brings it.
+    {
+      const { execFileSync } = require('node:child_process');
+      const src = path.join(dir, 'pack-src'), ca = path.join(src, 'classic-art'), pic = path.join(desktop, 'app', 'assets', 'ai', 'portraits', '1.webp');
+      for (const d of ['portraits', 'faces', 'halfbody']) mkdirSync(path.join(ca, d), { recursive: true });
+      writeFileSync(path.join(ca, 'pack.json'), JSON.stringify({ name: '旧版立绘', version: '0.4.4' }));
+      writeFileSync(path.join(ca, 'portraits', 'index.json'), '["1","2"]'); writeFileSync(path.join(ca, 'halfbody', 'index.json'), '["1","2"]');
+      writeFileSync(path.join(ca, 'faces', 'index.json'), JSON.stringify(['1', '2'].flatMap((id) => ['calm', 'angry', 'joy', 'grief'].map((m) => `${id}-${m}`))));
+      for (const id of ['1', '2']) for (const f of [`portraits/${id}.webp`, `halfbody/${id}.webp`, ...['calm', 'angry', 'joy', 'grief'].map((m) => `faces/${id}-${m}.webp`)]) cpSync(pic, path.join(ca, f));
+      execFileSync('zip', ['-q', '-r', path.join(dir, 'pack.zip'), 'classic-art'], { cwd: src });
+      r = run('classic-import', { CHECK_ZIP: path.join(dir, 'pack.zip') });
+      assert.match(r.imported, /导入完成，2 位武将已换成旧版立绘/, 'imported in this shell');
+      assert.deepEqual(r.shown, { figure: 'blob', loaded: true }, 'and shown from the page\'s store');
+      assert.deepEqual(r.again, { figure: 'blob', loaded: true, row: '立绘 旧版' }, 'again after the page is loaded anew');
+    }
+
+    // 系统 → 立绘 → 在线下载 (main.js 'desktop:download'): the shell fetches the pack from a stand-in CNB (behind a 302, as CNB's
+    // files are) and hands it to the page only at the size and SHA-256 asked; one outside the Releases address is refused.
+    {
+      const http = require('node:http'), zip = readFileSync(path.join(dir, 'pack.zip'));
+      const server = http.createServer((req, res) => {
+        if (req.url === '/dl/pack.zip') { res.writeHead(302, { location: '/asset/pack.zip' }); return res.end(); }
+        if (req.url === '/asset/pack.zip') { res.writeHead(200); return res.end(zip); }
+        res.writeHead(404); res.end();
+      });
+      await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+      const from = `http://127.0.0.1:${server.address().port}/dl/`;
+      try {
+        r = await runAsync('classic-online', { HD2D_DOWNLOAD_TEST: from, CHECK_SPEC: JSON.stringify({ url: `${from}pack.zip`, name: 'pack.zip', size: zip.length,
+          sha256: require('node:crypto').createHash('sha256').update(zip).digest('hex') }) });
+      } finally { server.close(); }
+      assert.equal(r.button, r.online, '在线下载 offered in this shell where the game names a download address (the open-source mirror has none)');
+      assert.deepEqual(r.refused, { outside: 'denied', wrongHash: 'hash', wrongSize: 'size' });
+      assert.deepEqual(r.got, { officers: 2, figure: 'blob', loaded: true });
     }
 
     r = run('quit');
@@ -354,6 +391,54 @@ app.whenReady().then(async () => {
     await js('window.desktop.toggleFullscreen(); 0'); await wait(4500);
     await js('window.desktop.toggleFullscreen(); 0'); await wait(300);
     report.log = readFileSync(path.join(process.env.CHECK_DIR, 'profile', 'logs', 'startup.log'), 'utf8');
+    win.close();
+  } else if (report.step === 'classic-import') { try {
+    await until(() => js('!!window.__game?.debug'), 60000, 'game');
+    await until(() => js('!!document.querySelector(".sysmenu-btn")'), 60000, 'the 系统 button');
+    await until(() => js('(() => { const r = document.querySelector(".sysmenu-list .art-row"); if (r && r.offsetParent) { r.click(); return true; } document.querySelector(".sysmenu-btn").click(); return false; })()'), 20000, 'the 立绘 row');
+    await until(() => js('!!document.querySelector(\'.modal[aria-label="立绘"] input[data-art-input="zip"]\')'), 10000, 'the 立绘 dialog');
+    wc.debugger.attach('1.3');
+    const { root } = await wc.debugger.sendCommand('DOM.getDocument', { depth: -1, pierce: true });
+    const { nodeId } = await wc.debugger.sendCommand('DOM.querySelector', { nodeId: root.nodeId, selector: '.modal[aria-label="立绘"] input[data-art-input="zip"]' });
+    await wc.debugger.sendCommand('DOM.setFileInputFiles', { nodeId, files: [process.env.CHECK_ZIP] });
+    wc.debugger.detach();
+    await until(() => js('/导入完成|没有导入/.test(document.querySelector(\'.modal[aria-label="立绘"] .update-body\')?.textContent ?? "")'), 30000, 'the import');
+    report.imported = await js('document.querySelector(\'.modal[aria-label="立绘"] .update-body\').textContent');
+    const look = (row) => js(`(async () => {
+      const ui = await import('./src/ui.js'), i = ui.figure(1);
+      const loaded = await new Promise((r) => { if (i.complete && i.naturalWidth) r(true); i.onload = () => r(true); setTimeout(() => r(i.naturalWidth > 0), 5000); });
+      const out = { figure: i.getAttribute('src').startsWith('blob:') ? 'blob' : i.getAttribute('src'), loaded };
+      for (let k = 0; ${row} && k < 40 && !out.row; k++) { const r = document.querySelector('.sysmenu-list .art-row'); if (r?.offsetParent) out.row = r.textContent; else { document.querySelector('.sysmenu-btn')?.click(); await new Promise((r) => setTimeout(r, 500)); } }
+      return out;
+    })()`);
+    report.shown = await look(false);
+    wc.reload(); await new Promise((r) => wc.once('did-finish-load', r));
+    await until(() => js('!!window.__game?.debug'), 60000, 'game again');
+    report.again = await look(true);
+    } catch (err) { report.error = String(err?.stack || err); }
+    win.close();
+  } else if (report.step === 'classic-online') { try {
+    await until(() => js('!!window.__game?.debug'), 60000, 'game');
+    await js('import("./src/artset.js").then((m) => m.removeArt()).then(() => true)'); // the pack of the step before is in this profile
+    await until(() => js('(() => { const r = document.querySelector(".sysmenu-list .art-row"); if (r && r.offsetParent) { r.click(); return true; } document.querySelector(".sysmenu-btn")?.click(); return false; })()'), 20000, 'the 立绘 row');
+    await until(() => js('!!document.querySelector(\'.modal[aria-label="立绘"]\')'), 10000, 'the 立绘 dialog');
+    report.button = await js('[...document.querySelectorAll(\'.modal[aria-label="立绘"] .foot button\')].some((b) => b.textContent === "在线下载")');
+    report.online = await js('import("./src/artset.js").then((m) => !!m.CLASSIC_ONLINE.url)');
+    const spec = JSON.parse(process.env.CHECK_SPEC);
+    report.refused = await js(`(async () => {
+      const s = ${JSON.stringify(spec)}, d = window.desktop;
+      return { outside: (await d.download({ ...s, url: 'https://example.com/pack.zip' })).error,
+        wrongHash: (await d.download({ ...s, sha256: '0'.repeat(64) })).error, wrongSize: (await d.download({ ...s, size: s.size - 1 })).error };
+    })()`);
+    report.got = await js(`(async () => {
+      const m = await import('./src/artset.js'), ui = await import('./src/ui.js');
+      const { officers } = await m.downloadArt(() => {}, ${JSON.stringify(spec)});
+      await m.setArtSet('classic');
+      const i = ui.figure(1);
+      const loaded = await new Promise((r) => { if (i.complete && i.naturalWidth) r(true); i.onload = () => r(true); setTimeout(() => r(i.naturalWidth > 0), 5000); });
+      return { officers, figure: i.getAttribute('src').startsWith('blob:') ? 'blob' : i.getAttribute('src'), loaded };
+    })()`);
+    } catch (err) { report.error = String(err?.stack || err); }
     win.close();
   } else if (report.step === 'quit') await js('window.desktop.setUnsaved(true); window.desktop.quit(); 0');
   else win.close();

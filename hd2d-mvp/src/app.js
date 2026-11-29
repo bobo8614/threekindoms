@@ -36,7 +36,8 @@ import { suspend, peekSuspend, takeSuspend, dropSuspend, withSuspendLock } from 
 import { warFate } from './warreport.js';
 import { setupWar, occupyEmpty, resolveWar, loserQueue, winnerQueue, retreatOptions } from './core/warcore.js';
 import { Field, STRAT_INFO } from './core/field.js';
-import { $, $$, keyName, h, pressable, clear, root, layer, modal, message, toast, banner, officerRow, officerTable, pickOfficers, sliders, confirmBox, face, avatar, figure, portrait, setPortraits, setFaces, blocking } from './ui.js';
+import { $, $$, keyName, h, pressable, clear, root, layer, modal, message, toast, banner, officerRow, officerTable, pickOfficers, sliders, confirmBox, face, avatar, figure, blocking } from './ui.js';
+import { loadArt, classicPack, artSet, setArtSet, importArt, removeArt, artLost, ART_SETS, CLASSIC_ONLINE, onlineArt, nativeApp, downloadArt, cancelDownload } from './artset.js';
 import { MONTH_NAMES, SEASON_OF, WEATHER_OF } from './seasons.js';
 import { ORIGINAL, PACES, paceSpeed, paceLabel, setPace, paced, hold } from './pace.js';
 import { shakeLevel, setShakeLevel, onShake } from './fx.js';
@@ -56,17 +57,13 @@ const json = (url) => fetch(url, { cache: 'no-store' }).then((r) => r.json());
 const optional = (p) => p.catch(() => null);
 // The data pack in play (core/pack.js, ?pack= or the title screen's choice): { pack, errors }, errors when it would not load.
 let packLoad = null;
-const [D, files, portraitList, faceList, titleArt, officerList, duelList, marchList, troopList] = await Promise.all([
-  G.loadWithPack().then((r) => { packLoad = r; return G.data(); }), loadManifest(),
-  optional(json('assets/ai/portraits/index.json')), optional(json('assets/ai/faces/index.json')),
+// Officers' pictures (src/artset.js): the shipped set, or the player's 旧版立绘包 in the desktop window when chosen.
+const [D, files, , titleArt, officerList, duelList, marchList, troopList] = await Promise.all([
+  G.loadWithPack().then((r) => { packLoad = r; return G.data(); }), loadManifest(), loadArt({ desk: !!window.desktop || nativeApp() }),
   fetch('assets/ai/title.webp', { method: 'HEAD' }).then((r) => r.ok, () => false),
   optional(json('assets/ai/sprites/officers/index.json')), optional(json('assets/ai/sprites/duel/index.json')),
   optional(json('assets/ai/sprites/march/index.json')), optional(json('assets/ai/sprites/troops/index.json')),
 ]);
-try { for (const id of portraitList) files.portraits[id] = `assets/ai/portraits/${id}.webp`; } catch {}
-setPortraits(files.portraits);
-// Expression busts, listed as "<id>-<mood>"; officers without them fall back to the original pixel expressions.
-try { const faces = {}; for (const k of faceList) { const [id, mood] = k.split('-'); (faces[id] ||= {})[mood] = `assets/ai/faces/${k}.webp`; } setFaces(faces); } catch {}
 if (titleArt) files.titleArt = 'assets/ai/title.webp';
 const T = terrainTextures();
 const audio = new Audio(files.audio, files.music);
@@ -1041,6 +1038,88 @@ function syncHd2dRow(rows = $$('.hd2d-row')) {
   }
 }
 const hd2dRow = (b) => { b.classList.add('hd2d-row'); syncHd2dRow([b]); return b; };
+// 立绘 (the desktop window's 系统 menu): which set the officers wear, the shipped 铁线工笔 one or the 旧版立绘包 the player has
+// imported here (src/artset.js); every picture on screen changes with it (ui.js restyleArt).
+const artText = () => `立绘 ${ART_SETS[artSet()]}`;
+const ART_TITLE = '武将立绘与表情用哪一套：铁线工笔淡彩（0.4.5 起），或导入的旧版立绘包（0.4.4 及以前，含半身像）';
+const syncArtRows = () => { for (const r of $$('.art-row')) r.textContent = artText(); };
+// The row: in the desktop window; in the Android package where its shell can download the pack (0.4.6 on) or a pack is in.
+const artRowOn = () => !!window.desktop || (nativeApp() && (!!onlineArt() || !!classicPack()));
+function artDialog() {
+  const now = h('p', { class: 'update-now' }), pick = h('div', { class: 'art-pick' }), body = h('div', { class: 'update-body art-body' }), foot = h('div', { class: 'foot' });
+  const zip = h('input', { type: 'file', accept: '.zip,application/zip', hidden: true, 'data-art-input': 'zip' });
+  const dir = h('input', { type: 'file', webkitdirectory: true, hidden: true, 'data-art-input': 'folder' });
+  let busy = false, note = null, close = null;
+  const btn = (text, onclick, cls = '') => h('button', { class: `btn ${cls}`, onclick }, text);
+  // 在线下载 where the shell can fetch the pack (artset.js onlineArt: the 0.4.6 desktop package or APK on); by hand (a zip, an
+  // unzipped folder) in the desktop window, which an older package updated online is left with. The Android package has no
+  // picker for either.
+  const via = onlineArt(), byHand = !!desk;
+  const bar = ([phase, n, total]) => {
+    const k = total ? n / total : 0;
+    return [h('p', { class: 'update-kicker' }, phase === 'download' ? '正在下载旧版立绘…' : '正在导入旧版立绘…'),
+      h('div', { class: 'update-bar', role: 'progressbar', 'aria-valuenow': Math.round(k * 100), 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i', { style: { width: `${(k * 100).toFixed(1)}%` } })),
+      h('p', { class: 'update-size' }, phase === 'download' ? `${mb(n)}／${mb(total)}` : total ? `${n}／${total} 张` : '正在读取…')];
+  };
+  const render = (progress = null) => {
+    const p = classicPack(), set = artSet();
+    now.textContent = `正在使用：${set === 'classic' ? `旧版（${p.name}${p.version ? ` ${p.version}` : ''}）` : '铁线工笔'}`;
+    pick.replaceChildren(...Object.entries(ART_SETS).map(([k, label]) => {
+      const b = btn(label, async () => { await setArtSet(k); note = null; render(); syncArtRows(); }, k === set ? 'primary' : '');
+      b.disabled = busy || (k === 'classic' && !p); b.setAttribute('aria-pressed', String(k === set)); b.dataset.set = k;
+      if (k === 'classic' && !p) b.title = '先导入旧版立绘包';
+      return b;
+    }));
+    body.replaceChildren(...[
+      ...(progress ? bar(progress) : []),
+      !progress && p ? h('p', {}, `已导入「${p.name}」${p.version ? ` ${p.version}` : ''}：${p.officers} 位武将的立绘、表情和半身像，占用 ${mb(p.bytes)}。`) : null,
+      !progress && !p ? h('p', {}, '旧版立绘包是 0.4.4 及以前的武将立绘、喜怒哀乐表情和半身像。'
+        + (via ? `点「在线下载」（${mb(CLASSIC_ONLINE.size)}）直接下载并换上。` : '')
+        + (byHand ? `${via ? '也可以' : ''}下载压缩包后在这里选「导入压缩包」，不用解压；已经解压过的，选「导入文件夹」，再选里面的 classic-art 文件夹。` : '')) : null,
+      note,
+      h('p', { class: 'hint' }, `只记在这台${desk ? '电脑' : '设备'}上，不影响记录。旧版里没有画的武将照常用铁线工笔。`),
+    ].filter(Boolean));
+    foot.replaceChildren(...[
+      p ? btn('删除旧版立绘', async () => {
+        if (!(await confirmBox('删除旧版立绘', `删除已导入的「${p.name}」（${mb(p.bytes)}），换回铁线工笔。之后想用可以重新导入。`))) return;
+        await removeArt().catch(() => {}); note = null; render(); syncArtRows();
+      }, 'art-remove') : null,
+      via && !p && !progress ? btn('在线下载', fetchOnline, 'primary') : null,
+      progress?.[0] === 'download' ? btn('取消下载', () => cancelDownload(), 'art-cancel') : null,
+      byHand ? btn('导入压缩包', () => zip.click()) : null, byHand ? btn('导入文件夹', () => dir.click()) : null, btn('关闭', () => close(null)),
+    ].filter(Boolean));
+    for (const b of foot.querySelectorAll('button')) if (b.textContent !== '关闭' && b.textContent !== '取消下载') b.disabled = busy;
+  };
+  // A pack by hand (take) or online (fetchOnline): the same import, the same 导入完成, the 旧版 put on.
+  const run = async (work) => {
+    busy = true; note = null; render(['import', 0, 0]);
+    try {
+      const { officers } = await work((phase, n, total) => { if (body.isConnected) render([phase, n, total]); });
+      await setArtSet('classic');
+      note = h('p', { class: 'update-kicker' }, `导入完成，${officers} 位武将已换成旧版立绘。随时可以在上面换回工笔。`);
+      if (!body.isConnected) toast(`旧版立绘导入完成（${officers} 位武将），已换成旧版`, 4000);
+    } catch (err) {
+      const stopped = err?.code === 'cancelled';
+      note = h('p', { class: stopped ? 'hint' : 'update-warn' }, stopped ? '已取消下载。' : `没有导入：${err?.message || err}`);
+      if (!body.isConnected && !stopped) toast(`<em>旧版立绘没有导入：${err?.message || err}</em>`, 5000);
+    }
+    busy = false; render(); syncArtRows();
+  };
+  const take = (input) => {
+    const files = [...input.files]; input.value = '';
+    if (files.length && !busy) run((progress) => importArt(files, (n, total) => progress('import', n, total)));
+  };
+  // A phone may be on mobile data: the size is said and asked first there.
+  async function fetchOnline() {
+    if (busy) return;
+    if (!desk && !(await confirmBox('在线下载旧版立绘', `要下载 ${mb(CLASSIC_ONLINE.size)}，建议连上 Wi-Fi 再下。下载后存在这台设备上，可以随时删除。`))) return;
+    run((progress) => downloadArt(progress));
+  }
+  zip.onchange = () => take(zip); dir.onchange = () => take(dir);
+  modal('立绘', (c) => { close = c; return [now, pick, body, foot, zip, dir]; }, { label: '立绘' });
+  render();
+}
+if (artLost()) setTimeout(() => toast('旧版立绘已不在这台电脑上，换回了铁线工笔；可以在「☰ 系统 → 立绘」重新导入', 6000), 2500);
 const SHAKES = [[1, '标准'], [0.4, '减弱'], [0, '关']], shakeText = () => (SHAKES.find(([v]) => v === shakeLevel()) ?? SHAKES[0])[1];
 // 镜头复位 (系统 menu, or C): on the strategy map the city in play (the map's own selection is cleared while an AI war plays), else the ruler's.
 const resetCamera = () => mode?.resetView?.(mode === strategy ? sel ?? g?.factions[g.player]?.city : undefined);
@@ -1280,7 +1359,8 @@ function sysButtons() {
     // The 3D war map's minimap, put away or brought back (M; its own button is the mouse's). A pad has no button left on the war map
     // for it, so the row is here, and only once a pad has been used: the list is at its height at 1024x600 without it.
     warNav && pad.seen && mode === war ? item(() => `小地图 ${warNav.open ? '开' : '关'}`, (b) => { warNav.toggleMini(); b.textContent = `小地图 ${warNav.open ? '开' : '关'}`; }, '收起或显示战场右下角的小地图（M）') : '',
-    hd2dRow(item(hd2dText, toggleHd2d)),
+    // 立绘 (the desktop window's) shares HD-2D's row: the left column is at its height in a 1024x600 window (tests/desktopwindow.test.mjs).
+    artRowOn() ? h('div', { class: 'sysmenu-pair' }, hd2dRow(item(hd2dText, toggleHd2d)), (() => { const r = item(artText, () => { close(); artDialog(); }, ART_TITLE); r.classList.add('art-row'); return r; })()) : hd2dRow(item(hd2dText, toggleHd2d)),
     item(qualityText, (b) => {
       const was = [mapLabel(), nextWarLabel()]; quality.cycle(); syncQualityRows();
       const mapTo = mapLabel() !== was[0] ? mapLabel() : null, warTo = nextWarLabel() !== was[1] ? nextWarLabel() : null;
@@ -2139,7 +2219,7 @@ function officerSheet(id, { live = null, foot = null } = {}) {
   const hp = live?.hp ?? o.hp, soldiers = live?.soldiers ?? o.soldiers;
   const meter = (k, v, max = 100, cls = '') => h('div', { class: `meter ${cls}` }, h('span', {}, k), h('div', { class: 'track' }, h('i', { style: { width: `${Math.max(0, Math.min(100, (100 * v) / max))}%` } })), h('b', {}, max === 100 ? v : `${v}/${max}`));
   return h('div', { class: 'ocard' },
-    h('img', { src: portrait(id), alt: name(id) }),
+    face(id),
     h('div', { class: 'ocard-info' },
       live ? h('h4', { class: 'ocard-name' }, name(id)) : null,
       h('div', { class: 'ocard-tags' },

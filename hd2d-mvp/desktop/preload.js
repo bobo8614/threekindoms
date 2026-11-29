@@ -18,6 +18,14 @@ contextBridge.exposeInMainWorld('desktop', {
   setLang: (lang) => ipcRenderer.send('desktop:lang', String(lang)),
   // 退出游戏: the page has already asked the player, so this closes without asking again.
   quit: () => ipcRenderer.send('desktop:quit'),
+  // 在线下载 (src/artset.js downloadArt; main.js 'desktop:download'): a file of the updates repository's Releases, checked against
+  // { size, sha256 }; answers { data } (its bytes) or { error }. onProgress(done, total) on the way; cancelDownload() stops it.
+  download: (spec, onProgress) => {
+    const f = (_e, done, total) => onProgress?.(done, total);
+    ipcRenderer.on('desktop:download-progress', f);
+    return ipcRenderer.invoke('desktop:download', spec).finally(() => ipcRenderer.removeListener('desktop:download-progress', f));
+  },
+  cancelDownload: () => ipcRenderer.send('desktop:download-cancel'),
   // 更新 (desktop/updater.js; src/app.js updateDialog): enabled only in the release build with its keys. check / download answer
   // the state they end in ({ phase: 'latest' | 'update' | 'ready' | 'shell-required' | 'error' | …, … }); onEvent(f) tells each
   // step on the way (downloading, with done / bytes). apply / revert reload the page and are refused away from the title.
