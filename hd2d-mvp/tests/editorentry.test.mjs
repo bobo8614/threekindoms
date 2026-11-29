@@ -4,6 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url'; // not URL.pathname: that is /C:/… on Windows
 import { startGame, skipIntro, newCampaign } from './game.mjs';
 
 let game, page;
@@ -299,7 +300,7 @@ test('in the Android package 导出 and 导入 use the shell\'s file sheets and 
 const FIX = new URL('../tools/fixtures/packs/test-faction/', import.meta.url);
 const servePack = (ctx) => ctx.route(/\/mods\/test-faction\/[a-z]+\.json$/, (r) => {
   const f = new URL(r.request().url().split('/').pop(), FIX);
-  return fs.existsSync(f) ? r.fulfill({ path: f.pathname, contentType: 'application/json' }) : r.fulfill({ status: 404 });
+  return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
 });
 test('on a data pack the editor sets and keeps 100 in 武力、智力、人德、体力', async () => {
   const p = await game.open('&pack=test-faction', { setup: servePack });

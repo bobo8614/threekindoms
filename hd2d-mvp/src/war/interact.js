@@ -6,7 +6,7 @@ import { CASTLE, ATTACK_COST, MAX_DAY, STRATS, TERRAIN_NAME } from '../core/fiel
 import { name, cityName, factionName, maxHp } from '../core/game.js';
 import { STRATEGY_FX } from '../fx.js';
 import { stage, fresh } from '../commitguard.js';
-import { PHONE } from '../phone.js';
+import { PHONE, phoneTouch } from '../phone.js';
 import { UNTIL_HIT } from '../core/batch.js';
 import { genericArt } from '../core/pack.js';
 
@@ -204,8 +204,9 @@ export function makeInteract(wv) {
     if (!s || s.side !== human || !st.reach?.dist.has(x + ',' + y)) { select(null); return; }
     const spent = st.reach.dist.get(x + ',' + y), path = field.path(st.reach, x, y);
     // Phone: a finger covers the cell it taps, so the first tap only shows the route and what it costs (as a mouse's hover does);
-    // the same cell again, or 确认移动 on his card, moves him. Another gold cell asks about that one instead.
-    if (PHONE && !(asked && asked.x === x && asked.y === y)) { st.moveAsk = { x, y, spent }; st.hoverCell = { x, y }; st.through = null; hot(st.hoverCell); showOptions(); return; }
+    // the same cell again, or 确认移动 on his card, moves him. Another gold cell asks about that one instead. Not with the pad:
+    // its cursor on the cell already shows the route, and A moves at once (phoneTouch).
+    if (phoneTouch() && !(asked && asked.x === x && asked.y === y)) { st.moveAsk = { x, y, spent }; st.hoverCell = { x, y }; st.through = null; hot(st.hoverCell); showOptions(); return; }
     wv.lock(); for (const [px, py] of path) mark(px, py, 'path');
     st.last = { u: s, x: s.x, y: s.y, spent, path, heading: views.get(s).heading.clone() };
     field.move(s, x, y, spent); hud();

@@ -10,7 +10,7 @@
 // When the 战略地图 or the war map runs slowly the game offers the next preset down once, in a corner notice the player can
 // take or ignore; it never switches by itself.
 import { h } from './ui.js';
-import { TOUCH } from './phone.js';
+import { PHONE, TOUCH } from './phone.js';
 
 const HIGH_PIXELS = 3.7e6, MEDIUM_PIXELS = 2.3e6; // 2560×1440 and about 2020×1140: on an M4 a frame is about 4 ms + 4.9 ms per million pixels
 export const PRESETS = {
@@ -72,7 +72,7 @@ export function createQuality({ renderer, post, resize, onChange }) {
     // 高 → 中 → 低 → 高, for the 系统 menu button.
     cycle() { api.set(ORDER[(ORDER.indexOf(level) + 1) % ORDER.length]); },
     // Watches the frame rate while idle() holds (the 战略地图 with nothing open) and, if it averages under
-    // 40 fps over 4 s, offers the next preset down. Asked once per preset; declining stops the offers.
+    // 40 fps (24 on a 30 fps phone) over 4 s, offers the next preset down. Asked once per preset; declining stops the offers.
     watch(idle) {
       if (navigator.webdriver) return; // automated captures and checks stay as they are
       let t0 = 0, n = 0, last = 0, notice = null;
@@ -87,7 +87,7 @@ export function createQuality({ renderer, post, resize, onChange }) {
         const fps = (n * 1000) / (t - t0), next = ORDER[ORDER.indexOf(level) + 1];
         t0 = t; n = 0;
         const asked = store(ASKED);
-        if (fps >= 40 || !next || asked === 'never' || asked === level) return;
+        if (fps >= (PHONE ? 24 : 40) || !next || asked === 'never' || asked === level) return;
         store(ASKED, level);
         const done = (take) => { notice?.remove(); notice = null; if (take) api.set(next); else store(ASKED, 'never'); };
         notice = h('div', { class: 'panel qnotice', role: 'status' },

@@ -6,6 +6,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url'; // not URL.pathname: that is /C:/… on Windows
 import { startGame, newCampaign } from './game.mjs';
 
 const MADE = ['city-capital-japan', 'city-major-japan', 'city-county-japan', 'pass-japan', 'city-capital-korea', 'city-county-korea', 'pass-korea'];
@@ -14,7 +15,7 @@ const fixture = (id) => {
   return async (ctx) => {
     await ctx.route(new RegExp(`/mods/${id}/[a-z]+\\.json$`), (r) => {
       const f = new URL(r.request().url().split('/').pop(), dir);
-      return fs.existsSync(f) ? r.fulfill({ path: f.pathname, contentType: 'application/json' }) : r.fulfill({ status: 404 });
+      return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
     });
   };
 };

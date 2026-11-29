@@ -2,6 +2,8 @@
 // (tools/headless.mjs), one per test file. Tests drive the game through window.__game, as the capture tools do.
 //   node hd2d-mvp/tools/run_all_tests.mjs   (all, in lanes)     node --test hd2d-mvp/tests/pace.test.mjs   (one file)
 // Needs python3, Playwright (global @playwright/mcp works) and hd2d-mvp/desktop/node_modules (see tools/serve.py).
+// On Windows: set PYTHON to a real python.exe (the python3 on PATH there is the Store stub, which starts and serves nothing)
+// and NODE_PATH to the global node_modules that holds playwright (docs/dev/pitfalls, 测试与工具).
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { readFileSync } from 'node:fs';
@@ -20,7 +22,7 @@ const freePort = () => new Promise((resolve, reject) => {
 // that boot too (stored settings, network routes, listeners).
 export async function startGame({ width = 1280, height = 800 } = {}) {
   const port = await freePort(), url = `http://localhost:${port}/hd2d-mvp/?mute`;
-  const server = spawn('python3', ['hd2d-mvp/tools/serve.py', String(port)], { cwd: ROOT, stdio: 'ignore' });
+  const server = spawn(process.env.PYTHON || 'python3', ['hd2d-mvp/tools/serve.py', String(port)], { cwd: ROOT, stdio: 'ignore' });
   for (let i = 0; ; i++) {
     try { if ((await fetch(url)).ok) break; } catch {}
     if (i > 100) { server.kill(); throw new Error(`dev server did not start on ${port}`); }

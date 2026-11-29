@@ -4,6 +4,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url'; // not URL.pathname: that is /C:/… on Windows
 import { startGame, newCampaign } from './game.mjs';
 
 // The sprite files a scene draws from, by folder: duel/<key>, march/<key>, officers/<key>.
@@ -22,7 +23,7 @@ const dir = new URL('../tools/fixtures/packs/test-heroines/', import.meta.url);
 const servePack = async (ctx) => {
   await ctx.route(/\/mods\/test-heroines\/[a-z]+\.json$/, (r) => {
     const f = new URL(r.request().url().split('/').pop(), dir);
-    return fs.existsSync(f) ? r.fulfill({ path: f.pathname, contentType: 'application/json' }) : r.fulfill({ status: 404 });
+    return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
   });
 };
 // As a release package: the list of looks is not there.

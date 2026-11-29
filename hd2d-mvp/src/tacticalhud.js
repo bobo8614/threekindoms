@@ -1,7 +1,7 @@
 // 白兵 command console and battle loop. The player commands one side of a core/tactical.js battle:
 // formation, standing orders per troop type (前进/后退/待机/包围), six tactics, pause / speed / auto,
 // full withdrawal, 挑发 answers and the 单挑 menu (played in its own scene, src/duelview.js). The other side follows the original AI schedule.
-import { PHONE } from './phone.js';
+import { PHONE, phoneTouch } from './phone.js';
 import { h, avatar, figure, keyName } from './ui.js';
 import { COMMANDS, TACTICS, FORMATIONS, KINDS } from './core/tactical.js';
 import { ORIGINAL, paceSpeed } from './pace.js';
@@ -196,16 +196,19 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
   let open = null, openT = 0;
   const unfold = (id) => { open = id; clearTimeout(openT); if (id) openT = setTimeout(() => { if (open === id) { open = null; if (con.isConnected) drawConsole(); } }, 6000); drawConsole(); };
   const arm = (id) => { armed = id; clearTimeout(armT); armT = setTimeout(() => { if (armed === id) { armed = null; if (con.isConnected) drawConsole(); } }, 4500); drawConsole(); };
+  // Phone, on the pad (a handheld's own): an order given folds its row away, and the focus goes back to that row's folded button
+  // (else the redraw's restore takes the nearest control, 全军撤退 under 全军).
+  const padBack = (sel) => { if (document.body.dataset.input === 'pad') con.querySelector(sel)?.focus(); };
   const drawConsole = () => {
     const counts = Object.fromEntries(KINDS.map((k) => [k, battle.live.filter((u) => u.side === hs && u.kind === k).length]));
-    const rows = KINDS.slice().reverse().map((k) => h('div', { class: `tq-row ${counts[k] ? '' : 'none'}${PHONE && open === k ? ' open' : ''}` },
+    const rows = KINDS.slice().reverse().map((k) => h('div', { class: `tq-row ${counts[k] ? '' : 'none'}${PHONE && open === k ? ' open' : ''}`, 'data-kind': k },
       // (phone, unfolded: the name keeps the folded cell's place and width, so a quick second tap there folds it again and never
       // lands on an order)
       h('span', { class: 'tq-kind', onclick: PHONE ? () => unfold(null) : null }, KIND_NAME[k], h('small', {}, k === 'gen' ? '' : `×${counts[k]}`)),
       h('div', { class: 'tq-seg', role: 'radiogroup', 'aria-label': `${KIND_NAME[k]}的将令` }, ...Object.entries(COMMANDS).map(([c, label]) => h('button', {
         class: `tq-cmd ${S.cmd[k] === c ? 'on' : ''}`, role: 'radio', 'aria-checked': S.cmd[k] === c, 'aria-label': label, 'data-k': zh(KIND_NAME[k]), disabled: !counts[k] || auto,
         title: `${label}：${{ advance: '向敌将推进，遇敌即攻', retreat: '向本阵边缘撤出战场', wait: '原地待命，射程内仍会攻击', surround: '包围敌将但不攻击，第4回合起体力低的敌将可能被俘（君主不会被俘）' }[c]}`,
-        onclick: () => { if (PHONE && open !== k) return void unfold(k); S.cmd[k] = c; if (PHONE) unfold(null); else drawConsole(); },
+        onclick: () => { if (PHONE && open !== k) return void unfold(k); S.cmd[k] = c; if (PHONE) { unfold(null); padBack(`.tq-row[data-kind="${k}"] .tq-cmd.on`); } else drawConsole(); },
       }, h('i', {}, CMD_ICON[c]), CMD_SHORT[c])))));
     // 全军待机 / 全军包围: one press gives every troop type the order (the four segments light up to match).
     const ALL = { wait: ['全军待机', '所有兵种原地待命，射程内仍会攻击'], surround: ['全军包围', '所有兵种包围敌将但不攻击，第4回合起体力低的敌将可能被俘（君主不会被俘）'] };
@@ -214,7 +217,7 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
       h('div', { class: 'tq-seg', role: 'group', 'aria-label': '全军的将令' }, ...Object.entries(ALL).map(([c, [label, tip]]) => h('button', {
         class: `tq-cmd tq-allcmd ${KINDS.every((k) => S.cmd[k] === c) ? 'on' : ''}`, 'data-all': c, 'aria-label': label, 'aria-pressed': String(KINDS.every((k) => S.cmd[k] === c)), disabled: auto || battle.over,
         title: `${label}：${tip}${auto ? '\n自动中，由电脑下令' : ''}`,
-        onclick: () => { battle.commandAll(hs, c); log(`<em>${label}！</em>`); if (PHONE) unfold(null); else drawConsole(); },
+        onclick: () => { battle.commandAll(hs, c); log(`<em>${label}！</em>`); if (PHONE) { unfold(null); padBack('.tq-all .tq-fold'); } else drawConsole(); },
       }, h('i', {}, CMD_ICON[c]), CMD_SHORT[c]))));
     // Phone: a tactic's first tap only says what it does and costs (a mouse reads that off the button's tooltip) and the
     // second casts it; 全军撤退 asks the same way. Either lapses after a few seconds or when another is tapped.
@@ -231,7 +234,7 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
       const live = battle.untold(hs, t.id) ? 0 : Math.max(0, (fxHold?.fx ?? S.fx)[t.id] || 0); // ours running: the button wears the rounds left on its corner (not before a cast under 自动 is told)
       if (live && !running) running = [t, live];
       return h('button', { class: `tq-tac ${live ? `live fx-${t.id}` : ''}${PHONE && armed === t.id ? ' armed' : ''}`, disabled: !ok, title: `${TACTIC_TIP[t.id]}\n需战术点${t.cost}${S.tp < t.cost ? `，现有${S.tp}（每场按智力×13÷100给出）` : ''}${live ? `\n生效中，还剩 ${live} 回合` : !battle.canTactic(hs, t.id) ? '\n已有战术生效中' : edge ? '\n将领面朝战场边缘，前方没有落点' : ''}`,
-        onmouseenter: () => aimAt(true), onfocus: () => aimAt(true), onmouseleave: () => aimAt(false), onblur: () => aimAt(false), onclick: () => { if (queued || casting || battle.duel) return; if (PHONE && armed !== t.id) { arm(t.id); unfold('tac'); return; } armed = null; queued = t.id; if (PHONE) open = null; drawConsole(); resume(); } },
+        onmouseenter: () => aimAt(true), onfocus: () => aimAt(true), onmouseleave: () => aimAt(false), onblur: () => aimAt(false), onclick: () => { if (queued || casting || battle.duel) return; if (phoneTouch() && armed !== t.id) { arm(t.id); unfold('tac'); return; } armed = null; queued = t.id; if (PHONE) open = null; drawConsole(); resume(); } },
         h('b', {}, t.name), h('span', {}, t.cost), live ? h('u', { class: 'tq-tac-live', 'aria-label': `生效中，还剩 ${live} 回合` }, `${live}回合`) : null);
     });
     const fold = PHONE ? h('button', { class: `tq-tac tq-tacfold${running ? ` live fx-${running[0].id}` : ''}`, 'aria-expanded': String(open === 'tac'), title: '战术',
@@ -311,7 +314,9 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
     await view.settle?.();
     audio.playBgm('bgm-duel');
     // Cut to the 单挑 scene: the field HUD steps aside and both generals ride in before the face-off panel appears.
-    root.classList.add('dueling'); view.setInsets?.(0, 0);
+    // The console goes inert under it, not only see-through: the pad's focus left on an order would otherwise walk its hidden
+    // buttons (src/pad.js shown() reads an element's own opacity) and their notes stand over the duel.
+    root.classList.add('dueling'); con.inert = true; view.setInsets?.(0, 0);
     await stage.enter(battle, looks);
     // Face-off: a name plate with a live HP bar in each top corner keeps the diorama clear; the order console steps aside.
     // The bar is out of the officer's own 体力 cap (as the 人物志 and war-map bars are), not the 体力 he rode in with,
@@ -379,6 +384,8 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
         // 资料 looks and comes back to this same menu, as in the original: no action and no draw of the dice.
         profiles ? h('button', { class: 'tq-btn dcmd', title: '查看双方资料，不耗行动（8）', 'data-pad': 'x', onclick: () => showProfiles((s) => duel.side[s].hp) }, h('span', {}, '资料', h('kbd', {}, 8)), h('small', {}, '查看双方')) : null)
         : h('div', { class: 'tq-hint' }, t == null ? '' : t === hs ? '自动应战…' : `${name(duel.side[es].id)} 出手…`), toggle());
+      // The pad's focus on 攻击 (or the first it can do) as the menu comes up: it was drawn anew, and the focus went with the old one.
+      if (document.body.dataset.input === 'pad' && t === hs && !dAuto && !acts.contains(document.activeElement)) acts.querySelector('.dcmd.primary:not(:disabled), .dcmd:not(:disabled)')?.focus();
     };
     let pickCmd = null;
     // Handing over while our menu is up answers it with the AI's pick; taking over shows the menu at our next action.
@@ -444,7 +451,7 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
       if (sideOf(r.loot.id) === hs) audio.sfx('sfx-income');
       await message('得到宝物', `${name(r.loot.id)}<br>得到了${e.name}（${e.kind === 'weapon' ? `攻击 ${e.atk}` : `防御 ${e.dfn}`}）`, r.loot.id, sideOf(r.loot.id) === hs ? 'joy' : 'calm');
     }
-    panel.remove(); root.classList.remove('dueling'); setTimeout(frame, 350);
+    panel.remove(); root.classList.remove('dueling'); con.inert = false; setTimeout(frame, 350);
     await stage.view.pullBack();
     await stage.exit();
     await view.play(end, hooks);

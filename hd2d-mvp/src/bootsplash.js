@@ -12,6 +12,9 @@
 // On the web the context waits for a gesture: the splash then holds on its first picture with 「按任意键」, and that press
 // also lets the title's music play at once. Once running, a click or key skips it.
 
+import { PHONE } from './phone.js';
+import { pacer } from './framecap.js';
+
 const CUE = 0.8;                  // splash seconds at which the chime is heard
 const FILE_ONSET = 0.017;         // where the sound starts inside sfx-chime.mp3 (the encoder's lead-in)
 const LEAD = 0.06;                // scheduling margin on the audio clock
@@ -95,8 +98,10 @@ export function bootSplash({ audio }) {
     el.remove(); finish();
   }
 
-  function frame() {
+  const due = pacer();
+  function frame(now) {
     raf = requestAnimationFrame(frame);
+    if (PHONE && !due(now)) return;
     const dpr = Math.min(devicePixelRatio || 1, 2);
     if (W !== innerWidth || H !== innerHeight) {
       W = innerWidth; H = innerHeight; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);

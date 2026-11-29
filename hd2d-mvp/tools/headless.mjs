@@ -34,9 +34,10 @@ export function offlineArgs(url) {
   return ['--no-pings', '--disable-updater-scheduler', `--disable-features=${OFF.join(',')}`, `--host-resolver-rules=MAP * ~NOTFOUND, ${hosts.map((h) => `EXCLUDE ${h}`).join(', ')}`];
 }
 
-// args: extra Chrome switches.
+// args: extra Chrome switches. Metal is the Mac's ANGLE backend; elsewhere Chrome picks its own (D3D11 on Windows).
+const ANGLE = process.platform === 'darwin' ? ['--use-angle=metal'] : [];
 export function launchChrome(url, args = []) {
-  return pw.chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', '--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist', ...offlineArgs(url), ...args] });
+  return pw.chromium.launch({ channel: 'chrome', headless: true, args: ['--mute-audio', ...ANGLE, '--enable-gpu', '--ignore-gpu-blocklist', ...offlineArgs(url), ...args] });
 }
 
 // The game's two web fonts for a page a script writes itself: <link rel="stylesheet" href="${FONTS_CSS}"> and

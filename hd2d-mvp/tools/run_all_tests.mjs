@@ -8,7 +8,7 @@
 // (the complete output); <dir> defaults to a new folder under the system's temp directory, printed at the start.
 // Exit code 0 only when every file passed, first time or on its retry. Measured 2026-11-21 (111 files, 987 tests):
 // about 60 min one file at a time, 37 min with 3 lanes and strategyflat and war still serial; with war in a lane too it took longer, not shorter.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync, appendFileSync, mkdirSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -56,7 +56,10 @@ function run(names, phase, tag = names[0]) {
     });
   });
 }
-function killGroup(child, sig) { try { process.kill(-child.pid, sig); } catch {} }
+// Windows has no process groups to signal: taskkill /T ends the node --test process with the server and Chrome under it.
+function killGroup(child, sig) {
+  try { if (process.platform === 'win32') spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' }); else process.kill(-child.pid, sig); } catch {}
+}
 function stopAll(why) { note(`STOPPED: ${why}`); for (const c of live) killGroup(c, 'SIGKILL'); save(); process.exit(2); }
 setTimeout(() => stopAll(`over ${TOTAL_CAP / 60e3} min in all`), TOTAL_CAP).unref();
 process.on('SIGTERM', () => stopAll('SIGTERM')); process.on('SIGINT', () => stopAll('SIGINT'));

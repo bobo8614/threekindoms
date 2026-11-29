@@ -2,6 +2,8 @@
 // io bridge the rules core (core/game.js run loop) calls for events, AI turns, wars and the player turn.
 // lang.js first: in 繁體 it patches the page's text sinks before any module below writes to them.
 import { zh, toHans, lang, savedLang, setLang, LANGS, rawText } from './lang.js';
+import { viewport } from './viewport.js';
+import { syncHas } from './hasstate.js'; // the state classes phone.css and ui.css select in place of :has() (old Android WebViews)
 import * as THREE from 'three';
 import { CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import { terrainTextures } from './pixel.js';
@@ -26,7 +28,7 @@ import { createWarNav } from './warnav.js';
 import { createWarRoster } from './warroster.js';
 import { loadWarGround } from './warplate.js';
 import { FLAT_INSET } from './warmap2d.js';
-import { PHONE, hint } from './phone.js';
+import { PHONE, phoneTouch, cityFold, hint } from './phone.js';
 import { unitCard } from './warcard.js';
 import * as G from './core/game.js';
 import { genericArt } from './core/pack.js';
@@ -209,9 +211,9 @@ $('#stage').appendChild(renderer.domElement);
   });
 }
 const labels = new CSS2DRenderer(); labels.domElement.className = 'labels'; $('#stage').appendChild(labels.domElement);
-const post = createPost(renderer, new THREE.Scene(), new THREE.PerspectiveCamera());
+const post = createPost(renderer, new THREE.Scene(), new THREE.PerspectiveCamera(), { direct: PHONE });
 // HD-2D 开/关 as left last time (src/prefs.js). Kept while the flat 战略地图 shows the row as 不可用: the 白兵 and 单挑 still use it.
-post.setEnabled(readFlag(PREF.hd2d, true));
+if (!PHONE) post.setEnabled(readFlag(PREF.hd2d, true));
 const toggleHd2d = () => { post.setEnabled(!post.enabled); writeFlag(PREF.hd2d, post.enabled); syncHd2dRow(); };
 // mode starts undefined, not null: until the first setMode() (the boot splash, the title loading) it must not equal war, which is
 // null outside a war, or every `mode === war` check would pass and reach into a missing war map (思念漂泊凛冬@bilibili, D86: a
@@ -263,13 +265,13 @@ function setMode(m) {
 let profileKey = '';
 function setProfile() {
   const k = mode === dview ? 'duel' : mode === tview ? 'skirmish' : mode === strategy ? (document.body.dataset.screen === 'title' ? 'title' : 'strategy') : 'war';
-  if (k !== profileKey) { profileKey = k; post.setProfile(k); }
+  if (k !== profileKey) { profileKey = k; post.setProfile?.(k); }
 }
 let fitPixels = () => {}; // quality.fit, once the presets are up: the 3D canvas's pixel ratio for this window size
 function resize() {
-  const w = innerWidth, hh = innerHeight;
+  const { width: w, height: hh } = viewport;
   fitPixels();
-  renderer.setSize(w, hh); labels.setSize(w, hh); post.setSize(w * renderer.getPixelRatio(), hh * renderer.getPixelRatio());
+  renderer.setSize(w, hh); labels.setSize(w, hh); post.setSize?.(w * renderer.getPixelRatio(), hh * renderer.getPixelRatio());
   for (const m of [strategy, tview, dview, war]) if (m) { m.camera.aspect = w / hh; m.camera.updateProjectionMatrix(); }
 }
 addEventListener('resize', resize);
@@ -422,7 +424,7 @@ function showTip(hit, e) {
 // Below right of the pointer, else the first other corner that stays on screen and clear of the unit's action
 // menu and the unit cards (near the right edge the tip used to squeeze into a column over the 计略 buttons).
 function placeTip(tip, e) {
-  const w = tip.offsetWidth, ht = tip.offsetHeight, vw = innerWidth, vh = innerHeight;
+  const w = tip.offsetWidth, ht = tip.offsetHeight, vw = viewport.width, vh = viewport.height;
   const keep = [...document.querySelectorAll('.unitacts, .unitpanel')].map((el) => el.getBoundingClientRect());
   const spots = [[e.clientX + 16, e.clientY + 12], [e.clientX - 16 - w, e.clientY + 12], [e.clientX + 16, e.clientY - 12 - ht], [e.clientX - 16 - w, e.clientY - 12 - ht]];
   const fits = ([x, y]) => x >= 4 && y >= 4 && x + w <= vw - 4 && y + ht <= vh - 4;
@@ -503,7 +505,7 @@ addEventListener('keydown', (e) => {
   // (the 系统 menu keeps Tab for its buttons)
   if (e.key === 'Tab' && mode === war && war.tactical && !dialogOpen() && !e.target.closest?.('.actpanel') && !$('.sysmenu-list:not([hidden])') && !e.target.closest?.('.sysmenu-list, .sysmenu-btn')) { e.preventDefault(); if (!e.repeat) war.tactical(); }
   if (/^[wasd]$/.test(k)) held.add(k);
-  if (k === 'h' && !hd2dMoot()) toggleHd2d();
+  if (k === 'h' && !PHONE && !hd2dMoot()) toggleHd2d();
   if (k === 'r' && g && document.body.dataset.screen === 'strategy' && !blocking()) roster();
   if (k === 'g' && mode === strategy && document.body.dataset.screen === 'strategy') toggleRoads();
   if (mode === war && k === 'z') war.undo();
@@ -571,6 +573,9 @@ function padBound(zone, k) {
   return scope && [...scope.querySelectorAll(`[data-pad~="${k}"]`)].find((el) => !el.disabled && shown(el)) || null;
 }
 const confirmText = () => `手柄确定键 ${pad.confirm === 'east' ? '右' : '下'}（${padKey('a')}）`;
+// 面键 (an Android pad without the standard mapping, src/pad.js: the AYN Odin 2's own): where the A printed on it is. It shares
+// 确定键's row, as the 系统 menu's left column has no room for one more (tests/desktopwindow.test.mjs; only a phone has such a pad).
+const faceText = () => `面键 A在${pad.face === 'east' ? '右' : '下'}`;
 // A button's label on the pad in hand (Xbox A, PlayStation ✕, Nintendo B…), for text that names it.
 const padKey = (k) => glyphOf(pad.family, pad.confirm === 'east', k);
 // Text naming buttons, as nodes: each button a <kbd data-glyph> showing its painted glyph (its label until they load).
@@ -625,6 +630,8 @@ const pad = createPad({
       if (k === 'view' && mode === war && zone === 'map' && war.tactical && !padBound(zone, 'view')) war.tactical();
       // A short Y on the war map: the enemy's threat range, pinned and unpinned (the 威 button, R held on the keys). The long Y ends the day.
       if (k === 'y' && mode === war && zone === 'map' && !blocking() && !war.st.deploying) pinThreat(!threatPinned); // (not while deploying: Y there is 布阵完成 alone)
+      // A short Y on the phone's 战略地图: the city panel's details (the long one ends the month; RT held zooms, so not RT).
+      if (k === 'y' && PHONE && mode === strategy && g && !mapPick && (zone === 'map' || zone === root()) && $('.citypanel')) phoneCityFold();
       return;
     }
     // A press.
@@ -775,11 +782,30 @@ function padTipFrame(zone) {
   padTip.hidden = false;
   // Beside the menu it is in (left, else right) so it never covers the row the focus goes to next; else under or over the control.
   const r = a.getBoundingClientRect(), m = (a.closest('.sysmenu-list, .panel, .tq-console, .tq-duel-acts') ?? a).getBoundingClientRect(), w = padTip.offsetWidth, ht = padTip.offsetHeight;
-  const midY = Math.max(6, Math.min(innerHeight - ht - 6, r.top + r.height / 2 - ht / 2));
+  const midY = Math.max(6, Math.min(viewport.height - ht - 6, r.top + r.height / 2 - ht / 2));
   let x, y;
-  if (m.left - 10 - w >= 6) { x = m.left - 10 - w; y = midY; } else if (m.right + 10 + w <= innerWidth - 6) { x = m.right + 10; y = midY; }
-  else { x = Math.max(6, Math.min(innerWidth - w - 6, r.left + r.width / 2 - w / 2)); y = r.bottom + 8 + ht <= innerHeight - 6 ? r.bottom + 8 : Math.max(6, r.top - 8 - ht); }
+  if (m.left - 10 - w >= 6) { x = m.left - 10 - w; y = midY; } else if (m.right + 10 + w <= viewport.width - 6) { x = m.right + 10; y = midY; }
+  else if (PHONE) [x, y] = phoneTipAt(zone, a, r, w, ht, midY);
+  else { x = Math.max(6, Math.min(viewport.width - w - 6, r.left + r.width / 2 - w / 2)); y = r.bottom + 8 + ht <= viewport.height - 6 ? r.bottom + 8 : Math.max(6, r.top - 8 - ht); }
   padTip.style.left = `${x}px`; padTip.style.top = `${y}px`;
+}
+// The phone layout (a handheld's own pad, the AYN Odin 2): its menus and the 白兵 console span the screen, so there is no side of
+// the menu to stand by, and under or over the control lay on the next row (the 白兵's 将令 column, 全军撤退). The first place that
+// covers no other control of the zone: right of the control, left, under, over; else under or over as on a desktop. Looked for
+// again only when the focus moves or its control does (it is asked every frame).
+let tipFor = null, tipAt = null;
+function phoneTipAt(zone, a, r, w, ht, midY) {
+  const key = `${Math.round(r.left)},${Math.round(r.top)},${w},${ht},${viewport.width},${viewport.height}`;
+  if (tipFor === a && tipAt?.key === key) return tipAt.at;
+  const cx = Math.max(6, Math.min(viewport.width - w - 6, r.left + r.width / 2 - w / 2));
+  const below = r.bottom + 8, above = r.top - 8 - ht;
+  const fits = ([x, y]) => x >= 6 && y >= 6 && x + w <= viewport.width - 6 && y + ht <= viewport.height - 6;
+  const others = focusables(zone).filter((el) => el !== a).map((el) => el.getBoundingClientRect());
+  const clear = ([x, y]) => others.every((o) => o.right <= x || o.left >= x + w || o.bottom <= y || o.top >= y + ht);
+  const ways = [[r.right + 10, midY], [r.left - 10 - w, midY], [cx, below], [cx, above]];
+  const at = ways.find((p) => fits(p) && clear(p)) ?? [cx, below + ht <= viewport.height - 6 ? below : Math.max(6, above)];
+  tipFor = a; tipAt = { key, at };
+  return at;
 }
 const dist = (el, r) => { const b = el.getBoundingClientRect(); return Math.hypot(b.left + b.width / 2 - r.left - r.width / 2, b.top + b.height / 2 - r.top - r.height / 2); };
 
@@ -792,11 +818,21 @@ function padConfirm(zone) {
   if (isControl(el) && zone.contains(el)) { if (!el.matches('input, select, textarea')) padPress(el); return; }
   focusFirst(zone);
 }
+// The phone's city panel on the pad (a handheld's own, the AYN Odin 2): a finger opens its details by tapping the header, the pad
+// by a short Y on the 战略地图 (its glyph beside 详情; the long Y ends the month). Opened, the focus goes to its officers (A shows one's card, as a tap does); folded
+// again, or B, and the focus goes back to the map.
+function phoneCityFold() {
+  const now = cityFold();
+  const a = document.activeElement;
+  if (now === 'open') { const r = $('.citypanel .roster [tabindex="0"]'); if (r) { r.focus(); cursorShow(); } }
+  else if (a?.closest?.('.citypanel')) { a.blur(); cursorShow(); }
+}
 function padCancel(zone) {
   // In the action panel B is its 返回 (which shows it): one step back each press, as Esc (D32 §5), wherever the focus is.
   if (zone === root() && mode === war && document.activeElement?.closest?.('.actpanel')) { war.cancel?.(); return; }
   // The strategy command list closes first, the focus back on its group; the next B leaves the HUD.
   if (zone === root() && mode === strategy && tabOpen && $('.dock')?.contains(document.activeElement)) { commandDock.close?.({ focus: true }); return; }
+  if (zone === root() && PHONE && document.activeElement?.closest?.('.citypanel')) cityFold('close'); // the phone's city details put away with it
   if (zone === root()) { cmdFocus = null; document.activeElement?.blur?.(); cursorShow(); return; } // out of the HUD, back to the map
   if (zone instanceof Element && zone.matches('.sysmenu-list')) { $('.sysmenu-btn')?.click(); $('.sysmenu-btn')?.blur(); return; }
   if (zone instanceof Element && mapPick?.keep && zone.matches(mapPick.keep)) { focusFirst(mapPick.panel); return; } // 侦察: back to the picker
@@ -862,11 +898,11 @@ function cursorFrame(dt, zone) {
   if (!p) return;
   if (mode === strategy) { padRing.hidden = false; padRing.style.transform = `translate(${p.x}px, ${p.y}px)`; }
   const tip = $('#tip'); if (!tip.hidden) placeTip(tip, { clientX: p.x + (p.cw ?? 0) / 4, clientY: p.y + 14 });
-  const top = mode === war ? ($('.warbar')?.getBoundingClientRect().bottom ?? 0) + 40 : innerHeight * 0.14;
-  const low = mode === war ? Math.min(innerHeight, ...$$('.unitpanel:not(.compare), .wardock').filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().top)) - 40 : innerHeight * 0.72;
+  const top = mode === war ? ($('.warbar')?.getBoundingClientRect().bottom ?? 0) + 40 : viewport.height * 0.14;
+  const low = mode === war ? Math.min(viewport.height, ...$$('.unitpanel:not(.compare), .wardock').filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect().top)) - 40 : viewport.height * 0.72;
   // Faster the further out it is, so a city across the map comes in at once and one at the edge creeps in.
-  const L = innerWidth * 0.14, R = innerWidth * 0.86, out = (v, a, b) => (v < a ? (v - a) : v > b ? (v - b) : 0) / 120;
-  const sx = out(p.off ? innerWidth / 2 : p.x, L, R), sy = out(p.y, top, low);
+  const L = viewport.width * 0.14, R = viewport.width * 0.86, out = (v, a, b) => (v < a ? (v - a) : v > b ? (v - b) : 0) / 120;
+  const sx = out(p.off ? viewport.width / 2 : p.x, L, R), sy = out(p.y, top, low);
   if ((sx || sy) && !drag) { const k = (v) => Math.sign(v) * Math.min(6, 1 + Math.abs(v)); mode.pan?.(sx && k(sx) * dt * 14, sy && k(sy) * dt * 14); }
 }
 function mapConfirm() {
@@ -940,7 +976,7 @@ function logBook() {
 }
 
 // ---------- Frame loop ----------
-// Drawn at most 60 times a second unless 系统 → 帧率 says 不限 (src/framecap.js). The desktop shell keeps timers running
+// Drawn at the cap chosen in 系统 → 帧率 (src/framecap.js). The desktop shell keeps timers running
 // behind other windows (backgroundThrottling off), so a hidden window still moves the game on, 30 times a second, but draws nothing.
 // The title screen (.tt) is opaque over the whole window: the map under it goes on turning but is drawn only once for each scene,
 // window size and 画质, so its shaders, render targets and shadow maps are ready the moment the title goes (as strategyflat.js, which
@@ -975,9 +1011,11 @@ renderer.setAnimationLoop((t) => {
   if (warming) return; // a scene's shaders compiling (prewarm): a frame now would wait for them on the main thread
   if (!document.querySelector('.tt')) warmedUnder = '';
   else if (!coveredFrameDue()) return;
-  const dof = mode.dof?.(); if (dof) post.setDof(dof);
-  mode.camera.updateMatrixWorld();
-  post.setFocus(-focusV.copy(mode.focusPoint()).applyMatrix4(mode.camera.matrixWorldInverse).z);
+  if (!PHONE) {
+    const dof = mode.dof?.(); if (dof) post.setDof(dof);
+    mode.camera.updateMatrixWorld();
+    post.setFocus(-focusV.copy(mode.focusPoint()).applyMatrix4(mode.camera.matrixWorldInverse).z);
+  }
   post.render(); labels.render(mode.scene, mode.camera);
 });
 
@@ -1264,6 +1302,16 @@ function recordLabel(action, inGame) {
 function sysButtons() {
   const list = h('div', { class: 'sysmenu-list', role: 'menu', hidden: true });
   const item = (label, f, title, padPage) => h('button', { class: 'btn', role: 'menuitem', title, 'data-pad-page': padPage, onclick: (e) => { e.stopPropagation(); f(e.currentTarget); } }, label());
+  function confirmRow() {
+    const conf = item(confirmText, (b) => { pad.setConfirm(pad.confirm === 'east' ? 'south' : 'east'); b.textContent = confirmText(); },
+      '手柄上哪个键确定（另一个取消）　下：Xbox／PlayStation 欧美习惯　右：任天堂与日式习惯。默认按手柄型号', '手柄');
+    if (!pad.face) return conf;
+    const face = item(faceText, (b) => {
+      pad.setFace(pad.face === 'east' ? 'south' : 'east'); b.textContent = faceText();
+      requestAnimationFrame(() => requestAnimationFrame(() => { conf.textContent = confirmText(); })); // the pad's family follows on its next read
+    }, '手柄上印着 A 的键在哪：右（任天堂式印字，如 AYN Odin）或下（Xbox 式）。按错了确定、取消和按键图标都会对调；默认按手柄型号', '手柄');
+    return h('div', { class: 'sysmenu-pair' }, conf, face);
+  }
   const recordItem = (action, title) => {
     const label = () => pad.active ? recordLabel(action, !!g && !inWar()) : RECORD_ACTIONS[action] +
       ({ quickSave: ' ' + quickSaveKey, quickLoad: ' F8' }[action] ?? '');
@@ -1346,6 +1394,15 @@ function sysButtons() {
   // A volume: on a phone − and ＋ stand beside the slider (a thumb drags a short slider badly); each is one of its steps.
   const nudge = (d) => (PHONE ? h('button', { class: `btn mini nudge ${d < 0 ? 'less' : 'more'}`, 'aria-label': d < 0 ? '减小' : '增大', onclick: (e) => { e.preventDefault(); e.stopPropagation(); const i = e.currentTarget.parentNode.querySelector('input'); d < 0 ? i.stepDown() : i.stepUp(); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); } }, d < 0 ? '−' : '＋') : null);
   const column = (...groups) => h('div', { class: 'sysmenu-col' }, ...groups);
+  const artRow = () => {
+    const b = item(artText, () => { close(); artDialog(); }, ART_TITLE);
+    b.classList.add('art-row'); return b;
+  };
+  const displayEffectsRow = () => {
+    if (PHONE) return artRowOn() ? artRow() : null;
+    const effects = hd2dRow(item(hd2dText, toggleHd2d));
+    return artRowOn() ? h('div', { class: 'sysmenu-pair' }, effects, artRow()) : effects;
+  };
   const soundRow = () => item(() => `声音 ${audio.muted ? '关' : '开'}`, (b) => { audio.unlock(); audio.setMuted(!audio.muted); b.textContent = `声音 ${audio.muted ? '关' : '开'}`; });
   const trackRow = () => item(() => `曲目 ${audio.sets.find((t) => t.id === audio.set).label}`, (b) => {
     const i = audio.sets.findIndex((t) => t.id === audio.set), next = audio.sets[(i + 1) % audio.sets.length];
@@ -1360,7 +1417,7 @@ function sysButtons() {
     // for it, so the row is here, and only once a pad has been used: the list is at its height at 1024x600 without it.
     warNav && pad.seen && mode === war ? item(() => `小地图 ${warNav.open ? '开' : '关'}`, (b) => { warNav.toggleMini(); b.textContent = `小地图 ${warNav.open ? '开' : '关'}`; }, '收起或显示战场右下角的小地图（M）') : '',
     // 立绘 (the desktop window's) shares HD-2D's row: the left column is at its height in a 1024x600 window (tests/desktopwindow.test.mjs).
-    artRowOn() ? h('div', { class: 'sysmenu-pair' }, hd2dRow(item(hd2dText, toggleHd2d)), (() => { const r = item(artText, () => { close(); artDialog(); }, ART_TITLE); r.classList.add('art-row'); return r; })()) : hd2dRow(item(hd2dText, toggleHd2d)),
+    displayEffectsRow(),
     item(qualityText, (b) => {
       const was = [mapLabel(), nextWarLabel()]; quality.cycle(); syncQualityRows();
       const mapTo = mapLabel() !== was[0] ? mapLabel() : null, warTo = nextWarLabel() !== was[1] ? nextWarLabel() : null;
@@ -1373,7 +1430,7 @@ function sysButtons() {
         toast(now ? (warTo ? `战略地图和战场改用${mapTo}画面，战场从下一场战争起生效` : `战略地图改用${mapTo}画面；${held}`)
           : `正在准备${mapTo}画面，稍后切换；${warTo ? '战场从下一场战争起生效' : held}`, 3500);
       }
-    }, `高：完整效果　中：降低内部分辨率与遮蔽精度，更流畅　低：关闭环境遮蔽，适合核显。${FLAT_RULE}，随即切换。${WAR_RULE}`),
+    }, `${PHONE ? '高：较高的3D分辨率　中：降低3D分辨率　低：降低阴影精度。各档上限均为30帧。' : '高：完整效果　中：降低内部分辨率与遮蔽精度，更流畅　低：关闭环境遮蔽，适合核显。'}${FLAT_RULE}，随即切换。${WAR_RULE}`),
     item(warViewText, () => {
       warView.cycle(); syncQualityRows();
       if (inWar() && nextWarLabel() !== warViewLabel()) toast(`本场仍为${warViewLabel()}战场，下一场战争起为${nextWarLabel()}战场`, 4500);
@@ -1390,11 +1447,10 @@ function sysButtons() {
     h('div', { class: 'sysmenu-pair' },
       item(() => `地图标签 ${labelSizeText()}`, (b) => { cycleLabelSize(); b.textContent = `地图标签 ${labelSizeText()}`; },
         '地图上城名、武将名牌、村落与地形牌，以及白兵部队兵力条的大小　小／标准／大。面板和按钮的文字不变'),
-      item(() => `帧率 ${frameCap.label}`, (b) => { frameCap.toggle(); b.textContent = `帧率 ${frameCap.label}`; },
-        '60：每秒最多绘制60帧，在120Hz等高刷新率屏幕上更省电、风扇更安静　不限：按屏幕刷新率绘制。动作与计时快慢不受影响')),
+      PHONE ? null : item(() => `帧率 ${frameCap.label}`, (b) => { frameCap.toggle(); b.textContent = `帧率 ${frameCap.label}`; },
+        '60：每秒最多绘制60帧（默认）　30 节能：保留当前画质，每秒最多绘制30帧　不限：按屏幕刷新率绘制')),
     // Shown once a pad has been used here: which face button confirms (the other cancels).
-    pad.seen ? item(confirmText, (b) => { pad.setConfirm(pad.confirm === 'east' ? 'south' : 'east'); b.textContent = confirmText(); },
-      '手柄上哪个键确定（另一个取消）　下：Xbox／PlayStation 欧美习惯　右：任天堂与日式习惯。默认按手柄型号', '手柄') : '',
+    pad.seen ? confirmRow() : '',
     ), group('声音',
     // 曲目 shares 声音's row when both music sets are here (the shipped build): with a pad used in a war (小地图 and 确定键 on
     // the left) the column ran 9px past a 1024x600 window (tests/desktopwindow.test.mjs).
@@ -2191,7 +2247,10 @@ function cityPanel(cid) {
   const panel = h('div', { class: 'panel citypanel' },
     h('header', {}, h('h2', {}, cityName(cid)), G.cityOrigName(cid) ? h('span', { class: 'hint origname', title: '「☰ 系统 → 地名」为考据时，城名旁注原版的名字' }, `原版 ${G.cityOrigName(cid)}`) : null, h('span', { class: 'owner', style: { background: colorOf(c.faction) } }, factionName(c.faction)),
       ruler != null && c.officers.includes(ruler) ? h('span', { class: 'hint' }, '君主所在') : null,
-      document.body.classList.contains('scouting') ? h('span', { class: 'tagc scouting-tag' }, '侦察中') : null),
+      document.body.classList.contains('scouting') ? h('span', { class: 'tagc scouting-tag' }, '侦察中') : null,
+      // On the phone ◂ tucks the panel away to a tab on the left edge (src/phone.js, bili_20035525053@bilibili 2026-11-28).
+      PHONE ? h('kbd', { class: 'pad-only city-fold', 'data-glyph': 'y' }) : null, // a short Y folds it open and shut (phoneCityFold)
+      PHONE ? h('button', { class: 'citymin', type: 'button', tabindex: '-1', title: '收起到左边', 'aria-label': '收起城市面板' }, '◂') : null),
     // A rival's numbers wait for 侦察, on the phone too: the map no longer gives his officer count (citytags.js tagHtml).
     showDetail ? cityStats(c) : h('p', { class: 'hint', style: { padding: '8px 14px' } }, '敌方城市。使用「侦察」可查看详细情报。'),
     // 市集 is the original's 商店 (rice and treasure are traded there); its prices are in the 买米 / 卖米 window, and on the tag's
@@ -2531,7 +2590,7 @@ function pickEnemyOfficer(act, from) {
         officerTable(g, c.officers, { onPick: pick(c.id), extra: (id) => [c.officers[0] === id ? '太守' : null, back?.id === id ? '上次' : null].filter(Boolean).join(' ') || null, disabled: (id) => (G.isRuler(g, id) ? '君主' : null) })));
       tree.append(grp);
     }
-    const first = tree.querySelector('.tc[open] > summary') ?? tree.querySelector('.tc:has(summary em) > summary') ?? tree.querySelector('.tc > summary');
+    const first = tree.querySelector('.tc[open] > summary') ?? [...tree.querySelectorAll('.tc')].find((t) => t.querySelector(':scope > summary em'))?.querySelector(':scope > summary') ?? tree.querySelector('.tc > summary');
     first?.setAttribute('data-pad-first', '');
     return [h('p', { class: 'hint' }, `${act === '诱纳' ? '劝诱敌将投奔我军' : '散布流言，降低敌将忠诚'}；忠诚越低越容易成功。点城名展开武将。`, h('span', { class: 'sort-hint' }, '点表头可排序。')), tree,
       h('div', { class: 'foot' },
@@ -3378,15 +3437,16 @@ function actPanel(info, was) {
     // Phone: there is no pointer to hover with, so the first tap on a 计略 tells what it does (and marks the row) and the second picks
     // it; one that cannot be cast is told the same way, with the reason. stratArmed outlives the panel's redraws.
     if (fresh) stratArmed = null;
-    const idle = PHONE ? '点一下计略看说明，再点一次选用' : idle0;
-    const tell = (x) => { if (!x) { info2.textContent = idle; return; } const i = STRAT_INFO[x.id]; info2.replaceChildren(h('b', {}, x.name), `　${i.does}。条件：${i.where}。`, x.usable ? (PHONE ? h('i', { class: 'again' }, '再点一次选用') : '') : h('em', {}, `现在不能用：${x.why || '无法施展'}`)); };
+    const idle = phoneTouch() ? '点一下计略看说明，再点一次选用' : idle0;
+    const tell = (x) => { if (!x) { info2.textContent = idle; return; } const i = STRAT_INFO[x.id]; info2.replaceChildren(h('b', {}, x.name), `　${i.does}。条件：${i.where}。`, x.usable ? (phoneTouch() ? h('i', { class: 'again' }, '再点一次选用') : '') : h('em', {}, `现在不能用：${x.why || '无法施展'}`)); };
     // (the second tap of a quick pair is the pick: it does not pass fresh2, which refuses the second click of a double click)
     const arm = (x, e) => { stratArmed = x.id; for (const b of e.currentTarget.parentNode.children) b.classList.toggle('on', b === e.currentTarget); tell(x); };
     // The row says it short (the foot has the whole reason): no mobility, no target in reach, or his own place.
     const short = (w = '') => (w.startsWith('机动力不足') ? '机动力不足' : w.startsWith('6格内') ? '6格内无合适目标' : w || '无法施展');
     body = h('div', { class: 'ap-body strats', role: 'menu', 'aria-label': '计略', onpointerleave: PHONE ? null : () => tell(null) },
       ...strategies.map((x) => h('button', { class: `btn${PHONE && stratArmed === x.id ? ' on' : ''}${PHONE && !x.usable ? ' off' : ''}`, role: 'menuitem', disabled: !!busy || (!PHONE && !x.usable), 'aria-disabled': PHONE && !x.usable ? 'true' : null, 'data-sid': x.id, title: `${STRAT_INFO[x.id].does}\n条件：${STRAT_INFO[x.id].where}${x.usable ? '' : `\n现在不能用：${x.why || '无法施展'}`}`,
-        onclick: (e) => { if (PHONE && (!x.usable || stratArmed !== x.id)) return arm(x, e); if (PHONE || fresh2(e)) war.chooseStrategy(x.id); }, onfocus: PHONE ? null : () => tell(x), onkeydown: walk },
+        // (a phone's pad picks at once, as a desktop's: phoneTouch; a 计略 it cannot cast only tells why, its row not being greyed there)
+        onclick: (e) => { const taps = phoneTouch(); if ((taps && stratArmed !== x.id) || !x.usable) return arm(x, e); if (taps || fresh2(e)) war.chooseStrategy(x.id); }, onfocus: () => { if (!phoneTouch()) tell(x); }, onkeydown: walk },
       h('span', {}, x.name, x.last ? h('i', { class: 'lasttag' }) : null), h('small', {}, x.cost), x.usable ? null : h('em', {}, short(x.why)))));
     // A greyed button takes no pointer events of its own in every browser, so the list watches the pointer for it.
     tell(PHONE ? strategies.find((x) => x.id === stratArmed) : null);
@@ -3499,6 +3559,7 @@ function nudgeTargets(btn) {
 }
 function placePanel(el = $('.actpanel')) {
   if (!el || !war) return;
+  syncHas(); // the cards' state classes (h-acts, h-actpanel) in place before they are measured, in the same task as the change
   if (PHONE) { for (const k of ['width', 'top', 'height', 'bottom', 'maxHeight']) el.style[k] = ''; return; } // src/phone.css places it
   el.style.width = `${panelWidth()}px`;
   if (war.flat) { el.style.top = ''; el.style.height = ''; el.style.bottom = `${FLAT_INSET.bottom + 4}px`; el.style.maxHeight = `${innerHeight - FLAT_INSET.top - FLAT_INSET.bottom - 12}px`; return; }
@@ -3576,6 +3637,7 @@ function besideUnit(u, acts, label = `${name(u.id)}的命令`, dock = null) {
     const busy = [...(fs?.marks ?? []).map((m) => (m.kind === 'move' || m.kind === 'path' ? { ...tile(war.screenOf(m.x, m.y), 0.7), w: plain } : { ...tile(war.screenOf(m.x, m.y)), w: 1 })),
       ...(fs?.units ?? []).filter((x) => x.visible && x.u !== u).flatMap((x) => stand(war.screenOf(Math.round(x.x), Math.round(x.y))).map((b) => ({ ...b, w: 1 })))];
     const mine = stand(c);
+    syncHas(); // h-acts, h-deploy and the like change the HUD's boxes: in place before they are read (src/hasstate.js)
     const hud = $$('.warbar, .unitpanel, .wardock, .turnpair, .logbox, .sysbtns, .deploybtn, .unitacts, .warroster').filter((e) => e !== el && e.getClientRects().length).map((e) => { const b = e.getBoundingClientRect(); return { x0: b.left, x1: b.right, y0: b.top, y1: b.bottom }; });
     const top = three ? ($('.warbar')?.getBoundingClientRect().bottom ?? 0) + 6 : FLAT_INSET.top + 6, bottom = three ? innerHeight - 8 : innerHeight - FLAT_INSET.bottom - 6;
     const at = (sd, k) => {

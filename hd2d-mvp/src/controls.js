@@ -53,7 +53,7 @@ const KEYS = {
 // No picture: the phone's own buttons are named as they read on screen.
 const TOUCH = {
   通用: [['点一下', '选择、确定；演出中跳过当前一段'], ['单指拖动', '平移镜头'], ['双指捏合', '缩放'], ['双指一起移动', '平移'], ['「返回」「取消」', '退回上一步'], ['「☰ 系统」', '画面、声音、速度、记录与说明']],
-  战略: [['点城市或城名', '选城；命令在右侧「城」「军」「仓」「町」「谋」，记录在「城」里'], ['点城的面板标题', '展开、收起城的详情'], ['「道路」「势力」', '道路总览、势力范围'], ['「人物志」', '查看武将'], ['「结束本月行动」', '结束本月']],
+  战略: [['点城市或城名', '选城；命令在右侧「城」「军」「仓」「町」「谋」，记录在「城」里'], ['点城的面板标题', '展开、收起城的详情；点「◂」把面板收到左边，只留城名，再点城名放回'], ['「道路」「势力」', '道路总览、势力范围'], ['「人物志」', '查看武将'], ['「结束本月行动」', '结束本月']],
   战场: [['点己方武将', '选将，再点金色范围里的一格'], ['再点同一格或「确认移动」', '移动（花费机动力）'], ['点四角红框的敌将', '在左侧确认攻击'], ['计略、攻击', '先点名单里的目标或地图上的格，再点「施展」「进入白兵战」'],
     ['「撤销」', '撤销上一次移动'], ['「威」「地形」', '敌军威胁范围、被遮住的地形'], ['「我军」', '打开我军武将名单，点名字直接选将'], ['「‹」「›」', '上一位、下一位己方武将'], ['「待机·结束本日」', '结束本日']],
   '白兵·单挑': [['点阵形', '选中，再点「部署」上阵'], ['点指令', '下令'], ['点头像', '单挑：查看双方资料']],
@@ -74,7 +74,7 @@ export function controls({ input, touch = false, family, east, label }) {
     const tab = (s) => h('button', { class: `btn ${scene === s ? 'on' : ''}`, 'aria-pressed': scene === s, onclick: () => { scene = s; store.set('hd2d-help-scene', s); draw(); el.querySelector('.ctl-tabs .on')?.focus(); } }, s);
     el.replaceChildren(
       h('div', { class: 'ctl-head' }, h('div', { class: 'ctl-kind' }, touch ? seg('touch', '触屏') : null, seg('keys', '键鼠'), seg('pad', '手柄')), h('div', { class: 'ctl-tabs' }, ...SCENES.map(tab))),
-      kind === 'pad' ? padView(family, east, scene, label) : kind === 'touch' ? touchView(scene) : keysView(scene));
+      kind === 'pad' ? padView(family, east, scene, label, touch) : kind === 'touch' ? touchView(scene) : keysView(scene, touch));
     requestAnimationFrame(() => leaders(el));
   };
   draw();
@@ -88,9 +88,11 @@ function touchView(scene) {
     h('div', { class: 'ctl-keylist' }, ...TOUCH[scene].map(([g, t]) => h('div', { class: 'ctl-key' }, h('b', { class: 'gesture' }, g), h('span', {}, t)))));
 }
 
-function padView(family, east, scene, label) {
+function padView(family, east, scene, label, phone = false) {
   const layout = family === 'ps' ? 'sym' : 'offset', pos = POS[layout];
-  const entries = [...PAD[scene]];
+  let entries = [...PAD[scene]];
+  // The phone layout on a handheld's own pad (the AYN Odin 2): the city's officers are in its details, opened by a short Y.
+  if (phone && scene === '战略') entries = entries.map(([k, t]) => (k === 'y' ? ['y', '短按：展开、收起城的详情（武将名单）；长按：结束本月行动'] : k === 'dpad' ? ['dpad', '命令列表首尾相接，首条推上到末条（如「记录」）'] : [k, t]));
   if (scene === '战略' && recordAction('r3')) entries.push(['r3', '镜头复位']);
   const rows = entries.map(([k, t]) => { const c = cellOf(east, k); return { k, t: scene === '战略' ? RECORD_ACTIONS[recordAction(k)] ?? t : t, c, p: pos[c] }; });
   const side = (left) => rows.filter((r) => (r.p[0] < 0.5) === left).sort((a, b) => a.p[1] - b.p[1])
@@ -107,7 +109,7 @@ function padView(family, east, scene, label) {
 
 // Where the mouse's parts are on its picture, as fractions.
 const MPOS = { left: [0.233, 0.225], right: [0.764, 0.225], wheel: [0.503, 0.217] };
-function keysView(scene) {
+function keysView(scene, phone) {
   const m = MOUSE[scene], call = (part, t, glyphText) => t ? h('div', { class: 'ctl-call', 'data-x': MPOS[part][0], 'data-y': MPOS[part][1] }, h('b', {}, glyphText), h('span', {}, t)) : null;
   return h('div', { class: 'ctl-keys' },
     h('div', { class: 'ctl-pad mouse' },
@@ -115,7 +117,7 @@ function keysView(scene) {
       h('div', { class: 'ctl-fig' }, h('img', { src: 'assets/ai/pad/mouse.webp', alt: '鼠标' })),
       h('div', { class: 'ctl-side right' }, call('wheel', m.wheel, '滚轮'), call('right', m.right, '右键')),
       lines()),
-    h('div', { class: 'ctl-keylist' }, ...KEYS[scene].map(([ks, t]) => h('div', { class: 'ctl-key' }, h('span', { class: 'caps' }, ...ks.map((k) => h('kbd', {}, k))), h('span', {}, t)))));
+    h('div', { class: 'ctl-keylist' }, ...KEYS[scene].filter(([keys]) => !phone || !keys.includes('H')).map(([ks, t]) => h('div', { class: 'ctl-key' }, h('span', { class: 'caps' }, ...ks.map((k) => h('kbd', {}, k))), h('span', {}, t)))));
 }
 
 // A line from each callout's inner edge to its control on the picture.

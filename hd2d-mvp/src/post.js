@@ -162,7 +162,7 @@ export const blurWeight = (z, focus, lens) => {
   return k * (c > 0 ? far : near);
 };
 
-export function createPost(renderer, scene, camera) {
+export function createPost(renderer, scene, camera, { direct = false } = {}) {
   // Quality preset (src/quality.js): ao 'auto' (half size on a Retina canvas) | 'half' | 'off'; msaa; shadowCap,
   // the largest shadow map a scene's sun may use.
   // dense: the screen has ≥1.5 device pixels per CSS pixel (quality.js), though the preset's pixel count may hold the canvas under
@@ -170,6 +170,20 @@ export function createPost(renderer, scene, camera) {
   // fullRatio: the canvas's pixel ratio before the preset's pixel count lowered it. The depth of field's radius is in canvas pixels, so a
   // canvas held under that ratio takes a radius as much smaller and the blur stays as wide on the screen as it was.
   const quality = { ao: 'auto', msaa: true, shadowCap: Infinity, dense: null, fullRatio: null };
+  // Each scene's sun keeps the map size it was built with unless the preset caps it; a resized map is rebuilt.
+  const capShadows = (s) => s?.traverse((o) => {
+    if (!o.isLight || !o.castShadow) return;
+    const size = Math.min(o.userData.shadowSize ??= o.shadow.mapSize.x, quality.shadowCap);
+    if (o.shadow.mapSize.x !== size) { o.shadow.mapSize.set(size, size); o.shadow.map?.dispose(); o.shadow.map = null; }
+  });
+  // Phones draw straight to the screen. Even the desktop's disabled stack copies the scene through full-size targets.
+  if (direct) return {
+    enabled: false,
+    setView(s, c) { scene = s; camera = c; capShadows(scene); },
+    setQuality(q) { quality.shadowCap = q.shadowCap; capShadows(scene); },
+    compile(s, c) { return renderer.compileAsync(s, c); },
+    render() { renderer.render(scene, camera); },
+  };
   const retina = () => quality.dense ?? renderer.getPixelRatio() >= 1.5;
   const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType }));
   // setSize takes device pixels, like every other target here; left at the renderer's ratio the composer would
@@ -224,12 +238,6 @@ export function createPost(renderer, scene, camera) {
     const { strength, far = 1, near = 1 } = lens, { range, ramp } = blurRange(lens, focusDist), held = quality.fullRatio ? Math.min(1, renderer.getPixelRatio() / quality.fullRatio) : 1;
     for (const p of [dofH, dofV]) { p.uniforms.radius.value = enabled ? strength * 3.2 * held : 0; p.uniforms.far.value = far; p.uniforms.near.value = near; p.uniforms.range.value = range; p.uniforms.ramp.value = ramp; }
   };
-  // Each scene's sun keeps the map size it was built with unless the preset caps it; a resized map is rebuilt.
-  const capShadows = (s) => s?.traverse((o) => {
-    if (!o.isLight || !o.castShadow) return;
-    const size = Math.min(o.userData.shadowSize ??= o.shadow.mapSize.x, quality.shadowCap);
-    if (o.shadow.mapSize.x !== size) { o.shadow.mapSize.set(size, size); o.shadow.map?.dispose(); o.shadow.map = null; }
-  });
   const api = {
     setProfile(name) {
       profile = PROFILES[name] || PROFILES.strategy;

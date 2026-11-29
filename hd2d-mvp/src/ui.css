@@ -1,6 +1,7 @@
 /* Colours the 战略地图 changes with the season (body[data-season], below); registered so they can ease as the month turns. */
 @property --panel { syntax: "<color>"; inherits: true; initial-value: rgba(22, 15, 10, .9); }
 @property --lacquer { syntax: "<color>"; inherits: true; initial-value: #1a120c; }
+@property --rule-rgb { syntax: "<number>+"; inherits: true; initial-value: 90 68 40; } /* rgb(var(--rule-rgb) / a), not color-mix(): Chrome 111+ only, see docs/dev/pitfalls/ui-input.md */
 @property --lacquer-95 { syntax: "<color>"; inherits: true; initial-value: rgba(26, 18, 12, .95); }
 @property --lacquer2 { syntax: "<color>"; inherits: true; initial-value: #24180f; }
 @property --gold2 { syntax: "<color>"; inherits: true; initial-value: #8a6a34; }
@@ -15,8 +16,8 @@
 @property --menu-bg { syntax: "<color>"; inherits: true; initial-value: rgba(14, 10, 8, .92); }
 :root {
   /* As their @property values above, for browsers without @property (Safari before 16.4, Firefox before 128). The seasons' rules on body win by inheritance. tests/seasonui.test.mjs keeps the two the same. */
-  --panel: rgba(22, 15, 10, .9); --lacquer: #1a120c; --lacquer-95: rgba(26, 18, 12, .95); --lacquer2: #24180f; --gold2: #8a6a34; --rule: #5a4428; --btn-a: #3a2a1a; --btn-b: #24180f; --btn-hi-a: #4c3820; --btn-hi-b: #2c1e12; --btn-on: #5a3a1c; --tag-bg: #120c08b8; --th-bg: #1e150d; --menu-bg: rgba(14, 10, 8, .92);
-  --ink: #f3e9d2; --dim: #b9aa8c; --gold: #d8b46a; --red: #c8402f; --atk: #5fa8ff; --def: #ff7a62; --good: #8fd46a; --bad: #ff8a70;
+  --panel: rgba(22, 15, 10, .9); --lacquer: #1a120c; --lacquer-95: rgba(26, 18, 12, .95); --lacquer2: #24180f; --gold2: #8a6a34; --rule: #5a4428; --rule-rgb: 90 68 40; --btn-a: #3a2a1a; --btn-b: #24180f; --btn-hi-a: #4c3820; --btn-hi-b: #2c1e12; --btn-on: #5a3a1c; --tag-bg: #120c08b8; --th-bg: #1e150d; --menu-bg: rgba(14, 10, 8, .92);
+  --ink: #f3e9d2; --dim: #b9aa8c; --gold: #d8b46a; --red: #c8402f; --atk: #5fa8ff; --atk-rgb: 95 168 255; --def: #ff7a62; --def-rgb: 255 122 98; --good: #8fd46a; --bad: #ff8a70;
   --serif: "Noto Serif SC", "Songti SC", serif; --brush: "Ma Shan Zheng", "Noto Serif SC", serif;
 }
 /* 繁體 (系统 → 文字, src/lang.js): Ma Shan Zheng has no 繁體 glyphs (選擇、劉備 fell back to the serif mid-word), so the brush
@@ -58,12 +59,12 @@ button { font: inherit; color: var(--ink); cursor: pointer; }
 /* ---------- The 战略地图's UI through the year: 春 willow, 夏 dark jade, 秋 russet, 冬 frost. Still dark lacquer under
    the same ink and gold text, so only the hue moves; the months as the 季节 chip counts them (app.js seasonUi). The war
    and every other screen keep the lacquer of :root. ---------- */
-body[data-screen=strategy][data-season=s0] { --th-bg: #222c16; --panel: rgba(24, 30, 16, .9); --lacquer: #1a2212; --lacquer-95: rgba(26, 34, 18, .95); --lacquer2: #242e18; --gold2: #8f9a4e; --rule: #5a6838; --btn-a: #364422; --btn-b: #242e18; --btn-hi-a: #485a2c; --btn-hi-b: #2c381c; --btn-on: #586e30; --tag-bg: #141a0cb8; --menu-bg: rgba(16, 20, 10, .92); }
-body[data-screen=strategy][data-season=s1] { --th-bg: #122a2c; --panel: rgba(12, 28, 30, .9); --lacquer: #0e2024; --lacquer-95: rgba(14, 32, 36, .95); --lacquer2: #142c30; --gold2: #4f8a80; --rule: #386058; --btn-a: #1e3e40; --btn-b: #142c30; --btn-hi-a: #2a5052; --btn-hi-b: #183438; --btn-on: #33706e; --tag-bg: #0a181ab8; --menu-bg: rgba(8, 18, 20, .92); }
-body[data-screen=strategy][data-season=s2] { --th-bg: #2a1a0a; --panel: rgba(34, 20, 8, .9); --lacquer: #241508; --lacquer-95: rgba(36, 21, 8, .95); --lacquer2: #301c0a; --gold2: #a87830; --rule: #6a4a20; --btn-a: #4a2e12; --btn-b: #301c0a; --btn-hi-a: #5e3c18; --btn-hi-b: #38220e; --btn-on: #80521f; --tag-bg: #1a0e04b8; --menu-bg: rgba(22, 13, 5, .92); }
-body[data-screen=strategy][data-season=s3] { --th-bg: #1a222c; --panel: rgba(20, 26, 34, .9); --lacquer: #141a22; --lacquer-95: rgba(20, 26, 34, .95); --lacquer2: #1c2430; --gold2: #7f93a8; --rule: #4e5e70; --btn-a: #2e3a4a; --btn-b: #1c2430; --btn-hi-a: #3e4c60; --btn-hi-b: #222c3a; --btn-on: #465a74; --tag-bg: #0e131ab8; --menu-bg: rgba(13, 17, 23, .92); }
+body[data-screen=strategy][data-season=s0] { --th-bg: #222c16; --panel: rgba(24, 30, 16, .9); --lacquer: #1a2212; --lacquer-95: rgba(26, 34, 18, .95); --lacquer2: #242e18; --gold2: #8f9a4e; --rule: #5a6838; --rule-rgb: 90 104 56; --btn-a: #364422; --btn-b: #242e18; --btn-hi-a: #485a2c; --btn-hi-b: #2c381c; --btn-on: #586e30; --tag-bg: #141a0cb8; --menu-bg: rgba(16, 20, 10, .92); }
+body[data-screen=strategy][data-season=s1] { --th-bg: #122a2c; --panel: rgba(12, 28, 30, .9); --lacquer: #0e2024; --lacquer-95: rgba(14, 32, 36, .95); --lacquer2: #142c30; --gold2: #4f8a80; --rule: #386058; --rule-rgb: 56 96 88; --btn-a: #1e3e40; --btn-b: #142c30; --btn-hi-a: #2a5052; --btn-hi-b: #183438; --btn-on: #33706e; --tag-bg: #0a181ab8; --menu-bg: rgba(8, 18, 20, .92); }
+body[data-screen=strategy][data-season=s2] { --th-bg: #2a1a0a; --panel: rgba(34, 20, 8, .9); --lacquer: #241508; --lacquer-95: rgba(36, 21, 8, .95); --lacquer2: #301c0a; --gold2: #a87830; --rule: #6a4a20; --rule-rgb: 106 74 32; --btn-a: #4a2e12; --btn-b: #301c0a; --btn-hi-a: #5e3c18; --btn-hi-b: #38220e; --btn-on: #80521f; --tag-bg: #1a0e04b8; --menu-bg: rgba(22, 13, 5, .92); }
+body[data-screen=strategy][data-season=s3] { --th-bg: #1a222c; --panel: rgba(20, 26, 34, .9); --lacquer: #141a22; --lacquer-95: rgba(20, 26, 34, .95); --lacquer2: #1c2430; --gold2: #7f93a8; --rule: #4e5e70; --rule-rgb: 78 94 112; --btn-a: #2e3a4a; --btn-b: #1c2430; --btn-hi-a: #3e4c60; --btn-hi-b: #222c3a; --btn-on: #465a74; --tag-bg: #0e131ab8; --menu-bg: rgba(13, 17, 23, .92); }
 /* Over the map's own 2.5 s turn of the month (strategy.js setSeason); on the body, because the HUD is rebuilt on every change. */
-body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5s, --lacquer2 2.5s, --gold2 2.5s, --rule 2.5s, --btn-a 2.5s, --btn-b 2.5s, --btn-hi-a 2.5s, --btn-hi-b 2.5s, --btn-on 2.5s, --tag-bg 2.5s, --th-bg 2.5s, --menu-bg 2.5s; }
+body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5s, --lacquer2 2.5s, --gold2 2.5s, --rule 2.5s, --rule-rgb 2.5s, --btn-a 2.5s, --btn-b 2.5s, --btn-hi-a 2.5s, --btn-hi-b 2.5s, --btn-on 2.5s, --tag-bg 2.5s, --th-bg 2.5s, --menu-bg 2.5s; }
 
 /* ---------- Title ---------- */
 .title-wrap { position: absolute; inset: 0; z-index: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none;
@@ -119,11 +120,11 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
 .tt-menu .btn { font-size: 20px; padding: 9px 26px; letter-spacing: 8px; background: linear-gradient(#2a1d12e8, #160f09e8); }
 .tt-menu .btn small { display: block; font-size: 14px; letter-spacing: 2px; color: var(--dim); margin-top: 2px; }
 /* With saves in several slots: 继续记录 across the top, 读取记录 and 新的征程 side by side, so the menu stays as tall as two rows. */
-.tt-menu:has(> :nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; min-width: min(440px, calc(100vw - 32px)); }
-.tt-menu:has(> :nth-child(3)) > :first-child { grid-column: 1 / -1; }
+.tt-menu.h-n3 { display: grid; grid-template-columns: 1fr 1fr; min-width: min(440px, calc(100vw - 32px)); }
+.tt-menu.h-n3 > :first-child { grid-column: 1 / -1; }
 /* A suspended battle plus several records: two continue buttons above load / new, still only two rows. */
-.tt-menu:has(> :nth-child(4)) > :first-child { grid-column: auto; }
-.tt-menu:has(> :nth-child(3)) > :not(:first-child) { letter-spacing: 6px; }
+.tt-menu.h-n4 > :first-child { grid-column: auto; }
+.tt-menu.h-n3 > :not(:first-child) { letter-spacing: 6px; }
 .tt-menu .btn:hover:not(:disabled), .tt-menu .btn:focus-visible { box-shadow: inset 0 0 0 1px #00000080, 0 0 24px #f6a03c55; }
 .tt-foot { position: absolute; bottom: 12px; left: 16px; right: 16px; text-align: center; color: var(--dim); text-shadow: 0 1px 2px #000; opacity: 0; transition: opacity .8s; z-index: 3; pointer-events: none; }
 .tt-foot p { margin: 4px 0 0; font-size: 12px; line-height: 1.45; }
@@ -166,7 +167,7 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
 /* --n: rulers in a row (app.js setup: seven, or with a data pack's houses up to ten, then two rows) */
 .rulers { display: grid; grid-template-columns: repeat(var(--n, 7), minmax(0, 150px)); justify-content: center; width: min(100%, calc(var(--n, 7) * 162px - 12px)); gap: 12px; }
 .ruler { position: relative; height: 300px; overflow: hidden; cursor: pointer; transition: transform .18s cubic-bezier(.2,.9,.3,1.2), box-shadow .18s, filter .18s; }
-.rulers:has(.ruler.on) .ruler:not(.on):not(:hover) { filter: brightness(.62) saturate(.7); }
+.rulers.h-picked .ruler:not(.on):not(:hover) { filter: brightness(.62) saturate(.7); }
 .ruler:hover, .ruler.on { transform: translateY(-6px); }
 .ruler::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--c); z-index: 1; }
 .ruler img { width: 100%; height: 230px; object-fit: cover; object-position: 50% 10%; display: block; transition: transform .4s ease; }
@@ -189,7 +190,7 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
 .res { display: flex; gap: 12px; color: var(--dim); font-size: 15px; } .res b { color: var(--ink); font-weight: 600; }
 .res .resg { display: contents; } /* src/phone.css lays the two groups out on a narrow phone */
 .citypanel { top: var(--hud-top, 70px); left: 12px; width: 340px; max-height: calc(100% - 160px); display: flex; flex-direction: column; overflow-y: auto; }
-.citypanel header { padding: 12px 14px 8px; display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 50.2%, transparent); }
+.citypanel header { padding: 12px 14px 8px; display: flex; align-items: baseline; gap: 10px; border-bottom: 1px solid rgb(var(--rule-rgb) / 0.502); }
 .citypanel header h2 { font: 30px var(--brush); letter-spacing: 3px; }
 .citypanel header .owner { font-size: 15px; padding: 1px 8px; border-radius: 2px; color: #fff; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 10px; padding: 8px 14px; font-size: 15px; }
@@ -197,7 +198,7 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
 .facs { padding: 0 14px 8px; display: flex; gap: 6px; flex-wrap: wrap; }
 .facs i { font-style: normal; font-size: 14px; padding: 1px 6px; border: 1px solid var(--gold2); border-radius: 2px; color: var(--gold); }
 .searchnote { margin: 0; padding: 0 14px 8px; }
-.talentnote { margin: 0 8px 8px; padding: 5px 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; line-height: 1.5; border: 1px solid color-mix(in srgb, var(--rule) 40%, transparent); border-radius: 3px; background: #ffffff06; cursor: pointer; transition: background .12s, border-color .12s; }
+.talentnote { margin: 0 8px 8px; padding: 5px 8px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; line-height: 1.5; border: 1px solid rgb(var(--rule-rgb) / 0.4); border-radius: 3px; background: #ffffff06; cursor: pointer; transition: background .12s, border-color .12s; }
 .talentnote:hover, .talentnote:focus-visible { background: #ffffff10; border-color: var(--gold2); outline: none; }
 .talentnote .k { color: var(--gold); font-weight: 600; } .talentnote b { color: var(--ink); font-weight: 600; } .talentnote .bad { color: var(--bad); }
 .talentnote { flex-wrap: nowrap; } .talentnote .parts { flex: 1; display: flex; flex-wrap: wrap; gap: 0 1em; } .talentnote .parts > span { white-space: nowrap; }
@@ -206,7 +207,7 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
 .topbar .tbtns { display: flex; column-gap: inherit; } /* the view buttons wrap together */
 .topbar .roadsbtn.on, .topbar .terrbtn.on { color: #2a1606; background: linear-gradient(#ffe6a0, #e0b860); border-color: #ffe6a0; box-shadow: 0 0 10px #ffd87877; }
 /* 人物志: the whole cast in one sortable table with search and filters. */
-.modal:has(> .wiki) { max-width: min(1060px, 96vw); width: min(1060px, 96vw); }
+.modal.h-wiki { max-width: min(1060px, 96vw); width: min(1060px, 96vw); }
 .wikibar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
 .wikistates .btn { min-width: 0; font-size: 16px; padding: 3px 12px; } .wikistates .btn small { margin-left: 5px; font-size: 12px; color: var(--dim); }
 .wikibar select, .wikibar input { font: inherit; font-size: 15px; background: #0006; color: inherit; border: 1px solid var(--rule); border-radius: 3px; padding: 4px 6px; }
@@ -261,7 +262,7 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
 .cmd-preview.none { display: none; }
 .cmd-preview canvas { display: block; width: 320px; height: 213px; } /* half the 640-wide frame: a pixelated reduction would drop strokes */
 @media (max-height: 640px) { .cmd-preview { display: none; } }
-body:has(.vig-dim) .cmd-preview { display: none; } /* a show is up (from the book's blink on): its picture is not shown twice */
+body.h-vigdim .cmd-preview { display: none; } /* a show is up (from the book's blink on): its picture is not shown twice */
 .hint { font-size: 14px; color: var(--dim); }
 .logbox { top: 70px; right: 12px; width: 300px; max-height: 42vh; overflow-y: auto; padding: 8px 12px; font-size: 14px; }
 .logbox p { margin: 3px 0; border-bottom: 1px dashed #ffffff10; padding-bottom: 3px; } .logbox em { color: var(--bad); font-style: normal; } .logbox strong { color: var(--good); font-weight: 600; }
@@ -272,7 +273,7 @@ body:has(.vig-dim) .cmd-preview { display: none; } /* a show is up (from the boo
 /* The strategy log under the standings, folded to its newest line or whole (app.js toggleLogFold, 阿拉神丁@qq 2026-11-19). */
 .rightcol > .logwrap { position: relative; display: flex; flex-direction: column; min-height: 0; flex: 0 1 auto; }
 .logwrap > .logbox { position: relative; top: auto; right: auto; width: auto; max-height: 42vh; padding-right: 48px; }
-.logwrap:has(> .logbox:empty) { display: none; }
+.logwrap.h-logempty { display: none; }
 .logwrap.folded > .logbox { overflow: hidden; }
 .logwrap.folded > .logbox p:not(:first-of-type) { display: none; }
 .logwrap.folded > .logbox p { border-bottom: 0; padding-bottom: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -332,7 +333,7 @@ body:not([data-input=pad]) .mappick .keep-in kbd { display: none; }
 .otable th.on { color: #ffe2a0; } .otable th.on::after { content: '▼'; font-size: 10px; margin-left: 2px; }
 .otable td { text-align: right; padding: 2px 9px; border-bottom: 1px solid #ffffff0a; white-space: nowrap; }
 .otable td.nm { text-align: left; font-weight: 600; }
-.otable td:has(> .gearcell) { text-align: left; font-size: 14px; } .otable .gearcell .eqi { width: 22px; height: 22px; vertical-align: -6px; margin-right: 4px; object-fit: contain; filter: drop-shadow(0 1px 1px #000a); }
+.otable td.h-gear { text-align: left; font-size: 14px; } .otable .gearcell .eqi { width: 22px; height: 22px; vertical-align: -6px; margin-right: 4px; object-fit: contain; filter: drop-shadow(0 1px 1px #000a); }
 .otable td.nm em { font-style: normal; font-weight: 400; font-size: 14px; color: var(--gold); margin-left: 6px; }
 .otable td.nm em.why { color: var(--dim); }
 .otable td.low { color: var(--bad); }
@@ -373,9 +374,9 @@ body:not([data-input=pad]) .mappick .keep-in kbd { display: none; }
 .modal .foot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 .slots { display: flex; flex-direction: column; gap: 6px; min-width: min(460px, 86vw); }
 /* Keep 取消 visible when the ninth (quick) record makes the list taller than a small window. */
-.modal:has(> .slots) { display: flex; flex-direction: column; overflow: hidden; }
-.modal:has(> .slots) > h3, .modal:has(> .slots) > .foot { flex-shrink: 0; }
-.modal:has(> .slots) > .slots { min-height: 0; overflow-y: auto; }
+.modal.h-slots { display: flex; flex-direction: column; overflow: hidden; }
+.modal.h-slots > h3, .modal.h-slots > .foot { flex-shrink: 0; }
+.modal.h-slots > .slots { min-height: 0; overflow-y: auto; }
 .slots .slot { display: grid; flex: 0 0 auto; grid-template-columns: 4.5em 1fr auto; align-items: baseline; gap: 12px; text-align: left; padding: 8px 14px; }
 .slots .slot b { color: var(--gold); letter-spacing: 2px; } .slots .slot small { color: var(--dim); font-size: 13px; }
 .slots .slot.empty span { color: var(--dim); } .slots .slot.on { box-shadow: inset 0 0 0 1px var(--gold); }
@@ -390,7 +391,7 @@ body:not([data-input=pad]) .mappick .keep-in kbd { display: none; }
 .modal .live { margin: 10px 0 0; padding: 8px 10px; border-left: 2px solid var(--gold2); background: #ffffff08; font-size: 15px; }
 .live b.good { color: var(--good); } .live b.warn { color: #ffd070; } .live b.bad { color: var(--bad); }
 .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 8px; max-height: 46vh; overflow-y: auto; padding: 8px 8px 4px 2px; }
-.pick .off { position: relative; border: 1px solid color-mix(in srgb, var(--rule) 37.6%, transparent); transition: background .12s, border-color .12s; }
+.pick .off { position: relative; border: 1px solid rgb(var(--rule-rgb) / 0.376); transition: background .12s, border-color .12s; }
 .pick .off.on { border-color: #ffd890; background: linear-gradient(90deg, #ffd89030, #ffd89010); box-shadow: inset 0 0 0 1px #ffd89060; }
 .pick .off.on::after { content: '✓'; position: absolute; top: -7px; right: -7px; width: 18px; height: 18px; border-radius: 50%; display: grid; place-items: center; font: 900 13px/1 var(--serif); color: #1a1009; background: #ffd890; box-shadow: 0 0 0 2px #1a120c; }
 .modal .foot { align-items: center; } .modal .foot .count { font-size: 15px; color: var(--gold); }
@@ -461,8 +462,8 @@ body.phone .modal > .help-version { top: 14px; right: 14px; }
 .unitpanel .bar.hp i { background: linear-gradient(#a6e07e, #5f9f3e); }
 .unitpanel dt { white-space: nowrap; }
 .unitpanel dl { display: grid; grid-template-columns: repeat(4, auto 1fr); gap: 1px 6px; margin: 2px 0; font-size: 14px; } .unitpanel dt { color: var(--dim); } .unitpanel dd { margin: 0; white-space: nowrap; }
-@container (max-width: 268px) { body:not(.flat2d) .unitpanel dl { font-size: 12.5px; column-gap: 3px; } } /* the foe's card squeezed beside ours just over 1200 px */
-.unitpanel .gear { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 14px; border-top: 1px solid color-mix(in srgb, var(--rule) 53.3%, transparent); padding-top: 3px; }
+body:not(.flat2d) .unitpanel .info.h-narrow dl { font-size: 12.5px; column-gap: 3px; } /* .info at most 268 px wide (src/hasstate.js; was @container) */ /* the foe's card squeezed beside ours just over 1200 px */
+.unitpanel .gear { display: flex; flex-wrap: wrap; gap: 0 16px; font-size: 14px; border-top: 1px solid rgb(var(--rule-rgb) / 0.533); padding-top: 3px; }
 .unitpanel .gear.flash { animation: gearFlash .6s ease-out; }
 @keyframes gearFlash { 0% { background: #ffe08a66; box-shadow: 0 0 12px #ffe08a; } 100% { background: transparent; box-shadow: none; } }
 .unitpanel .gear .eqi { width: 28px; height: 28px; vertical-align: -9px; margin-right: 4px; object-fit: contain; }
@@ -487,7 +488,7 @@ body.phone .modal > .help-version { top: 14px; right: 14px; }
    and the numbers show only for the selected or hovered general, or while Alt is held, so the tags stay
    lighter than the figures they name and neighbours' tags do not stack into each other (N09, A2). */
 .tag { text-align: center; font-size: calc(13px * var(--label-k, 1)); text-shadow: 0 1px 2px #000; min-width: 44px; padding: 0 5px 2px; border-radius: 3px; background: #120c08a8;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--atk) 55%, transparent); }
+  box-shadow: 0 0 0 1px rgb(var(--atk-rgb) / 0.55); }
 .tag { position: relative; transition: opacity .15s; }
 /* The 3D war map's minimap and the markers for generals outside the picture (src/warnav.js). On <body>, under the dialogs. */
 .warmini { position: fixed; right: 12px; bottom: 122px; z-index: 10; padding: 4px; border: 1px solid #6b5630; border-radius: 4px; background: rgba(20, 14, 8, .82); box-shadow: 0 2px 8px #0008; }
@@ -538,7 +539,7 @@ body.cine .warmini, body.cine .waredges, body.cine .warroster, body.scenic .warm
 /* What the hovered route costs, over the cell it ends on (src/war/overlay.js). */
 .route-cost { padding: 0 7px 1px; border: 1px solid #c8a45a; border-radius: 3px; background: rgba(24, 16, 8, .88); color: #ffd75a; font: 15px/1.3 "Noto Serif SC", serif; white-space: nowrap; pointer-events: none; text-shadow: 0 1px 2px #000; }
 .route-cost b { font-weight: 700; }
-.tag.defender { box-shadow: 0 0 0 1px color-mix(in srgb, var(--def) 55%, transparent); }
+.tag.defender { box-shadow: 0 0 0 1px rgb(var(--def-rgb) / 0.55); }
 .tag b { display: block; font-size: calc(13px * var(--label-k, 1)); line-height: 1.2; white-space: nowrap; }
 .tag i, .tag u { display: block; height: 3px; margin: 1px 0 0; border-radius: 2px; box-shadow: 0 0 0 1px #000; background: linear-gradient(90deg, var(--atk) var(--w), rgba(0,0,0,.6) var(--w)); }
 .tag.defender i { background: linear-gradient(90deg, var(--def) var(--w), rgba(0,0,0,.6) var(--w)); }
@@ -663,10 +664,10 @@ body[data-screen="war"] .sysbtns { --sys-top: 64px; right: auto; left: 12px; ali
 @media (max-width: 1100px) { .legend { display: none; } .deploybtn { bottom: auto; top: 96px; } }
 
 /* ===================== 白兵 tactical console ===================== */
-.tq { --tq-gold: #e6c27a; --tq-gold2: #8c6a33; --tq-glass: rgba(18, 12, 8, .72); --tq-line: rgba(230, 194, 122, .35);
-  --tq-me: #6ab8ff; --tq-foe: #ff8a70; --tq-me-dk: #4a81b3; --tq-foe-dk: #b3614e; position: fixed; inset: 0; z-index: 14; pointer-events: none; font-family: var(--serif); color: var(--ink); }
+.tq { --tq-gold: #e6c27a; --tq-gold-rgb: 230 194 122; --tq-gold2: #8c6a33; --tq-glass: rgba(18, 12, 8, .72); --tq-line: rgba(230, 194, 122, .35);
+  --tq-me: #6ab8ff; --tq-me-rgb: 106 184 255; --tq-me-lt45: #bcdfff; --tq-foe: #ff8a70; --tq-foe-rgb: 255 138 112; --tq-foe-lt45: #ffcabf; --tq-me-dk: #4a81b3; --tq-foe-dk: #b3614e; position: fixed; inset: 0; z-index: 14; pointer-events: none; font-family: var(--serif); color: var(--ink); }
 .tq > * { pointer-events: auto; }
-.tq[data-side=defender] { --tq-me: #ff8a70; --tq-foe: #6ab8ff; --tq-me-dk: #b3614e; --tq-foe-dk: #4a81b3; }
+.tq[data-side=defender] { --tq-me: #ff8a70; --tq-me-rgb: 255 138 112; --tq-me-lt45: #ffcabf; --tq-foe: #6ab8ff; --tq-foe-rgb: 106 184 255; --tq-foe-lt45: #bcdfff; --tq-me-dk: #b3614e; --tq-foe-dk: #4a81b3; }
 /* --tq-*-dk: the side colours at 70% over black, worked out here: color-mix() in a background leaves the bar empty on
    an Android WebView older than Chrome 111. */
 .tq-kicker { font: 600 14px var(--serif); letter-spacing: .5em; color: var(--tq-gold); text-transform: uppercase; opacity: .85; }
@@ -726,13 +727,13 @@ body[data-screen="war"] .sysbtns { --sys-top: 64px; right: auto; left: 12px; ali
 .tq-card.r .tq-face { order: 2; } .tq-card.r .tq-info { order: 1; }
 .tq-face { width: 84px; height: 104px; border-radius: 10px; overflow: hidden; position: relative; box-shadow: 0 0 0 1px var(--tq-gold2), 0 0 0 3px rgba(0,0,0,.6); }
 button.tq-face { padding: 0; border: 0; background: none; cursor: pointer; display: block; transition: box-shadow .15s, transform .15s; }
-button.tq-face:hover, button.tq-face:focus-visible { outline: none; transform: translateY(-1px); box-shadow: 0 0 0 2px var(--tq-gold), 0 0 16px color-mix(in srgb, var(--tq-gold) 45%, transparent); }
+button.tq-face:hover, button.tq-face:focus-visible { outline: none; transform: translateY(-1px); box-shadow: 0 0 0 2px var(--tq-gold), 0 0 16px rgb(var(--tq-gold-rgb) / 0.45); }
 /* A dialog opened over the 白兵 / 单挑 (资料) stands above its HUD. */
-body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
+body.h-tq #ui-top.h-shade { z-index: 15; }
 .tq-face img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%; display: block; }
-.tq-card.me .tq-face { box-shadow: 0 0 0 1px var(--tq-me), 0 0 18px color-mix(in srgb, var(--tq-me) 40%, transparent); }
+.tq-card.me .tq-face { box-shadow: 0 0 0 1px var(--tq-me), 0 0 18px rgb(var(--tq-me-rgb) / 0.4); }
 .tq-name { font: 26px/1.1 var(--brush); letter-spacing: .08em; color: #fff3d6; }
-.tq-card.me .tq-name { color: color-mix(in srgb, var(--tq-me) 45%, #fff); } .tq-card.foe .tq-name { color: color-mix(in srgb, var(--tq-foe) 45%, #fff); }
+.tq-card.me .tq-name { color: var(--tq-me-lt45); } .tq-card.foe .tq-name { color: var(--tq-foe-lt45); }
 .tq-name small { font: 14px var(--serif); color: var(--dim); margin-left: 8px; letter-spacing: .05em; }
 .tq-bar { position: relative; height: 16px; font-size: 13px; line-height: 16px; margin-top: 6px; border-radius: 8px; background: rgba(0,0,0,.45); overflow: hidden; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
 .tq-bar i { position: absolute; inset: 0 auto 0 0; border-radius: 8px; transition: width .6s cubic-bezier(.2,.9,.3,1); }
@@ -758,14 +759,14 @@ body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
 /* the tactic's colour wherever it is worn (a running tactic's button and its corner, the 3D tags); the effect tags read theirs
    from the scoped rules after it, which outweigh .tq-fx span's default (4c309b25 had scoped this line too: the running
    buttons lost their colour) */
-.fx-bind { --fx: #c070ff; } .fx-xbow { --fx: #7ad0ff; } .fx-fire { --fx: #ff8a30; } .fx-morale { --fx: #ffe070; }
-.tq-fx .fx-bind { --fx: #c070ff; --fx-bg: rgba(65, 40, 81, .68); } .tq-fx .fx-xbow { --fx: #7ad0ff; --fx-bg: rgba(44, 68, 81, .68); } .tq-fx .fx-fire { --fx: #ff8a30; --fx-bg: rgba(83, 48, 20, .68); } .tq-fx .fx-morale { --fx: #ffe070; --fx-bg: rgba(83, 73, 39, .68); }
+.fx-bind { --fx: #c070ff; --fx-rgb: 192 112 255; --fx-lt30: #ecd4ff; --fx-lt45: #e3bfff; } .fx-xbow { --fx: #7ad0ff; --fx-rgb: 122 208 255; --fx-lt30: #d7f1ff; --fx-lt45: #c3eaff; } .fx-fire { --fx: #ff8a30; --fx-rgb: 255 138 48; --fx-lt30: #ffdcc1; --fx-lt45: #ffcaa2; } .fx-morale { --fx: #ffe070; --fx-rgb: 255 224 112; --fx-lt30: #fff6d4; --fx-lt45: #fff1bf; }
+.tq-fx .fx-bind { --fx: #c070ff; --fx-rgb: 192 112 255; --fx-lt30: #ecd4ff; --fx-lt45: #e3bfff; --fx-bg: rgba(65, 40, 81, .68); } .tq-fx .fx-xbow { --fx: #7ad0ff; --fx-rgb: 122 208 255; --fx-lt30: #d7f1ff; --fx-lt45: #c3eaff; --fx-bg: rgba(44, 68, 81, .68); } .tq-fx .fx-fire { --fx: #ff8a30; --fx-rgb: 255 138 48; --fx-lt30: #ffdcc1; --fx-lt45: #ffcaa2; --fx-bg: rgba(83, 48, 20, .68); } .tq-fx .fx-morale { --fx: #ffe070; --fx-rgb: 255 224 112; --fx-lt30: #fff6d4; --fx-lt45: #fff1bf; --fx-bg: rgba(83, 73, 39, .68); }
 /* --fx-bg: the colour at 20% over rgba(12,10,8,.6), worked out here (no color-mix() in a background: tests/csscompat.test.mjs).
    Under .tq-fx so they outrank .tq-fx span's default: as bare .fx-* every chip came out 束缚's purple. */
-.tq-fx span { --fx: #c070ff; --fx-bg: rgba(65, 40, 81, .68); display: inline-flex; align-items: center; gap: 5px; font-size: 14px; line-height: 20px; padding: 1px 8px 1px 2px; border-radius: 999px; white-space: nowrap;
-  background: var(--fx-bg); border: 1px solid color-mix(in srgb, var(--fx) 60%, transparent); color: color-mix(in srgb, var(--fx) 30%, #fff); }
-.tq-fx span b, .tq-dfx b { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 700 12px/1 var(--serif); color: #14100a; background: var(--fx); box-shadow: 0 0 8px color-mix(in srgb, var(--fx) 60%, transparent); }
-.tq-fx span.bad { animation: tqFxBad 1.2s ease-in-out infinite alternate; } @keyframes tqFxBad { to { box-shadow: 0 0 10px color-mix(in srgb, var(--fx) 70%, transparent); } }
+.tq-fx span { --fx: #c070ff; --fx-rgb: 192 112 255; --fx-lt30: #ecd4ff; --fx-lt45: #e3bfff; --fx-bg: rgba(65, 40, 81, .68); display: inline-flex; align-items: center; gap: 5px; font-size: 14px; line-height: 20px; padding: 1px 8px 1px 2px; border-radius: 999px; white-space: nowrap;
+  background: var(--fx-bg); border: 1px solid rgb(var(--fx-rgb) / 0.6); color: var(--fx-lt30); }
+.tq-fx span b, .tq-dfx b { display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; font: 700 12px/1 var(--serif); color: #14100a; background: var(--fx); box-shadow: 0 0 8px rgb(var(--fx-rgb) / 0.6); }
+.tq-fx span.bad { animation: tqFxBad 1.2s ease-in-out infinite alternate; } @keyframes tqFxBad { to { box-shadow: 0 0 10px rgb(var(--fx-rgb) / 0.7); } }
 .tq-round { pointer-events: none; width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; align-content: center; text-align: center;
   background: radial-gradient(circle at 50% 35%, #4a3218, #1a1009 70%); box-shadow: 0 0 0 2px var(--tq-gold2), 0 0 0 5px rgba(0,0,0,.6), 0 0 0 6px var(--tq-line), 0 12px 30px rgba(0,0,0,.5); }
 .tq-round small { font-size: 14px; letter-spacing: .4em; color: var(--tq-gold); padding-left: .4em; }
@@ -803,8 +804,8 @@ body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
 .tq-tac:disabled { opacity: .32; cursor: default; filter: saturate(.4); }
 /* ours running: lit in the effect's colour though it cannot be cast again, the rounds left on its corner */
 .tq-tac { position: relative; }
-.tq-tac.live:disabled { opacity: 1; filter: none; border-color: var(--fx); box-shadow: 0 0 0 1px var(--fx), 0 0 14px color-mix(in srgb, var(--fx) 45%, transparent); }
-.tq-tac.live b { color: color-mix(in srgb, var(--fx) 45%, #fff); } .tq-tac.live span { opacity: .45; }
+.tq-tac.live:disabled { opacity: 1; filter: none; border-color: var(--fx); box-shadow: 0 0 0 1px var(--fx), 0 0 14px rgb(var(--fx-rgb) / 0.45); }
+.tq-tac.live b { color: var(--fx-lt45); } .tq-tac.live span { opacity: .45; }
 .tq-tac-live { position: absolute; top: -9px; right: -6px; padding: 0 6px; border-radius: 999px; text-decoration: none; white-space: nowrap; font: 700 12px/16px var(--serif); color: #14100a; background: var(--fx); box-shadow: 0 2px 6px rgba(0,0,0,.6); }
 .tq-ctrl { display: flex; gap: 6px; align-items: center; margin-left: 6px; }
 .tq-speed { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(0,0,0,.4); }
@@ -846,7 +847,7 @@ body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
 .tq-btn.dcmd { display: grid; gap: 1px; min-width: 84px; padding: 6px 12px 5px; }
 .tq-btn.dcmd span { font-size: 17px; } .tq-btn.dcmd small { font-size: 14px; opacity: .75; letter-spacing: 0; white-space: nowrap; }
 /* 骂倒 changing the 攻击 numbers: the lowered hit chance and the raised damage stand out from the usual grey line. */
-.tq-btn.dcmd small:has(em) { opacity: 1; } .tq-btn.dcmd small em { font-style: normal; font-weight: 700; } .tq-btn.dcmd small em.down { color: #ffb08a; } .tq-btn.dcmd small em.up { display: block; color: #bfe6a0; } /* its own line: the two together do not fit a button */
+.tq-btn.dcmd small.h-em { opacity: 1; } .tq-btn.dcmd small em { font-style: normal; font-weight: 700; } .tq-btn.dcmd small em.down { color: #ffb08a; } .tq-btn.dcmd small em.up { display: block; color: #bfe6a0; } /* its own line: the two together do not fit a button */
 .tq-btn kbd { margin-left: 5px; font: 11px var(--serif); opacity: .55; }
 @keyframes tqPlateIn { from { opacity: 0; transform: translateX(-40px); } } @keyframes tqPlateInR { from { opacity: 0; transform: translateX(40px); } }
 .tq-dcard.turn { box-shadow: 0 14px 36px rgba(0,0,0,.5), 0 0 0 2px var(--tq-gold), 0 0 30px rgba(246,190,90,.4); }
@@ -857,7 +858,7 @@ body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
 .tq-dbar i { display: block; height: 100%; border-radius: inherit; transition: width .5s cubic-bezier(.3,.8,.3,1); }
 .tq-dcard.attacker .tq-dbar i { background: linear-gradient(90deg, #2f7fe0, #8ec8ff); } .tq-dcard.defender .tq-dbar i { background: linear-gradient(90deg, #e0482f, #ffb08a); }
 .tq-dfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 22px; } .tq-dcard.r .tq-dfoot { flex-direction: row-reverse; }
-.tq-dfx { --fx: #ff6a50; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; line-height: 20px; white-space: nowrap; color: #ffd0c4; }
+.tq-dfx { --fx: #ff6a50; --fx-rgb: 255 106 80; --fx-lt30: #ffd2ca; --fx-lt45: #ffbcb0; display: inline-flex; align-items: center; gap: 5px; font-size: 14px; line-height: 20px; white-space: nowrap; color: #ffd0c4; }
 .tq-dcard .tq-dfx b { font: 700 12px/1 var(--serif); letter-spacing: 0; text-shadow: none; color: #14100a; }
 .tq-dfx:not(:empty) { padding: 0 8px 0 2px; border-radius: 999px; background: rgba(120,30,20,.55); border: 1px solid rgba(255,106,80,.6); }
 .tq-dcard em { font: 600 15px var(--serif); font-style: normal; letter-spacing: .18em; color: #f3e6c8; text-shadow: 0 2px 6px #000; }
@@ -867,7 +868,7 @@ body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
 .tq-duel-mid { position: absolute; left: 50%; bottom: 40px; transform: translateX(-50%); padding: 14px 18px; border-radius: 16px; text-align: center;
   background: var(--tq-glass); border: 1px solid var(--tq-gold2); backdrop-filter: blur(10px); box-shadow: 0 20px 50px rgba(0,0,0,.55), 0 0 40px rgba(246,160,60,.15); }
 .tq-duel-mid { min-width: min(760px, calc(100vw - 32px)); }
-.tq-duel-mid:has(.tq-hint:empty):has(.tq-dlog:empty) { display: none; }
+.tq-duel-mid.h-quiet { display: none; }
 @keyframes tqBar { 0%, 100% { transform: none; } 25% { transform: translateY(-2px); } 50% { transform: translateY(2px); } 75% { transform: translateY(-1px); } }
 @keyframes tqHit { 0%, 100% { transform: none; } 20% { transform: translateX(-10px); filter: brightness(2.2) saturate(.3); } 45% { transform: translateX(8px); } 70% { transform: translateX(-4px); } }
 @keyframes tqFade { from { opacity: 0; } }
@@ -976,7 +977,7 @@ body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
   .tq-ctrl { margin-top: 6px; }
 }
 @media (max-width: 1100px) { .tq-row { grid-template-columns: 46px 1fr; } .tq-kind { white-space: nowrap; } .tq-kind small { font-size: 11px; margin-left: 1px; } }
-.tq:has(.tq-result) .tq-console, .tq:has(.tq-result) .tq-feed { opacity: 0; pointer-events: none; transition: opacity .3s; }
+.tq.h-result .tq-console, .tq.h-result .tq-feed { opacity: 0; pointer-events: none; transition: opacity .3s; }
 /* 单挑 scene: the field HUD gives way to the letterbox; commands sit just above the bottom bar. */
 .tq.dueling .tq-top { opacity: 0; transition: opacity .3s; }
 .tq.dueling .tq-duel-mid { bottom: calc(9vh + 14px); }
@@ -1001,7 +1002,7 @@ body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
 .meter.war i { background: linear-gradient(90deg, #8a2c1e, #ff7a62); } .meter.int i { background: linear-gradient(90deg, #2f5fb8, #8ec8ff); }
 .meter.vir i { background: linear-gradient(90deg, #3f7a2a, #8fd46a); } .meter.low i { background: linear-gradient(90deg, #6a1a10, #ff5a40); } .meter.low b { color: var(--bad); }
 @keyframes meterIn { from { transform: scaleX(0); } }
-.ocard-gear { grid-template-columns: 1fr 1fr; padding: 6px 0 0; margin-top: 4px; border-top: 1px solid color-mix(in srgb, var(--rule) 50.2%, transparent); }
+.ocard-gear { grid-template-columns: 1fr 1fr; padding: 6px 0 0; margin-top: 4px; border-top: 1px solid rgb(var(--rule-rgb) / 0.502); }
 .ocard-gear small { color: var(--dim); font-weight: 400; font-size: 14px; }
 .ocard-gear span, .ocard-gear b { white-space: nowrap; }
 .ocard-pair .ocard-gear { grid-template-columns: 1fr; gap: 4px; } /* two sheets side by side: one item a row, never a label broken over two lines */
@@ -1011,7 +1012,7 @@ body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
 /* ---------- War result ledger ---------- */
 .result.lose h2 { color: #c8c0b0; text-shadow: 0 4px 0 #2a2420; }
 .ledgers { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 6px 0 10px; }
-.ledger { padding: 8px 10px; border-radius: 4px; background: #0005; border: 1px solid color-mix(in srgb, var(--rule) 37.6%, transparent); }
+.ledger { padding: 8px 10px; border-radius: 4px; background: #0005; border: 1px solid rgb(var(--rule-rgb) / 0.376); }
 .ledger.me { border-color: #ffd89055; }
 .ledger h4 { margin: 0 0 6px; display: flex; gap: 8px; align-items: center; font: 600 16px var(--serif); }
 .ledger h4 small { margin-left: auto; color: var(--dim); font-weight: 400; font-size: 14px; }
@@ -1035,7 +1036,7 @@ body:has(.tq) #ui-top:has(> .shade) { z-index: 15; }
 .vig.aiwin { position: fixed; top: 50%; left: 28px; right: auto; width: min(400px, 34vw); transform: translateY(-50%); z-index: 26; padding: 8px 6px 8px; cursor: default; }
 .vig.aiwin.right { left: auto; right: 28px; }
 .vig.aiwin.top { top: 76px; transform: none; } .vig.aiwin.bottom { top: auto; bottom: 76px; transform: none; } /* clear of the top bar and the command dock */
-body:has(#ui-top .shade, [role=dialog]) .vig.aiwin { visibility: hidden; } /* 人物志 or another window opened meanwhile has the screen */
+body.h-dialog .vig.aiwin { visibility: hidden; } /* 人物志 or another window opened meanwhile has the screen */
 .vig.aiwin .vig-cap { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 6px; font-size: 18px; }
 .vig.aiwin .vig-cap > i { width: 6px; height: 1.3em; border-radius: 2px; }
 .vig.aiwin .vig-cap b { color: var(--gold); font-weight: 600; }
@@ -1056,7 +1057,7 @@ body:has(#ui-top .shade, [role=dialog]) .vig.aiwin { visibility: hidden; } /* �
 .books + b.blink { animation: blink .133s steps(2) infinite; }
 /* The spent book, told in the middle where the picture is about to open (D63, 2026-11-14): the top bar's pip alone was easy to miss. */
 .vig-book { position: fixed; left: 50%; top: 50%; z-index: 26; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 14px; padding: 14px 26px;
-  background: var(--lacquer); border: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); border-radius: 4px; box-shadow: 0 10px 30px #000a; pointer-events: none;
+  background: var(--lacquer); border: 1px solid rgb(var(--rule-rgb) / 0.6); border-radius: 4px; box-shadow: 0 10px 30px #000a; pointer-events: none;
   font: 22px var(--serif); letter-spacing: 2px; color: var(--ink, #f3e6c8); opacity: 0; transition: opacity .15s; }
 .vig-book.in { opacity: 1; }
 .vig-book i { width: 18px; height: 28px; border-radius: 2px; background: linear-gradient(#f2d48c, #a8803c); box-shadow: 0 0 0 1px #0008; animation: pipBlink .133s steps(2) infinite; }
@@ -1116,8 +1117,8 @@ body.flat2d .unitpanel .chip { font-size: 11.5px; line-height: 1.3; }
 body.flat2d .unitpanel .chips ~ .hint { display: none; } /* the strip is short: a state's wording outranks the how-to line */
 body.flat2d .unitpanel .hint { font-size: 12px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* His commands (app.js warUnit, D32) take the how-to line's place under the particulars, so the card keeps its size in the short strip. */
-body.flat2d .unitpanel:has(> .acts:not(:empty)) { row-gap: 0; padding-block: 4px; } body.flat2d .unitpanel:has(> .acts:not(:empty)) .info > .hint { display: none; }
-body.flat2d .unitpanel:has(> .acts:not(:empty)) .gear .eqi { width: 18px; height: 18px; vertical-align: -4px; }
+body.flat2d .unitpanel.h-acts { row-gap: 0; padding-block: 4px; } body.flat2d .unitpanel.h-acts .info > .hint { display: none; }
+body.flat2d .unitpanel.h-acts .gear .eqi { width: 18px; height: 18px; vertical-align: -4px; }
 body.flat2d .unitpanel .acts { grid-column: 2; max-width: none; gap: 4px; justify-content: flex-start; } body.flat2d .unitpanel .acts .btn { font-size: 13px; padding: 2px 12px; min-width: 0; white-space: nowrap; }
 /* Two cards in a row on a window this size: the particulars close up so they stay inside their cards. */
 @media (min-width: 1201px) and (max-width: 1300px) { body.flat2d .unitpanel { padding: 6px 8px; column-gap: 8px; } body.flat2d .unitpanel dl { font-size: 11.5px; column-gap: 3px; } }
@@ -1136,7 +1137,7 @@ body.cine .unitacts, body.cine .actpanel { display: none; }
    系统 to the cards (its height set by placePanel), the foot at its bottom; flat: rising from the strip of cards. */
 .actpanel { position: fixed; z-index: 4; left: 12px; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; animation: apIn .14s ease-out both; }
 @keyframes apIn { from { opacity: 0; transform: translateX(-8px); } }
-.actpanel .ap-head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 10px; border-bottom: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); padding-bottom: 4px; }
+.actpanel .ap-head { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 0 10px; border-bottom: 1px solid rgb(var(--rule-rgb) / 0.6); padding-bottom: 4px; }
 .actpanel .ap-head > b { font: 22px var(--brush); color: var(--atk); letter-spacing: 2px; white-space: nowrap; }
 .actpanel .ap-pool { font-size: 13px; color: var(--dim); white-space: nowrap; } .actpanel .ap-pool b { color: var(--gold); font-size: 17px; font-weight: 600; }
 .actpanel .ap-step { grid-column: 1 / -1; display: flex; gap: 6px; font-size: 13px; color: var(--dim); } .actpanel .ap-step i { font-style: normal; opacity: .6; } .actpanel .ap-step span:last-child { color: #d9b3ff; }
@@ -1157,7 +1158,7 @@ body.cine .unitacts, body.cine .actpanel { display: none; }
 .actpanel .ap-body.attacks .btn.on { background: rgba(216, 106, 90, .46); border-color: #ffc0b0; box-shadow: inset 3px 0 0 #ffc0b0; }
 .actpanel.attacks .ap-step span:last-child, .actpanel.strike .ap-step span:last-child { color: #ffb0a0; }
 .actpanel .ap-body.none .hint { margin: 0; font-size: 13px; line-height: 1.5; }
-.actpanel .ap-foot { flex: none; display: grid; gap: 6px; border-top: 1px solid color-mix(in srgb, var(--rule) 60%, transparent); padding-top: 6px; }
+.actpanel .ap-foot { flex: none; display: grid; gap: 6px; border-top: 1px solid rgb(var(--rule-rgb) / 0.6); padding-top: 6px; }
 .actpanel .ap-info { margin: 0; min-height: 4.6em; font-size: 12.5px; line-height: 1.5; } .actpanel .ap-info b { color: var(--gold); } .actpanel .ap-info em { display: block; color: var(--bad); font-style: normal; }
 .actpanel .ap-sum p { margin: 0; font-size: 13.5px; line-height: 1.5; } .actpanel .ap-sum b { color: var(--gold); }
 .actpanel .ap-sum .ap-who { font-size: 15px; color: #fff3d6; } .actpanel .ap-sum .ap-who i { font-style: normal; color: var(--dim); margin: 0 5px; }
@@ -1172,11 +1173,11 @@ body.cine .unitacts, body.cine .actpanel { display: none; }
 .actpanel .ap-sum .ap-runnote { color: var(--dim); font-size: 12px; }
 .actpanel .ap-runsum { margin: -2px 0 0; font-size: 13px; line-height: 1.4; } .actpanel .ap-runsum b { color: var(--gold); }
 /* a short window: the count row takes the room of the line that names caster → 计略 → target (the step line and the lit row say it) */
-@media (max-height: 760px) { .actpanel.confirm:has(.ap-run) .ap-sum .ap-who, .actpanel .ap-sum .ap-runnote { display: none; } .actpanel .ap-run .btn { min-height: 26px; padding: 0; } .actpanel .ap-run { gap: 4px; } }
+@media (max-height: 760px) { .actpanel.confirm.h-run .ap-sum .ap-who, .actpanel .ap-sum .ap-runnote { display: none; } .actpanel .ap-run .btn { min-height: 26px; padding: 0; } .actpanel .ap-run { gap: 4px; } }
 .actpanel .ap-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .actpanel .ap-btns .btn { font-size: 14px; padding: 5px 8px; white-space: nowrap; justify-content: center; }
 .actpanel .ap-btns .ap-go { grid-column: 1 / -1; font-size: 15px; letter-spacing: 4px; }
 /* No 定位目标 (the flat map is all in view): 返回 and 施展 fit one row. */
-.actpanel .ap-btns:not(:has(.ap-aim)) { grid-template-columns: auto minmax(0, 1fr); } .actpanel .ap-btns:not(:has(.ap-aim)) .ap-go { grid-column: auto; }
+.actpanel .ap-btns:not(.h-aim) { grid-template-columns: auto minmax(0, 1fr); } .actpanel .ap-btns:not(.h-aim) .ap-go { grid-column: auto; }
 /* Held off for a moment after the target is picked (src/commitguard.js GUARD): it fills in as it becomes pressable. */
 .actpanel .ap-go.arming { opacity: .55; animation: apArm .3s linear forwards; } @keyframes apArm { to { opacity: 1; } }
 /* A short window (1024×600): the targets list keeps room for two rows; the hint under the summary goes (施展's own label and the card say it). */
@@ -1187,7 +1188,7 @@ body.flat2d .logbox { top: auto; bottom: 64px; left: auto; right: 12px; width: 3
 body.flat2d .logbox p { margin: 1px 0; padding-bottom: 1px; }
 @media (min-width: 1664px) { body.flat2d .logbox { bottom: 8px; left: calc(var(--cardw) * 2 + 36px); right: 396px; width: auto; height: 88px; } }
 body.flat2d .deploybtn { top: auto; bottom: 8px; left: calc(var(--cardw) + 24px); right: 396px; transform: none; }
-@media (max-width: 1200px) { body.flat2d .deploybtn { left: auto; right: 12px; bottom: 66px; width: 360px; } body.flat2d:has(.deploybtn) .logbox { display: none; } } /* the box takes the log's place above the dock while deploying */
+@media (max-width: 1200px) { body.flat2d .deploybtn { left: auto; right: 12px; bottom: 66px; width: 360px; } body.flat2d.h-deploy .logbox { display: none; } } /* the box takes the log's place above the dock while deploying */
 
 /* An AI faction's turn on the strategy map (the original's 「××军　戦略中」 window, src/pace.js). */
 .aiturn { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 12px); opacity: 0; transition: opacity .2s, transform .2s; z-index: 30;
@@ -1361,7 +1362,7 @@ body[data-glyph-art][data-input=pad] .dock .tabs::before { --gi: var(--gi-lb); -
 .ctl-call b { font-weight: 600; color: var(--gold); white-space: nowrap; }
 .ctl-fig { position: relative; container-type: inline-size; }
 .ctl-fig img { display: block; width: 100%; height: auto; }
-.ctl-on { position: absolute; transform: translate(-50%, -50%); font-size: 5.2cqw; line-height: 0; filter: drop-shadow(0 0 3px #000c); }
+.ctl-on { position: absolute; transform: translate(-50%, -50%); font-size: calc(var(--fig-w, 400px) * .052); /* 5.2% of the figure's width (--fig-w from src/hasstate.js; was 5.2cqw) */ line-height: 0; filter: drop-shadow(0 0 3px #000c); }
 .ctl-call kbd.pg { flex: none; }
 .ctl-on kbd.pg { margin: 0 !important; }
 .ctl-lines { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
@@ -1409,11 +1410,11 @@ kbd.keycap::before { content: attr(data-label); } /* a key named beside a comman
 .pad-pages .sysmenu-group[data-tab=常用] { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .pad-pages > .hint { margin: 0; }
 body[data-input=pad] .otree summary:focus { outline: 2px solid var(--gold); outline-offset: -2px; }
-.modal:has(> .otree) { display: flex; flex-direction: column; }
+.modal.h-otree { display: flex; flex-direction: column; }
 .modal > .otree { min-height: 0; }
 .tree-pad-hint { display: none; margin-right: auto; }
 body[data-input=pad] .tree-pad-hint { display: inline; }
-body[data-input=pad] .modal:has(> .otree) .sort-hint { display: none; }
+body[data-input=pad] .modal.h-otree .sort-hint { display: none; }
 .record-keys { display: grid; gap: 5px; }
 .record-keys .btn { text-align: left; }
 body[data-input=pad][data-screen=strategy][data-pad-record-keys~="x"] .wikibtn kbd,
@@ -1421,7 +1422,7 @@ body[data-input=pad][data-screen=strategy][data-pad-record-keys~="view"] .roadsb
 
 /* Reserve a second line only for the shortcuts this player assigned. Keep the resource row's intrinsic width. */
 .record-hints { display: none; }
-body[data-input=pad] .topbar:has(.record-hints:not(:empty)) { padding-bottom: 26px; }
+body[data-input=pad] .topbar.h-hints { padding-bottom: 26px; }
 body[data-input=pad] .record-hints:not(:empty) {
   position: absolute; bottom: 3px; left: 8px; right: 8px; display: flex; justify-content: center; gap: 14px;
   color: var(--dim); font-size: 13px; line-height: 18px;

@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { landOf, isLand } from '../src/china.js';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import east from '../src/regions/east.js';
 import japan from '../src/regions/japan.js';
 import north from '../src/regions/north.js';
@@ -34,7 +35,7 @@ test('the east strip: towns on land, straits at sea, flush against the original 
 test('the pack check sees the east strip\'s seam as both maps stand it', async () => {
   const { boardsFor } = await import('../tools/check_pack.mjs');
   const { gridHeightAt } = await import('../src/regionseam.js');
-  const A = new URL('../assets/ai/sandtable/', import.meta.url).pathname;
+  const A = fileURLToPath(new URL('../assets/ai/sandtable/', import.meta.url));
   const eased = boardsFor(['east']).east, meta = JSON.parse(readFileSync(`${A}regions/east/board.json`)), h = new Uint16Array(readFileSync(`${A}regions/east/height.bin`).buffer.slice(0));
   const raw = { sea: meta.sea, heightAt: gridHeightAt(meta, Float32Array.from(h.subarray(0, meta.grid[0] * meta.grid[1]), (v) => meta.h[0] + v / 65535 * (meta.h[1] - meta.h[0]))) };
   const at = (b, lon, lat) => b.heightAt((lon - 111.5) * 0.9, 31.5 - lat) - b.sea;

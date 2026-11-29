@@ -1,4 +1,5 @@
 // Strategy towns and tags: receives the scene, board, city data/positions and city/hover callbacks.
+import { viewport } from './viewport.js';
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -137,7 +138,7 @@ export function createStrategyCities({ scene, data, sand, world, sites, onCity, 
         // would slide down from under the pointer, its neighbour slide in, and the two trade the hover every frame.
         const keep = roadsOn || i === selected || m.el.classList.contains('mine') || m.el.classList.contains('hl') || !!candidates?.has(i);
         const v = m.lab.getWorldPosition(tmpV).project(camera);
-        if (v.z <= 1) tags.push({ m, s, d, keep, x: (v.x + 1) * innerWidth / 2, y0: (1 - v.y) * innerHeight / 2 });
+        if (v.z <= 1) tags.push({ m, s, d, keep, x: (v.x + 1) * viewport.width / 2, y0: (1 - v.y) * viewport.height / 2 });
         const o = keep || i === hovered ? 1 :Math.min(1, Math.max(0.4, 1 - (d - dist * 1.05) / (dist * 0.7)));
         m.el.style.setProperty('--s', s.toFixed(3)); m.el.style.setProperty('--o', o.toFixed(2));
         // Pulled back, a tag is just the city's name (and the banner its owner) unless it matters right now; the

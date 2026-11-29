@@ -7,13 +7,14 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url'; // not URL.pathname: that is /C:/… on Windows
 import { startGame, newCampaign } from './game.mjs';
 
 const FIX = new URL('../tools/fixtures/packs/test-region/', import.meta.url);
 const serve = async (ctx) => {
   await ctx.route(/\/mods\/test-region\/[a-z]+\.json$/, (r) => {
     const f = new URL(r.request().url().split('/').pop(), FIX);
-    return fs.existsSync(f) ? r.fulfill({ path: f.pathname, contentType: 'application/json' }) : r.fulfill({ status: 404 });
+    return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
   });
   await ctx.route(/\/assets\/ai\/sandtable\/regions\/index\.json$/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ east: { lon: [125.0, 132.4], lat: [20.0, 43.0] } }) }));
 };
@@ -26,7 +27,7 @@ const JAPAN = { japan: { boards: { north: { lon: [97.5, 125.0], lat: [43.0, 46.0
 const serveJapan = async (ctx) => {
   await ctx.route(/\/mods\/test-japan\/[a-z]+\.json$/, (r) => {
     const f = new URL(r.request().url().split('/').pop(), JFIX);
-    return fs.existsSync(f) ? r.fulfill({ path: f.pathname, contentType: 'application/json' }) : r.fulfill({ status: 404 });
+    return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
   });
   await ctx.route(/\/assets\/ai\/sandtable\/regions\/index\.json$/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(JAPAN) }));
 };

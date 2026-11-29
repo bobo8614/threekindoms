@@ -1,6 +1,7 @@
 // 战略地图 diorama in the war map's HD-2D style: the landscape (src/worldmap.js) with the 30 ROM cities on their
 // real Eastern Han seats (src/china.js, checked by tools/check_geo.mjs) and the 64 roads, coloured from the live
 // game state.
+import { viewport } from './viewport.js';
 import * as THREE from 'three';
 // Keep shared texture modules in their original evaluation order.
 import './fx.js';
@@ -147,7 +148,7 @@ export function createStrategy(ctx) {
   const liftV = new THREE.Vector3();
   let liftNow = 0; // eased in update(), so the bar coming and going (欣赏模式, a war) glides rather than jumps
   const lift = (cam, dist, top = ctx.hudTop?.() ?? 0) => {
-    const h = ctx.renderer?.domElement.clientHeight || innerHeight;
+    const h = viewport.height;
     if (top > 0 && h > 0) cam.position.addScaledVector(liftV.set(0, 1, 0).applyQuaternion(cam.quaternion), (top / 2) * (2 * dist * Math.tan((cam.fov * Math.PI) / 360)) / h);
   };
   const atRest = () => {
@@ -243,7 +244,7 @@ export function createStrategy(ctx) {
     hover(ndc) { const c = pick(ndc); hoverCity(c ? c.id : null); return c; },
     // The gamepad's cursor (app.js): a city lit by id, and where it stands on screen (CSS px; off: behind the eye).
     hoverId(cid) { hoverCity(cid); return cid == null ? null : data.cities[cid]; },
-    screenOfCity(id) { camera.updateMatrixWorld(); const v = tmpV.copy(cityPos[id]).project(camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, off: v.z > 1 }; },
+    screenOfCity(id) { camera.updateMatrixWorld(); const v = tmpV.copy(cityPos[id]).project(camera); return { x: (v.x + 1) / 2 * viewport.width, y: (1 - v.y) / 2 * viewport.height, off: v.z > 1 }; },
     // 道路 overview on or off (T15); with it every tag stays solid and full.
     roads(on) { roadLayer.roads(on); },
     get roadsOn() { return roadLayer.roadsOn; },
@@ -266,17 +267,17 @@ export function createStrategy(ctx) {
     // A left drag (app.js, D52 猫污染@devblog): the ground under the pointer goes with it, at once (the view and its goal move together;
     // a glide toward a city that was under way carries on from there). dy is foreshortened by the tilt, as the war map's slide.
     slide(dx, dy) {
-      const k = 2 * view.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
+      const k = 2 * view.dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / viewport.height;
       const was = goal.target.clone(); this.pan(-dx * k, -dy * k / Math.sin(pitchOf()));
       view.target.add(was.sub(goal.target).negate());
     },
     // Where a city will stand on screen once the view settles (CSS px), and the least change of the point looked at that moves it
     // (sx, sy) px from there, at the same turn, tilt and distance (app.js keeps a city the mouse picked clear of the HUD, D53).
     tagOf: (id) => marks[id]?.el,
-    screenAtRest(id) { const v = restV.copy(cityPos[id]).project(atRest()); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight, off: v.z > 1 }; },
+    screenAtRest(id) { const v = restV.copy(cityPos[id]).project(atRest()); return { x: (v.x + 1) / 2 * viewport.width, y: (1 - v.y) / 2 * viewport.height, off: v.z > 1 }; },
     nudge(id, sx, sy) {
       const p = this.screenAtRest(id), cam = atRest(), c = cityPos[id];
-      restRay.setFromCamera({ x: (p.x + sx) / innerWidth * 2 - 1, y: 1 - (p.y + sy) / innerHeight * 2 }, cam);
+      restRay.setFromCamera({ x: (p.x + sx) / viewport.width * 2 - 1, y: 1 - (p.y + sy) / viewport.height * 2 }, cam);
       const { origin: o, direction: d } = restRay.ray; if (Math.abs(d.y) < 1e-4) return;
       // Where the ray through the new spot meets the city's height: the view moves by the city's distance from there.
       const t = (c.y - o.y) / d.y; goal.target.x += c.x - (o.x + d.x * t); goal.target.z += c.z - (o.z + d.z * t); onBoard(goal.target);

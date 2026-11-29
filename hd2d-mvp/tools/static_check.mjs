@@ -9,8 +9,9 @@
 //      Every relative specifier (static or dynamic) must resolve: to a .js under src/, or, for a target outside src/ or not
 //      a .js (../data/x.json, ../assets/...), to a file that exists. Otherwise: `broken import: <from> -> <spec>`.
 //   4. src/zhtable.js (繁體) has every character of the shipped text that 繁體 writes differently (checkZhHant).
-//   5. Command completeness and color-mix() are guarded by tests/dockcommands.test.mjs (needs the browser, so not
-//      re-checked here) and tests/csscompat.test.mjs (pure Node, run it with the changes that touch *.css).
+//   5. Command completeness and the old-WebView floor (no color-mix(), :has(), @container or cq* units for Chromium 101) are
+//      guarded by tests/dockcommands.test.mjs (needs the browser, so not re-checked here) and tests/csscompat.test.mjs (pure
+//      Node, run it with the changes that touch *.css or a selector in *.js).
 // Known violations that predate this gate are in ALLOW_* below, each with its reason; only a new one fails, and an
 // entry that no longer matches anything fails too, so the list shrinks as the code is fixed.
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
@@ -172,5 +173,5 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   if (process.argv.includes('--dynamic')) console.log(`dynamic imports (not edges):\n  ${dynamics.join('\n  ')}`);
   if (errors.length) { console.error(`static_check: ${errors.length} violation(s)\n${errors.map((e) => `  ✗ ${e}`).join('\n')}`); process.exit(1); }
   console.log(`static_check ok: ${modules} modules, ${dynamics.length} dynamic imports, build and mirror hooks hit.`);
-  console.log('Not re-checked here: dock command completeness (tests/dockcommands.test.mjs, browser) and background color-mix() (tests/csscompat.test.mjs, pure Node: run it when touching *.css).');
+  console.log('Not re-checked here: dock command completeness (tests/dockcommands.test.mjs, browser) and the Chromium 101 floor: color-mix(), :has(), @container (tests/csscompat.test.mjs, pure Node: run it when touching *.css or selectors).');
 }

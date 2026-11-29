@@ -24,3 +24,26 @@ test('a stalled frame does not bunch the next ones up', () => {
   assert.equal(due(508, 60), false); // the next 120 Hz refresh is skipped, not drawn to catch up
   assert.ok(due(517, 60));
 });
+
+test('30 节能 is optional, paces the normal loop and survives a reload', async (t) => {
+  const data = new Map();
+  const storage = { getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v) };
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: storage });
+  t.after(() => { if (original) Object.defineProperty(globalThis, 'localStorage', original); else delete globalThis.localStorage; });
+  const { frameCap } = await import('../src/framecap.js?fresh');
+  assert.equal(frameCap.value, '60');
+  frameCap.toggle();
+  assert.equal(frameCap.value, '30');
+  const reloaded = await import('../src/framecap.js?reload');
+  assert.equal(reloaded.frameCap.value, '30');
+  for (const refresh of [60, 90, 120]) {
+    const due = reloaded.pacer();
+    assert.equal(Array.from({ length: refresh }, (_, i) => due(i * 1000 / refresh)).filter(Boolean).length, 30);
+  }
+  reloaded.frameCap.toggle();
+  assert.equal(reloaded.frameCap.value, 'off');
+  assert.equal((await import('../src/framecap.js?uncapped')).frameCap.value, 'off');
+  reloaded.frameCap.toggle();
+  assert.equal(reloaded.frameCap.value, '60');
+});

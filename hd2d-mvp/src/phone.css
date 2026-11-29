@@ -5,11 +5,14 @@
    margins inside the safe area; --vh is the page's height as shown now. --hit is the smallest thing a finger is asked to hit. */
 body.phone { --hit: 44px; --vh: 100vh; --g: 10px; --gr: 10px; --gt: 6px; --gb: 8px; -webkit-text-size-adjust: 100%; overscroll-behavior: none;
   -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-html:has(body.phone) { overscroll-behavior: none; }
+html.phone { overscroll-behavior: none; }
 body.phone #stage canvas, body.phone .ctag, body.phone .flatwar, body.phone .flatstrategy { touch-action: none; }
 body.phone input, body.phone textarea { -webkit-user-select: text; user-select: text; }
 body.phone .panel { backdrop-filter: none; } /* a blur behind every panel costs a phone frames, and it would pin position: fixed children to the panel */
-body.phone .btn kbd, body.phone kbd.keycap, body.phone .cmd-preview, body.phone #tip, body.phone .padtip { display: none !important; }
+body.phone kbd.keycap, body.phone .cmd-preview, body.phone #tip { display: none !important; }
+/* The keys' caps in buttons and the focused control's note are for the keyboard and the pad: a finger hides them, a pad in hand
+   (a handheld's own, the AYN Odin 2) keeps its glyphs (ui.css body[data-input=pad]). */
+body.phone:not([data-input=pad]) .btn kbd, body.phone:not([data-input=pad]) .padtip { display: none !important; }
 body.phone .btn { min-height: 36px; }
 
 /* Held upright: the game is laid out for landscape only. */
@@ -75,6 +78,37 @@ body.phone .citypanel header::after { content: '详情 ▴'; margin-left: auto; 
 :lang(zh-Hant) body.phone .citypanel header::after { content: '詳情 ▴'; }
 body.phone.city-open .citypanel { overflow-y: auto; overscroll-behavior: contain; width: min(340px, 46vw); z-index: 5; }
 body.phone.city-open .citypanel header::after { content: '收起 ▾'; }
+/* The details (bili_20035525053@bilibili, 2026-11-28): the officers in a column of their own right of the numbers, scrolled by
+   themselves, so the numbers never scroll away and four or five officers show at a time; the panel itself never scrolls. Two
+   columns on the narrowest phone too (568 × 320): one column left no room under the numbers for a single officer. */
+body.phone.city-open .citypanel { overflow: hidden; display: grid; grid-template-columns: 272px minmax(0, 1fr); grid-template-rows: auto auto auto auto auto minmax(0, 1fr); grid-auto-flow: column; width: min(592px, calc(100vw - var(--g) - var(--gr) - 72px)); }
+body.phone.city-open .citypanel > * { grid-column: 1; }
+body.phone.city-open .citypanel > header { grid-column: 1 / -1; grid-row: 1; }
+body.phone.city-open .citypanel > .roster { grid-column: 2; grid-row: 2 / -1; min-height: 0; padding-top: 6px; border-left: 1px solid #8a6a3440; overscroll-behavior: contain; }
+/* A rival's city before 侦察, or a city of no officers: no list, one column. */
+body.phone.city-open .citypanel.h-noroster { grid-template-columns: 272px; width: 272px; }
+body.phone.city-open .citypanel > .roster:empty { display: none; }
+/* Under 750 px the two columns reach 结束本月行动. The details are for reading (the command list is put away with them, above), so
+   the button is too, until they are folded (a tap on the map or 收起): stopping the panel above it instead cut off the numbers'
+   column at 568 × 320 and left two officers in view. Under 654 px the officers' column is under 290 px: each one's four figures
+   go two to a line, none cut off at its edge. */
+@media (max-width: 749px) { body.phone.city-open #ui > .endturn { display: none; } }
+@media (max-width: 653px) { body.phone.city-open .citypanel .off .sub { grid-template-columns: repeat(2, max-content); } body.phone.city-open .citypanel .off .nm { white-space: normal; } }
+/* ◂ tucks the panel away to a tab on the left edge, the city's name and ▸ (src/phone.js; bili_20035525053@bilibili, 2026-11-28).
+   It stands after 详情 ▴ / 收起 ▾, and is put away on the tab itself; the tab comes back as the folded numbers. */
+body.phone .citypanel header::after { order: 1; }
+/* The short Y's glyph beside 详情 ▴ / 收起 ▾ with a pad in hand (app.js phoneCityFold); kbd.pad-only is hidden otherwise. */
+body.phone .citypanel header .city-fold { order: 1; margin: 0 -4px 0 auto; align-self: center; }
+/* With the pad the glyph stands first and carries the push right; ◂ (a finger's, tabindex -1) gives its room up to it: the folded
+   header has no width for both (并州 刘备 君主所在 broke a character a line). */
+body.phone[data-input=pad] .citypanel header::after { margin-left: 0; }
+body.phone[data-input=pad] .citypanel header .citymin { display: none; }
+body.phone .citypanel header .citymin { order: 2; align-self: center; flex: none; min-width: 30px; height: 26px; margin: 0 -4px 0 0; padding: 0 6px; font-size: 15px; line-height: 1; color: var(--ink); background: transparent; border: 1px solid #c9a04a99; border-radius: 3px; cursor: pointer; }
+body.phone.city-mini .citypanel { width: auto; }
+body.phone.city-mini .citypanel > :not(header) { display: none; }
+body.phone.city-mini .citypanel header { padding: 4px 8px 4px 10px; border-bottom: 0; }
+body.phone.city-mini .citypanel header > :not(h2) { display: none; }
+body.phone.city-mini .citypanel header::after { content: '▸'; font-size: 15px; color: var(--ink); }
 
 body.phone .dock { position: fixed; top: calc(var(--gt) + 40px); bottom: calc(var(--gb) + var(--hit) + 8px); left: auto !important; right: var(--gr); transform: none; width: auto; max-width: none; padding: 4px; }
 body.phone .dock .tabs { flex-direction: column; height: 100%; gap: 4px; }
@@ -131,8 +165,8 @@ body.phone .warroster .wr-list, body.phone.flat2d .warroster .wr-list { display:
 body.phone .warroster.shut .wr-list, body.phone.flat2d .warroster.shut .wr-list { display: none; }
 body.phone .warroster.shut .wr-head, body.phone.flat2d .warroster.shut .wr-head { min-height: 32px; padding: 2px 10px; font-size: 13px; }
 body.phone .warroster .wr-row, body.phone.flat2d .warroster .wr-row { min-height: 38px; padding: 5px 7px; font-size: 13.5px; }
-body.phone[data-screen="war"]:has(.warroster:not([hidden])) .toast { left: calc(var(--g) + var(--roster-w, 0px) + 8px); max-width: calc(100vw - var(--g) - var(--roster-w, 0px) - 8px - var(--gr)); }
-body.phone:has(.actpanel) .unitpanel:not(.compare) { display: none; }
+body.phone[data-screen="war"].h-roster .toast { left: calc(var(--g) + var(--roster-w, 0px) + 8px); max-width: calc(100vw - var(--g) - var(--roster-w, 0px) - 8px - var(--gr)); }
+body.phone.h-actpanel .unitpanel:not(.compare) { display: none; }
 body.phone .actpanel .ap-head > b { font-size: 18px; }
 body.phone .actpanel .ap-body .btn { min-height: 40px; font-size: 15px; padding: 2px 8px; }
 body.phone .actpanel .ap-info { min-height: 3em; font-size: 12px; line-height: 1.4; }
@@ -290,14 +324,14 @@ body.phone .toast.out { transform: translateY(-8px); }
 /* 战场, the 攻击 / 计略 panel open (left column, its head under the status bar when it is at its full height): the toast, which the
    phone shows for every line of the war's record, stood on that head — the caster's name and 全军机动力 — for its 2.4 s at each
    step (2026-11-18). It stands right of the panel, and under the target's card once one is picked (tests/phonetarget.test.mjs). */
-body.phone:has(.actpanel) .toast { left: calc(var(--g) + 264px + 8px); max-width: calc(100vw - var(--g) - 264px - 16px - var(--gr)); }
-body.phone:has(.actpanel):has(.unitpanel.compare) .toast { top: calc(var(--gt) + 40px + 46px); }
+body.phone.h-actpanel .toast { left: calc(var(--g) + 264px + 8px); max-width: calc(100vw - var(--g) - 264px - 16px - var(--gr)); }
+body.phone.h-actpanel.h-compare .toast { top: calc(var(--gt) + 40px + 46px); }
 body.phone .aiturn { bottom: auto; top: calc(var(--gt) + 40px); }
 body.phone .qnotice { bottom: calc(var(--gb) + var(--hit) + 12px); }
 body.phone.picking #ui > :is(.endturn, .dock, .citypanel) { display: none; }
 body.phone.city-open .dock .acts { display: none; }
 body.phone .mappick { z-index: 16; }
-@media (max-width: 760px) { body.phone:has(.dock .acts:not([hidden])) .citypanel { display: none; } }
+@media (max-width: 760px) { body.phone.h-acts-open .citypanel { display: none; } }
 
 /* ---------- 2026-11-14 真机反馈（二） ---------- */
 /* 单挑: the two plates and the command panel took the scene. The plates are one thin strip each in the top letterbox bar (name,
@@ -326,9 +360,9 @@ body.phone .tq-dauto { top: auto; bottom: calc(100% + 3px); right: 0; transform:
 
 /* 标题: the menu stood on the three lines at the foot. The buttons are one low row, the lines smaller; titlescreen.js measures
    both and gives the landscape what is left. */
-body.phone .tt-menu, body.phone .tt-menu:has(> :nth-child(3)) { display: flex; flex-direction: row; justify-content: center; gap: 8px; min-width: 0; width: max-content; max-width: calc(100vw - var(--g) - var(--gr)); }
+body.phone .tt-menu, body.phone .tt-menu.h-n3 { display: flex; flex-direction: row; justify-content: center; gap: 8px; min-width: 0; width: max-content; max-width: calc(100vw - var(--g) - var(--gr)); }
 body.phone .tt-menu .btn { min-height: 40px; padding: 3px 18px; font-size: 16px; letter-spacing: 3px; white-space: nowrap; }
-body.phone .tt-menu:has(> :nth-child(3)) > :not(:first-child) { letter-spacing: 3px; }
+body.phone .tt-menu.h-n3 > :not(:first-child) { letter-spacing: 3px; }
 body.phone .tt-menu .btn small { font-size: 10.5px; letter-spacing: 0; margin-top: 0; }
 body.phone .tt-foot { bottom: max(4px, var(--gb) - 12px); left: var(--g); right: var(--gr); }
 body.phone .tt-foot p { margin: 0; font-size: 9.5px; line-height: 1.3; }
@@ -396,13 +430,13 @@ body.phone .sysmenu-list .sysmenu-quick { gap: 6px; } body.phone .sysmenu-list .
 body.phone .sysrange > span { order: 0; } body.phone .sysrange .less { order: 1; } body.phone .sysrange input { order: 2; flex: 1 1 auto; width: auto; height: 32px; } body.phone .sysrange .more { order: 3; } body.phone .sysrange small { order: 4; min-width: 40px; font-size: 13px; }
 body.phone .sysmenu-list .sysrange .nudge { min-height: 36px; min-width: 44px; padding: 0; font-size: 20px; text-align: center; }
 /* 数量: − and ＋ at the slider's ends (ui.js sliders); the row stays one line, the limit in small under it. */
-body.phone .modal .row:has(.nudge) { flex-wrap: wrap; gap: 6px; margin: 6px 0; }
-body.phone .modal .row:has(.nudge) > label { min-width: 2.2em; }
-body.phone .modal .row:has(.nudge) .btn.mini { padding-inline: 8px; white-space: nowrap; }
+body.phone .modal .row.h-nudge { flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+body.phone .modal .row.h-nudge > label { min-width: 2.2em; }
+body.phone .modal .row.h-nudge .btn.mini { padding-inline: 8px; white-space: nowrap; }
 body.phone .modal .row .btn.nudge { min-width: var(--hit); padding: 0; font-size: 22px; line-height: 1; }
-body.phone .modal .row:has(.nudge) input[type=range] { flex: 1 1 90px; min-width: 90px; width: auto; }
-body.phone .modal .row:has(.nudge) .amount { width: 4.4em; }
-body.phone .modal .row:has(.nudge) > small.hint { flex: 0 0 100%; text-align: right; margin-top: -4px; font-size: 11px; }
+body.phone .modal .row.h-nudge input[type=range] { flex: 1 1 90px; min-width: 90px; width: auto; }
+body.phone .modal .row.h-nudge .amount { width: 4.4em; }
+body.phone .modal .row.h-nudge > small.hint { flex: 0 0 100%; text-align: right; margin-top: -4px; font-size: 11px; }
 body.phone .unitpanel .acts, body.phone.flat2d .unitpanel .acts { grid-auto-rows: 46px; }
 
 /* ---------- 2026-11-14 打磨（二） ---------- */
@@ -482,9 +516,9 @@ body.phone .tq-orders .tq-row.none { display: none; }
    them). tests/phonetactical.test.mjs taps every option. */
 body.phone .tq-start { max-width: 200px; padding: 8px 12px; transition: opacity .15s; }
 body.phone .tq-start p { font-size: 14px; } body.phone .tq-start small { font-size: 12px; }
-body.phone .tq-start .tq-btn.primary { padding-inline: 18px; font-size: 16px; } body.phone .tq-start kbd { display: none; }
-body.phone .tq:has(.tq-row.open, .tq-tactics.open) .tq-start { opacity: 0; pointer-events: none; }
-body.phone .tq-orders:has(.tq-row.open) { z-index: 5; } body.phone .tq-orders .tq-row.open { background: rgba(14, 10, 6, .97); }
+body.phone .tq-start .tq-btn.primary { padding-inline: 18px; font-size: 16px; } body.phone:not([data-input=pad]) .tq-start kbd { display: none; }
+body.phone .tq.h-orders .tq-start { opacity: 0; pointer-events: none; }
+body.phone .tq-orders.h-row { z-index: 5; } body.phone .tq-orders .tq-row.open { background: rgba(14, 10, 6, .97); }
 /* the shortest phones (568×320): the cells a little lower, so the five still keep under the top cards */
 @media (max-height: 340px) { body.phone .tq-orders .tq-row:not(.open) .tq-cmd.on, body.phone .tq-orders .tq-fold, body.phone .tq-orders .tq-row.open .tq-kind, body.phone .tq-orders .tq-cmd { min-height: 34px; } }
 

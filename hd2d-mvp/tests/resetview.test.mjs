@@ -142,3 +142,28 @@ test('a city lost in the AI turns gives way to the ruler\'s, still at the player
   assert.ok(away(await camera(), shot) < 0.05, `over the ruler's city at the player's view: ${away(await camera(), shot)}`);
   assert.deepEqual(page.errors, []);
 });
+
+test('city labels and the pad projection reuse the resized viewport during a strategy frame', async () => {
+  try {
+    for (const [width, height] of [[1100, 700], [840, 480]]) {
+      await page.setViewportSize({ width, height });
+      await page.waitForFunction(([w, h]) => Math.abs(window.__game.strategy.camera.aspect - w / h) < 1e-6, [width, height]);
+      const result = await page.evaluate(() => {
+        const map = window.__game.strategy, id = window.__game.g.factions[window.__game.g.player].city;
+        map.select(id);
+        const original = ['innerWidth', 'innerHeight'].map(key => [key, Object.getOwnPropertyDescriptor(window, key)]);
+        let reads = 0;
+        try {
+          for (const [key, d] of original) Object.defineProperty(window, key, { ...d, get() { reads++; return d.get.call(window); } });
+          map.update(1 / 60);
+          const point = map.screenOfCity(id);
+          const v = map.focusPoint().clone().project(map.camera);
+          return { reads, point, x: v.x, y: v.y };
+        } finally { for (const [key, d] of original) Object.defineProperty(window, key, d); }
+      });
+      assert.equal(result.reads, 0);
+      assert.ok(Math.abs(result.point.x - (result.x + 1) * width / 2) < 0.01);
+      assert.ok(Math.abs(result.point.y - (1 - result.y) * height / 2) < 0.01);
+    }
+  } finally { await page.setViewportSize({ width: 1440, height: 900 }); }
+});

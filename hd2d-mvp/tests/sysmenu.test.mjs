@@ -123,3 +123,30 @@ test('phone: every row of every tab of the menu is at least one cell of its grid
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });
+
+test('phone high quality draws the 3D map at a fixed 30 without HD-2D, even with old desktop preferences', async () => {
+  const p = await game.open('&phone', { setup: c => c.addInitScript(() => {
+    localStorage.setItem('hd2d-post', '1');
+    localStorage.setItem('hd2d-fps', 'off');
+    localStorage.setItem('hd2d-quality', 'high');
+    localStorage.setItem('hd2d-quality-asked', '1');
+  }) });
+  try {
+    await newCampaign(p, '曹操');
+    await p.keyboard.press('h');
+    await p.click('.sysmenu-btn');
+    assert.equal(await p.locator('.sysmenu-list button').filter({ hasText: /^(HD-2D|帧率)/ }).count(), 0);
+    assert.ok(await p.locator('.sysmenu-list button').filter({ hasText: /^画质.*高/ }).count());
+    const actual = await p.evaluate(async () => {
+      const { frameCap, pacer } = await import('./src/framecap.js');
+      const due = pacer();
+      frameCap.toggle();
+      const { strategy, debug } = window.__game;
+      return [strategy.kind, debug.post.enabled, !!debug.post.composer, frameCap.value,
+        Array.from({ length: 120 }, (_, i) => due(i * 1000 / 120)).filter(Boolean).length,
+        localStorage.getItem('hd2d-fps'), localStorage.getItem('hd2d-post')];
+    });
+    assert.deepEqual(actual, ['3d', false, false, '30', 30, 'off', '1']);
+    assert.deepEqual(p.errors, []);
+  } finally { await p.context().close(); }
+});
