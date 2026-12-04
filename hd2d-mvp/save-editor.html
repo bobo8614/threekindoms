@@ -321,7 +321,7 @@ body[data-input=pad] .stat:focus-within { box-shadow: inset 0 0 0 2px var(--gold
 <main class="ed">
   <header class="ed-head">
     <h1>记录编辑</h1>
-    <p>改武将、城市与同盟。改动先在这里暂存，按「写回记录」才会存进游戏；数值按游戏规则的范围截断。写回后回到游戏，从标题画面读取该记录即可。</p>
+    <p>按「写回记录」才会存进游戏；超出范围的数值会截断。</p>
     <button class="btn back" id="back">返回游戏</button>
   </header>
   <nav class="panel ed-box slots-rail" id="slots" aria-label="记录槽"></nav>
@@ -329,7 +329,7 @@ body[data-input=pad] .stat:focus-within { box-shadow: inset 0 0 0 2px var(--gold
   <section id="body"></section>
 </main>
 <div class="panel dock-ed" id="dock">
-  <small class="ed-pad-help">↑↓ 选项　←→ 调数值　<kbd class="pg" data-glyph="start"></kbd> 写回　<kbd class="pg" data-glyph="b"></kbd> 返回</small>
+  <small class="ed-pad-help">↑↓ 移动　←→ 调值　<kbd class="pg" data-glyph="start"></kbd> 写回　<kbd class="pg" data-glyph="b"></kbd> 返回</small>
   <span class="count" id="count"></span>
   <button class="btn" id="revert">放弃改动</button>
   <button class="btn primary" id="write">写回记录</button>
@@ -544,7 +544,7 @@ function officerRow(o) {
   return h('button', { class: cls, 'data-id': o.id, onclick: () => { pick.officers = o.id; paneDetail = true; renderOfficers(true); } },
     avatar(o.id),
     h('div', {}, h('div', { class: 'nm' }, h('span', {}, G.name(o.id)), G.isRuler(g, o.id) ? h('em', {}, '君主') : null),
-      h('div', { class: 'sub' }, h('span', {}, '武', h('b', {}, o.war)), h('span', {}, '知', h('b', {}, o.int)), h('span', {}, '德', h('b', {}, o.virtue)), h('span', {}, '兵', h('b', {}, o.soldiers)))),
+      h('div', { class: 'sub' }, h('span', {}, '武', h('b', {}, o.war)), h('span', {}, '智', h('b', {}, o.int)), h('span', {}, '德', h('b', {}, o.virtue)), h('span', {}, '兵', h('b', {}, o.soldiers)))),
     h('div', { class: 'tr' }, h('span', { class: 'fac' }, o.status === G.SERVING ? dot(f) : null, o.status === G.SERVING ? G.factionName(g, f) : STATUS[o.status]),
       h('span', {}, at == null ? '' : G.cityName(at)), officerEdited(o.id) ? h('i', { class: 'edited', title: '已改动' }) : null));
 }
@@ -567,7 +567,7 @@ function officerDetail(id) {
           G.isRuler(g, id) ? h('span', { class: 'se-tag gold' }, '君主') : null,
           capTag, h('span', { class: 'se-tag' }, `${d.year}年登场`))),
       h('div', { class: 'se-acts' }, backBtn(),
-        h('button', { class: 'btn', disabled: dead, title: `武力、知力、人德、体力（连同上限）${hiOf('war')}，忠诚 100，兵 1000`, onclick: () => {
+        h('button', { class: 'btn', disabled: dead, title: `武力、智力、人德、体力（连同上限）${hiOf('war')}，忠诚 100，兵 1000`, onclick: () => {
           for (const k of ['war', 'int', 'virtue', 'hp', 'loyalty', 'soldiers']) setOfficer(g, id, k, hiOf(k));
           repaint(); } }, '能力拉满'),
         // 还原此人 copies the record as loaded, not through the ranges, so a legal value is never lowered (D172)

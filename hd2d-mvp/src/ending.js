@@ -76,7 +76,7 @@ async function scene(stage, src, lines, { hold = SHOT.hold, foot = false } = {})
 // The result: who, when and how well, with the three parts of the 统一度 so that a low one explains itself.
 async function hall(stage, g, ruler, score, parts) {
   await stage.paint(ART.hall);
-  const row = (k, v, note) => h('div', { class: 'end-part' }, h('span', {}, k), h('b', {}, v), h('small', {}, note));
+  const row = (k, v, note = '') => h('div', { class: 'end-part' }, h('span', {}, k), h('b', {}, v), h('small', {}, note));
   const hint = score >= 70 ? null : `统一度达到 ${score >= 40 ? 70 : 40} 分，结局还有更多可看`;
   const card = stage.add(h('div', { class: 'end-result', 'data-score': score },
     h('div', { class: 'end-frame' }, frame(ruler)), // 2:3 like the frame: the whole portrait, or the 旧版 waist-up figure (ui.js)
@@ -86,9 +86,9 @@ async function hall(stage, g, ruler, score, parts) {
       h('p', { class: 'end-level' }, LEVEL[g.level] ?? ''),
       h('div', { class: 'end-score' }, h('span', {}, '统一度'), h('b', {}, score)),
       h('div', { class: 'end-parts' },
-        row('忠诚', parts.loyalty, '诸将平均忠诚'),
-        row('人才', parts.talent, `麾下 ${parts.officers} 人`),
-        row('治理', parts.gov, '各城平均统治度')),
+        row('诸将平均忠诚', parts.loyalty),
+        row('人才', parts.talent, `麾下 ${parts.officers} 人`), // the score and the head count are two numbers
+        row('各城平均统治度', parts.gov)),
       hint ? h('p', { class: 'end-hint' }, hint) : null),
     h('span', { class: 'end-more' }, '▼')));
   card.getBoundingClientRect(); card.classList.add('in');
@@ -152,7 +152,6 @@ async function thanks(stage, list) {
   const makers = h('div', { class: 'end-makers' }, MAKERS.map((m) => { const [who, where] = signature(m); return h('p', {}, rawText(who), h('small', {}, where)); }));
   const view = stage.add(h('div', { class: 'end-credits' }, h('div', { class: 'end-credits-roll' },
     h('h2', {}, '特别鸣谢'),
-    h('p', { class: 'end-credits-lead' }, '感谢为这个免费项目提出宝贵意见的网友'),
     h('div', { class: 'end-names' }, list.map((line) => { const [who, where] = signature(line); return h('p', {}, rawText(who), h('small', {}, where)); })),
     makers)));
   await scroll(stage, view.firstChild, Math.max(26000, Math.ceil(list.length / 3) * 1500), makers);

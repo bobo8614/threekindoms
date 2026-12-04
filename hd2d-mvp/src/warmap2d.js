@@ -7,7 +7,7 @@
 // The HUD sits in a strip above and a strip below the map (body.flat2d in ui.css), never over it.
 import { painter, MR } from './warplate.js';
 import { W, H, FOREST, RIVER, MOUNT, CASTLE } from './core/field.js';
-import { name, data } from './core/game.js';
+import { name, maxHp } from './core/game.js';
 import { createSky2d } from './skyfx2d.js';
 import { rng } from './pixel.js';
 import { PHONE, TOUCH, FLAT_DPR, margins } from './phone.js';
@@ -159,7 +159,7 @@ export function flatten(war, G, blankScene) {
   const sky = createSky2d(); let skyT;
   const thin = new Map(); // each general's eased opacity while he covers the hovered cell
   const shift = new Map(); // each general's plaque, eased off its own place out of a neighbour's way (draw)
-  let plateRects = []; // the plaques as last drawn, for the tests: { id, x, y, w, h, up }
+  let plateRects = []; // the plaques as last drawn, for the tests: { id, x, y, w, h, up, hp (the 体力 bar's fill, 0–1) }
   function layout() {
     const dpr = Math.min(FLAT_DPR, devicePixelRatio || 1), vw = innerWidth, vh = innerHeight;
     cv.width = vw * dpr; cv.height = vh * dpr; cv.style.width = `${vw}px`; cv.style.height = `${vh}px`;
@@ -353,7 +353,7 @@ export function flatten(war, G, blankScene) {
     // could not be seen): he gets a ring of the mark's colour round his disc and the same colour on his plaque.
     const aimed = new Map(s.marks.filter((m) => m.kind === 'strat' || m.kind === 'attack').map((m) => [`${m.x},${m.y}`, MARK[m.kind][1]]));
     const aimOf = (v) => aimed.get(`${Math.round(v.x)},${Math.round(v.y)}`);
-    const all = document.body.classList.contains('alt-held'), D = data();
+    const all = document.body.classList.contains('alt-held');
     const here = (v, p) => p && Math.round(v.x) === p.x && Math.round(v.y) === p.y;
     const fs = Math.round(Math.max(11, c * 0.26) * LK), pad = Math.max(3, Math.round(fs * 0.3)), tall = c * 1.65;
     // Every plaque laid out first (drawn last): the hover below asks what each general covers.
@@ -369,7 +369,7 @@ export function flatten(war, G, blankScene) {
       g.font = `${cf}px "Noto Serif SC", serif`; for (const [t] of chip) tw = Math.max(tw, g.measureText(t).width);
       const w = Math.max(c * 0.78, tw + pad * 2), bars = 3 + 2 + 3, hh = fs + chip.length * (cf + 1) + pad + bars + (full ? sf + pad : 0) + pad;
       const cx = ox + (v.x + 0.5) * c, head = oy + (v.y + 0.78) * ch - v.lift * c - c * 1.3;
-      plate.set(v, { o, full, label, stats, sf, chip, cf, w, hh, bars, cx, X: Math.round(cx - w / 2) + 0.5, Y: Math.round(head - hh - 2) + 0.5 });
+      plate.set(v, { o, max: Math.max(1, maxHp(o, v.u.id)), full, label, stats, sf, chip, cf, w, hh, bars, cx, X: Math.round(cx - w / 2) + 0.5, Y: Math.round(head - hh - 2) + 0.5 });
     }
     // Reading the ground under the generals (playtest of 2026-10-31, F04). The ground view (app.js terrainView: T
     // held or the 地形 button) eases in; and under the pointer, a general whose figure or plaque covers the hovered
@@ -405,7 +405,7 @@ export function flatten(war, G, blankScene) {
       const mx = Math.round(sh.x), my = Math.round(sh.y);
       p.headX = p.cx; p.headY = p.Y + p.hh; p.cx += mx; p.X += mx; p.Y += my; p.up = -my;
     }
-    plateRects = shown.map((v) => { const p = plate.get(v); return { id: v.u.id, x: p.X, y: p.Y, w: p.w, h: p.hh, up: p.up }; });
+    plateRects = shown.map((v) => { const p = plate.get(v); return { id: v.u.id, x: p.X, y: p.Y, w: p.w, h: p.hh, up: p.up, hp: Math.min(1, p.o.hp / p.max) }; });
     const hv = s.hover && { x0: ox + (s.hover.x + 0.15) * c, x1: ox + (s.hover.x + 0.85) * c, y0: oy + (s.hover.y + 0.15) * ch, y1: oy + (s.hover.y + 0.85) * ch };
     const hits = (r) => !!hv && r.x0 < hv.x1 && r.x1 > hv.x0 && r.y0 < hv.y1 && r.y1 > hv.y0;
     for (const v of units) {
@@ -461,7 +461,7 @@ export function flatten(war, G, blankScene) {
     for (const v of [...units].sort((a, b) => (s.sel === a.u) - (s.sel === b.u))) {
       const a = v.opacity * (thin.get(v.u) ?? 1) * (1 - tv);
       if (v.opacity < 0.5 || a < 0.02) continue;
-      const [col, lit] = SIDE[v.side], { o, full, label, stats, sf, chip, cf, w, hh, bars, cx, X, Y } = plate.get(v), max = D.officers[v.u.id]?.hp || o.hp || 1;
+      const [col, lit] = SIDE[v.side], { o, max, full, label, stats, sf, chip, cf, w, hh, bars, cx, X, Y } = plate.get(v);
       g.globalAlpha = a;
       const pl = plate.get(v);
       if (pl.up > 2) { // stepped up: the leader back to his head

@@ -146,6 +146,12 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
 /* Centre when it fits, scroll from the top when it does not (auto margins never push content off-screen). */
 .setup > :first-child { margin-top: auto; }
 .setup-foot { position: sticky; bottom: 0; margin-bottom: auto; display: flex; gap: 10px; justify-content: center; width: 100%; padding: 14px 0 18px; background: linear-gradient(transparent, #000c 40%); }
+/* A window under 880 high (1280×800, 1366×768, 1280×720) closes up the spacing first, then the ruler cards shrink (below). */
+@media (max-height: 880px) {
+  body:not(.phone) .setup { gap: 12px; padding-top: 16px; } body:not(.phone) .setup h2 { font-size: 36px; }
+  body:not(.phone) .level { padding: 10px 12px; } body:not(.phone) .setup .opt { margin-top: -4px; }
+  body:not(.phone) .setup-foot { padding: 8px 0 12px; }
+}
 .setup h2 { font: 44px var(--brush); letter-spacing: 6px; color: #fff3d6; text-shadow: 0 4px 0 #4a1408; margin: 0; }
 .levels { display: flex; gap: 14px; }
 .level { position: relative; width: 214px; padding: 14px 12px; text-align: center; cursor: pointer; }
@@ -165,12 +171,18 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
 .cheat.on i { background: #ffd890; box-shadow: inset 0 0 0 2px #3a2208; }
 .level.on, .ruler.on { border-color: #ffd890; box-shadow: inset 0 0 0 3px var(--lacquer), inset 0 0 0 4px #ffd890, 0 0 26px #ffb34a66; }
 /* --n: rulers in a row (app.js setup: seven, or with a data pack's houses up to ten, then two rows) */
-.rulers { display: grid; grid-template-columns: repeat(var(--n, 7), minmax(0, 150px)); justify-content: center; width: min(100%, calc(var(--n, 7) * 162px - 12px)); gap: 12px; }
-.ruler { position: relative; height: 300px; overflow: hidden; cursor: pointer; transition: transform .18s cubic-bezier(.2,.9,.3,1.2), box-shadow .18s, filter .18s; }
+.rulers { display: grid; grid-template-columns: repeat(var(--n, 7), minmax(0, 150px)); grid-auto-rows: minmax(0, 1fr); justify-content: center; width: min(100%, calc(var(--n, 7) * 162px - 12px)); gap: 12px; }
+/* The cards are 300 high when there is room and give way down to 232 when the window is short, so 返回/开始 (sticky at the
+   bottom) never covers the 州名 on the cards' last line (1280×720, 1366×768, 1024×768: up to 72 px under it before).
+   --rows: 2 when a data pack's houses make two rows (app.js). The picture is absolute, so the card's height is the row's. */
+body:not(.phone) .rulers { flex: 0 1 calc(var(--rows, 1) * 312px - 12px); min-height: calc(var(--rows, 1) * 244px - 12px); }
+/* 600 high (1024×600): 232 still left the 州名 52 px under the bar; the picture gives up more, down to 156 */
+@media (max-height: 640px) { body:not(.phone) .rulers { min-height: calc(var(--rows, 1) * 168px - 12px); } }
+.ruler { position: relative; overflow: hidden; cursor: pointer; transition: transform .18s cubic-bezier(.2,.9,.3,1.2), box-shadow .18s, filter .18s; }
 .rulers.h-picked .ruler:not(.on):not(:hover) { filter: brightness(.62) saturate(.7); }
 .ruler:hover, .ruler.on { transform: translateY(-6px); }
 .ruler::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--c); z-index: 1; }
-.ruler img { width: 100%; height: 230px; object-fit: cover; object-position: 50% 10%; display: block; transition: transform .4s ease; }
+.ruler img { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - 70px); object-fit: cover; object-position: 50% 10%; display: block; transition: transform .4s ease; }
 .ruler:hover img, .ruler.on img { transform: scale(1.04); }
 .ruler .meta { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 10px 8px; background: linear-gradient(transparent, #000d 34%); }
 .ruler b { font: 26px/1.1 var(--brush); letter-spacing: 3px; color: #fff3d6; text-shadow: 0 2px 6px #000; }
@@ -309,7 +321,8 @@ body.handoff .dock, body.handoff .endturn { pointer-events: none; opacity: .45; 
 .mappick .chips .btn small { margin-left: 6px; color: var(--dim); letter-spacing: 0; }
 /* 侦察 / 出阵 / 运输 (app.js pickOnMap list: false): with the mouse the glowing cities are the list; the keys and the pad
    (data-input, src/pad.js) and a phone still get the names to step through and tap. */
-body:not(.phone)[data-input="mouse"] .mappick.nolist .chips .btn:not(.ghost) { display: none; }
+/* ...except a candidate the view could not bring clear of the HUD (.reach, app.js pickOnMap, D203): its name is the way in. */
+body:not(.phone)[data-input="mouse"] .mappick.nolist .chips .btn:not(.ghost, .reach) { display: none; }
 body:not(.phone)[data-input="mouse"] .mappick.nolist .chips { justify-content: flex-end; margin-top: -2px; }
 /* While a city is picked on the map the rest of the HUD waits (endTurn() also refuses). */
 body.picking #ui > :is(.endturn, .dock, .sysbtns, .citypanel) { opacity: .45; filter: grayscale(.5); }
@@ -434,6 +447,8 @@ body.phone .modal > .help-version { top: 14px; right: 14px; }
 @keyframes band { 0% { opacity: 0; transform: scaleX(.6); } 20% { opacity: 1; transform: none; } 80% { opacity: 1; } 100% { opacity: 0; } }
 .result { text-align: center; }
 .result h2 { font: 64px var(--brush); letter-spacing: 12px; color: #ffe08a; text-shadow: 0 4px 0 #4a1408, 0 0 30px #f6a03c88; margin: 0 0 8px; }
+/* Who holds the battle's city now, under its line (战后的城名与势力). */
+.result .result-owner { margin: 4px 0 0; color: var(--gold); letter-spacing: .1em; }
 
 /* ---------- War HUD ---------- */
 .warbar { top: 10px; left: 50%; transform: translateX(-50%); display: flex; gap: 18px; align-items: center; padding: 6px 18px; white-space: nowrap; }
@@ -470,6 +485,8 @@ body:not(.flat2d) .unitpanel .info.h-narrow dl { font-size: 12.5px; column-gap: 
 .unitpanel .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
 .unitpanel .chip { font-style: normal; font-size: 13px; line-height: 1.4; padding: 0 7px; border-radius: 2px; background: #4a1a12; border: 1px solid #b0503c; color: #ffd0c4; }
 .unitpanel .hint { font-size: 14px; } .unitpanel .hint.bad { color: var(--bad); }
+/* an empty hint line kept through the 计略 steps (src/warcard.js): one line's height, so the card and the 3D panel sized from it hold still */
+.unitpanel .hint.keep { min-height: 1.4em; min-height: 1lh; }
 /* Folded while the action panel is up on a short window (app.js warUnit): name, bars, gear and the how-to line. */
 .unitpanel.brief { grid-template-columns: minmax(0, 1fr); padding-block: 6px; } .unitpanel.brief > img, .unitpanel.brief dl, .unitpanel.brief .chips { display: none; }
 .unitpanel.brief h3 { font-size: 22px; line-height: 1; }
@@ -639,7 +656,7 @@ body[data-screen="war"] .sysbtns { --sys-top: 64px; right: auto; left: 12px; ali
   .warbar { left: 12px; transform: none; flex-wrap: wrap; max-width: calc(100% - 24px); white-space: normal; }
 }
 @media (max-width: 900px) {
-  .rulers { grid-template-columns: repeat(4, minmax(0, 130px)); } .ruler { height: 240px; } .ruler img { height: 180px; } .ruler small.towns { display: none; } .ruler b { font-size: 22px; }
+  .rulers { grid-template-columns: repeat(4, minmax(0, 130px)); } body:not(.phone) .rulers { flex: none; min-height: 0; } .ruler { height: 240px; } .ruler img { height: 180px; } .ruler small.towns { display: none; } .ruler b { font-size: 22px; }
   .citypanel { width: min(300px, calc(100% - 24px)); } /* its height makes way for the dock in placeStrategyHud (app.js) */ .logbox, .logwrap { display: none; } .logo { font-size: 72px; }
   .warcards { right: 12px; bottom: 70px; } .unitpanel { grid-template-columns: 72px minmax(0, 1fr); gap: 8px 10px; } .unitpanel > img { width: 72px; height: 96px; } .wardock { left: 12px; right: 12px; flex-wrap: wrap; justify-content: center; }
   .acts { max-width: calc(100vw - 40px); }
@@ -689,6 +706,8 @@ body[data-screen="war"] .sysbtns { --sys-top: 64px; right: auto; left: 12px; ali
 .tq-vs-side.r b, .tq-vs-side.r span { grid-column: 1; } .tq-vs-side.r b { grid-row: 1; } .tq-vs-side.r span { grid-row: 2; }
 @keyframes tqSideIn { from { opacity: 0; transform: translateX(-40px); } } @keyframes tqSideInR { from { opacity: 0; transform: translateX(40px); } }
 @media (max-width: 1100px) { .tq-vs-side { display: none; } }
+/* Wide, the two cards above name both and their troops: the line under the title says it only where they are hidden. */
+@media (min-width: 1101px) { .tq-formation .tq-sub { display: none; } }
 .tq-formation.out { animation: tqFadeOut .26s ease both; }
 .tq-formation h2 { font: 46px/1 var(--brush); margin: 6px 0 0; color: #fff3d6; letter-spacing: .12em; text-shadow: 0 4px 0 #3a1008, 0 0 40px rgba(246,160,60,.35); }
 .tq-formation .tq-sub { margin: 6px 0 0; text-shadow: 0 1px 4px #000; }
@@ -949,7 +968,7 @@ body.h-tq #ui-top.h-shade { z-index: 15; }
 }
 @media (max-width: 600px) {
   .setup h2 { font-size: 32px; } .levels { flex-wrap: wrap; justify-content: center; } .level { width: min(180px, 44vw); padding: 10px; }
-  .rulers { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } .ruler { height: 200px; } .ruler img { height: 145px; }
+  .rulers { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } body:not(.phone) .rulers { flex: none; min-height: 0; } .ruler { height: 200px; } .ruler img { height: 145px; }
 }
 @media (max-width: 1100px) { body[data-screen="strategy"] .topbar { max-width: calc(100% - 120px); } }
 /* Just above that breakpoint the one-row bar, with its three view buttons, would reach the 系统 button: it closes up instead. */
@@ -1146,6 +1165,11 @@ body.cine .unitacts, body.cine .actpanel { display: none; }
 .actpanel .ap-body.strats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .actpanel .ap-body .btn { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 15px; padding: 5px 10px; text-align: left; min-width: 0; }
 .actpanel .ap-body .btn span { flex: 1; white-space: nowrap; } .actpanel .ap-body .btn small { color: var(--dim); font-size: 12px; }
+/* a 计略's cost says its unit (机动力6): a grid, so it stays on the name's line even beside a four-character name in a narrow panel
+   (a flex row wrapped it under the name); the reason, if any, takes the line below */
+.actpanel .ap-body.strats .btn { display: grid; grid-template-columns: auto auto; justify-content: space-between; align-items: baseline; gap: 0 4px; padding-left: 7px; padding-right: 6px; }
+.actpanel .ap-body.strats .btn small { font-size: 11px; white-space: nowrap; } .actpanel .ap-body.strats .btn em { grid-column: 1 / -1; }
+@media (max-width: 1200px) { .actpanel .ap-body.strats .btn { font-size: 13.5px; column-gap: 3px; padding-left: 5px; padding-right: 4px; } }
 .actpanel .ap-body.strats .btn em { flex-basis: 100%; font-style: normal; font-size: 11.5px; line-height: 1.3; color: var(--bad); white-space: normal; }
 .actpanel .ap-body.targets .btn { flex-wrap: nowrap; border-color: #a070d8; }
 .actpanel .ap-body.targets .btn em { font-style: normal; color: var(--gold); min-width: 2.6em; text-align: right; }
@@ -1172,8 +1196,10 @@ body.cine .unitacts, body.cine .actpanel { display: none; }
 .actpanel .ap-run .ap-runn { color: var(--gold); font-size: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 .actpanel .ap-sum .ap-runnote { color: var(--dim); font-size: 12px; }
 .actpanel .ap-runsum { margin: -2px 0 0; font-size: 13px; line-height: 1.4; } .actpanel .ap-runsum b { color: var(--gold); }
-/* a short window: the count row takes the room of the line that names caster → 计略 → target (the step line and the lit row say it) */
-@media (max-height: 760px) { .actpanel.confirm.h-run .ap-sum .ap-who, .actpanel .ap-sum .ap-runnote { display: none; } .actpanel .ap-run .btn { min-height: 26px; padding: 0; } .actpanel .ap-run { gap: 4px; } }
+/* a short window: the count row takes the room of the line that names caster → 计略 → target (the step line and the lit row say it);
+   with a count over 1 the line on when the run stops stays and the effect, read when the 计略 was picked, gives it its room
+   (at 1200px wide and under the effect is hidden anyway, below) */
+@media (max-height: 760px) { .actpanel.confirm.h-run .ap-sum .ap-who, .actpanel .ap-sum .ap-runnote ~ .ap-does { display: none; } .actpanel .ap-run .btn { min-height: 26px; padding: 0; } .actpanel .ap-run { gap: 4px; } }
 .actpanel .ap-btns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; } .actpanel .ap-btns .btn { font-size: 14px; padding: 5px 8px; white-space: nowrap; justify-content: center; }
 .actpanel .ap-btns .ap-go { grid-column: 1 / -1; font-size: 15px; letter-spacing: 4px; }
 /* No 定位目标 (the flat map is all in view): 返回 and 施展 fit one row. */
@@ -1181,7 +1207,7 @@ body.cine .unitacts, body.cine .actpanel { display: none; }
 /* Held off for a moment after the target is picked (src/commitguard.js GUARD): it fills in as it becomes pressable. */
 .actpanel .ap-go.arming { opacity: .55; animation: apArm .3s linear forwards; } @keyframes apArm { to { opacity: 1; } }
 /* A short window (1024×600): the targets list keeps room for two rows; the hint under the summary goes (施展's own label and the card say it). */
-@media (max-height: 760px) { .actpanel .ap-sum .hint { display: none; } .actpanel.strike .ap-sum .ap-who { display: none; } /* the step line above says it */ .actpanel .ap-sum p { line-height: 1.35; } .actpanel .ap-btns .btn { padding-top: 3px; padding-bottom: 3px; } .actpanel .ap-foot { gap: 4px; padding-top: 4px; } }
+@media (max-height: 760px) { .actpanel .ap-sum .hint { display: none; } .actpanel .ap-sum p { line-height: 1.35; } .actpanel .ap-btns .btn { padding-top: 3px; padding-bottom: 3px; } .actpanel .ap-foot { gap: 4px; padding-top: 4px; } }
 @media (max-width: 1200px) { .actpanel { padding: 6px 8px 8px; gap: 4px; } .actpanel .ap-body .btn { font-size: 14px; padding: 4px 8px; } .actpanel .ap-sum p { font-size: 12.5px; line-height: 1.4; } .actpanel .ap-sum .ap-does { display: none; } }
 /* The log sits above the dock (its width, the last few lines) wherever there is no 300px gap between the foe's card and the dock; with that gap it stands beside the cards. */
 body.flat2d .logbox { top: auto; bottom: 64px; left: auto; right: 12px; width: 372px; height: 64px; max-height: none; font-size: 12px; padding: 3px 10px; line-height: 1.4; }
@@ -1235,8 +1261,9 @@ body.scenic .labels * { pointer-events: none !important; }
 .end-score { display: flex; align-items: baseline; gap: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--gold2); margin-bottom: 14px; }
 .end-score span { font-size: 18px; letter-spacing: .2em; color: var(--gold); }
 .end-score b { font-size: clamp(48px, 5.4vw, 72px); line-height: 1; color: #ffe08a; font-variant-numeric: tabular-nums; }
-.end-parts { display: grid; gap: 8px; }
-.end-part { display: grid; grid-template-columns: 3.4em 3em 1fr; align-items: baseline; gap: 10px; font-size: 18px; }
+/* One grid for the three rows (each .end-part is display: contents), so 诸将平均忠诚 and 人才 share the number column. */
+.end-parts { display: grid; grid-template-columns: max-content 3em 1fr; align-items: baseline; gap: 8px 10px; font-size: 18px; }
+.end-part { display: contents; }
 .end-part span { color: var(--gold); letter-spacing: .1em; }
 .end-part b { text-align: right; font-size: 24px; font-variant-numeric: tabular-nums; }
 .end-part small { color: var(--dim); font-size: 14px; }
@@ -1266,8 +1293,7 @@ body.scenic .labels * { pointer-events: none !important; }
 
 .end-credits { inset: 0; overflow: hidden; text-align: center; text-shadow: 0 2px 6px #000; }
 .end-credits-roll { width: min(1040px, 92vw); margin: auto; will-change: transform; }
-.end-credits h2 { font: clamp(44px, 5.4vw, 72px) var(--brush); letter-spacing: .2em; font-weight: 400; color: #ffe08a; margin: 0 0 12px; }
-.end-credits-lead { font-size: clamp(16px, 1.8vw, 22px); letter-spacing: .12em; margin: 0 0 7vh; color: var(--gold); }
+.end-credits h2 { font: clamp(44px, 5.4vw, 72px) var(--brush); letter-spacing: .2em; font-weight: 400; color: #ffe08a; margin: 0 0 7vh; }
 .end-names { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 18px; }
 .end-names p, .end-makers p { margin: 0; font-size: clamp(15px, 1.6vw, 20px); overflow-wrap: anywhere; }
 .end-names small, .end-makers small { color: var(--dim); font-size: .72em; margin-left: .3em; white-space: nowrap; overflow-wrap: normal; display: inline-block; }
@@ -1414,7 +1440,6 @@ body[data-input=pad] .otree summary:focus { outline: 2px solid var(--gold); outl
 .modal > .otree { min-height: 0; }
 .tree-pad-hint { display: none; margin-right: auto; }
 body[data-input=pad] .tree-pad-hint { display: inline; }
-body[data-input=pad] .modal.h-otree .sort-hint { display: none; }
 .record-keys { display: grid; gap: 5px; }
 .record-keys .btn { text-align: left; }
 body[data-input=pad][data-screen=strategy][data-pad-record-keys~="x"] .wikibtn kbd,

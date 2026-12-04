@@ -21,7 +21,7 @@ export function createWarNav(war, host) {
   cv.style.width = `${W * CELL}px`; cv.style.height = `${H * CELL}px`;
   const toggle = Object.assign(document.createElement('button'), { className: 'warmini-toggle', type: 'button', title: '小地图（M）' });
   // Edge scrolling is switched here, with the map it serves (系统's list has no room for another row at 1024×600).
-  const edgeBtn = Object.assign(document.createElement('button'), { className: 'warmini-edge', type: 'button', title: '鼠标停在窗口边缘时平移画面（窗口模式下鼠标划出窗口会带动画面，默认关）' });
+  const edgeBtn = Object.assign(document.createElement('button'), { className: 'warmini-edge', type: 'button', title: '边缘滚屏：鼠标停在窗口边缘时平移画面，默认关' });
   const showEdge = () => { edgeBtn.textContent = `边缘滚屏 ${edgeScroll() ? '开' : '关'}`; edgeBtn.setAttribute('aria-pressed', String(edgeScroll())); };
   edgeBtn.onclick = () => { setEdgeScroll(!edgeScroll()); showEdge(); }; showEdge();
   const head = Object.assign(document.createElement('div'), { className: 'warmini-head' }); head.append(edgeBtn, toggle);

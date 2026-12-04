@@ -143,7 +143,7 @@ export const confirmBox = (title, text, { focusOk = false } = {}) => modal(title
 export function message(title, text, who = null, mood = 'calm', { auto = 0 } = {}) {
   return new Promise((resolve) => {
     if (auto) setTimeout(() => el.isConnected && done(), auto);
-    const body = h('p', { html: text }), more = h('span', { class: 'more' }, '▼ 点击继续');
+    const body = h('p', { html: text }), more = h('span', { class: 'more' }, h('span', { 'aria-hidden': 'true' }, '▼'), ' 继续');
     const nodes = [], walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) { nodes.push([walk.currentNode, walk.currentNode.textContent]); walk.currentNode.textContent = ''; }
     const total = nodes.reduce((a, [, t]) => a + t.length, 0);
@@ -232,7 +232,8 @@ export function officerTable(g, ids, { selected = null, onPick, extra, disabled,
 // Multi/single select of officers. Resolves to array of ids (or null).
 // summary(selected ids) replaces the plain count in the footer (出阵: troops taken, garrison left).
 // last: the officer picked for this the time before, if he is still in the list: his row is marked 上次 and the keys start on it.
-export function pickOfficers(g, title, ids, { min = 1, max = 1, note = '', extra, summary, cols, last = null } = {}) {
+// forced: one must be picked (an heir): no 取消, and Esc and the backdrop do not dismiss it.
+export function pickOfficers(g, title, ids, { min = 1, max = 1, note = '', extra, summary, cols, last = null, forced = false } = {}) {
   if (!ids.includes(last)) last = null;
   const extra0 = extra; if (last != null) extra = (id) => [extra0?.(id), id === last ? '上次' : null].filter(Boolean).join(' ') || null;
   return modal(title, (close) => {
@@ -254,8 +255,11 @@ export function pickOfficers(g, title, ids, { min = 1, max = 1, note = '', extra
     };
     draw();
     return [note ? h('p', { class: 'hint' }, note) : null, h('div', { class: 'otable-wrap' }, table),
-      !single ? h('div', { class: 'foot' }, count, h('span', { style: { flex: 1 } }), all, h('button', { class: 'btn', onclick: () => close(null) }, '取消'), ok) : h('p', { class: 'hint' }, '点选一名武将　点表头可排序　Esc 取消')];
-  }, { wide: true, focus: (box) => (last != null ? box.querySelector(`tr[data-id="${last}"]`) : null) });
+      // One to pick: the pick is the click on his row; 取消 stands in the foot as in the city picker, so a phone (no Esc, the
+      // window over the whole screen, no shade to tap) has its way out too.
+      !single ? h('div', { class: 'foot' }, count, h('span', { style: { flex: 1 } }), all, h('button', { class: 'btn', onclick: () => close(null) }, '取消'), ok)
+        : forced ? null : h('div', { class: 'foot' }, h('span', { style: { flex: 1 } }), h('button', { class: 'btn', onclick: () => close(null) }, '取消'))];
+  }, { wide: true, forced, focus: (box) => (last != null ? box.querySelector(`tr[data-id="${last}"]`) : null) });
 }
 // hover(cid | null) lets the caller point the city out on the map while its button is hovered or focused.
 export async function pickCity(title, cids, describe = () => '', { hover } = {}) {
@@ -266,7 +270,7 @@ export async function pickCity(title, cids, describe = () => '', { hover } = {})
   hover?.(null);
   return res;
 }
-// Slider rows: fields [{key,label,min,max,step,value}] → resolves {key:value} or null.
+// Slider rows: fields [{key,label,min,max,step,value,unit}] → resolves {key:value} or null.
 // live(vals) → html shown under the sliders and refreshed as they move (e.g. how long the rice lasts).
 // Each row also has a box to type the amount in (feedback G03, 2026-11-04). What the box holds counts once it is a legal amount;
 // until then 确定 waits, and leaving the box (or Enter) puts it right in sight: empty is the last amount, otherwise the nearest legal one.
@@ -354,7 +358,8 @@ export function sliders(title, fields, { note = '', ok = '确定', validate, liv
       };
       const less = PHONE ? nudge(-1) : null, more = PHONE ? nudge(1) : null;
       ends();
-      return h('div', { class: 'row' }, h('label', {}, f.label), quick('最少', f.min), less, input, more, quick('最多', f.max), out, h('small', { class: 'hint' }, `上限 ${f.max}`));
+      // The cap is on 最多 itself; unit: the price and where it goes, beside the amount (征兵: 每百人 20 金 · 进预备兵).
+      return h('div', { class: 'row' }, h('label', {}, f.label), quick('最少', f.min), less, input, more, quick(`最多 ${f.max}`, f.max), out, f.unit ? h('small', { class: 'hint unit' }, f.unit) : null);
     });
     check();
     return [note ? h('p', { class: 'hint', html: note }) : null, ...rows, info, h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, '取消'), btn)];

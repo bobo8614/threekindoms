@@ -75,4 +75,10 @@ for probe in ('hd2d-mvp/assets/ai/portraits/0.webp', 'hd2d-mvp/assets/ai/sandtab
         print('Note: the art is missing from hd2d-mvp/assets/;'
               ' unzip the asset pack from the Releases page in the repository root (see README.md)', file=sys.stderr)
         break
-ThreadingHTTPServer(('', port), partial(NoCache, directory=str(root))).serve_forever()
+# The page asks for dozens of ES modules at once. The default listen backlog of 5 overflows when the machine is busy,
+# and the overflow comes back as ERR_CONNECTION_RESET: a module fails, the game never boots, a browser test times out
+# (docs/dev/pitfalls/tests.md). The OS caps the backlog at its own limit (kern.ipc.somaxconn, 128 on macOS).
+class Server(ThreadingHTTPServer):
+    request_queue_size = 128
+
+Server(('', port), partial(NoCache, directory=str(root))).serve_forever()

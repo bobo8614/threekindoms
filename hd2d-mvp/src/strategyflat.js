@@ -173,9 +173,10 @@ export async function createStrategyFlat(ctx) {
   const focusCity = (cid) => { goal.cx = cities[cid].cx; goal.cy = cities[cid].cy; };
   function frame(cids) {
     const cs = cids.map((c) => cities[c]), xs = cs.flatMap((c) => [c.cx - c.rx, c.cx + c.rx]), ys = cs.flatMap((c) => [c.tag[1], c.cy + c.ry]);
-    const [xa, xb, ya, yb] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], MARGIN = 80;
+    const [xa, xb, ya, yb] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)], MARGIN = 80, top = ctx.hudTop?.() ?? 0;
     goal.cx = (xa + xb) / 2; goal.cy = (ya + yb) / 2;
-    goal.z = clamp(Math.min(goal.z, (vw - MARGIN * 2) / (xb - xa) / kMin, (vh - MARGIN * 2) / (yb - ya) / kMin), 1, Z_MAX); // only ever gives way
+    // Fitted to the window under the top strip (the phone's bar, a map pick's picker): the view centres in what is left of it.
+    goal.z = clamp(Math.min(goal.z, (vw - MARGIN * 2) / (xb - xa) / kMin, Math.max(1, vh - top - MARGIN * 2) / (yb - ya) / kMin), 1, Z_MAX); // only ever gives way
   }
 
   // ---- The title's slow pan, where the 3D map turns: app.js calls orbit each frame the title is up, and only then (a drag slides this map). A frame without
@@ -777,9 +778,12 @@ export async function createStrategyFlat(ctx) {
     announce(cid, text, color, ms) {
       for (const d of [0, 0.45, 0.9]) pulse(cid, color, d);
       const el = marks[cid].el; clearTimeout(el.newsT);
+      el.classList.remove('news'); void el.offsetWidth; // a badge already up (守城 → 守住) blinks again for its news
       el.dataset.news = zh(text); el.style.setProperty('--news', color); el.classList.add('news');
       el.newsT = setTimeout(() => el.classList.remove('news'), ms);
     },
+    // Take a city's badge down before its time (an AI war's 出兵 / 守城 as the outcome comes, or the show skipped).
+    unannounce(cid) { const el = marks[cid]?.el; if (!el) return; clearTimeout(el.newsT); el.classList.remove('news'); },
     highlight(cid) { ringAt = cid; marks.forEach((m, i) => m.el.classList.toggle('hl', i === cid)); },
     focusCity,
     // As the 3D map's (src/strategy.js): the player's own zoom, given back over a city after the AI turns.

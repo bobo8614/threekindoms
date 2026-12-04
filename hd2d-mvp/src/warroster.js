@@ -27,7 +27,7 @@ export function createWarRoster(war, host, { blocking = () => false } = {}) {
   const head = document.createElement('button');
   head.type = 'button';
   head.className = 'wr-head';
-  head.title = PHONE ? '展开或收起我军武将名单' : '收起或展开我军武将名单（N）';
+  head.title = PHONE ? '我军武将名单' : '我军武将名单（N）';
   const title = document.createElement('span');
   title.className = 'wr-title';
   const caret = document.createElement('span');

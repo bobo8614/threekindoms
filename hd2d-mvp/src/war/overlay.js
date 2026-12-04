@@ -226,7 +226,7 @@ export function makeOverlay(wv) {
     const info = t ? `${t.commander ? '★' : ''}${name(t.id)}　兵${field.O(t.id).soldiers}　体${field.O(t.id).hp}${wid != null && data().equipment[wid] ? `　<img class="eqi" src="${equipIcon(wid)}" alt="">` : ''}` : null;
     if (mine && wv.st.cast != null) return t && field.legal(u, wv.st.cast, t) ? `${STRATS[wv.st.cast].name} → ${name(t.id)}` : info;
     if (mine && t && t.side !== human && field.adjacentEnemies(u).includes(t))
-      return field.pool[human] >= ATTACK_COST ? `${info}<br>点选后可攻击　机动力 −${ATTACK_COST}（余 ${field.pool[human] - ATTACK_COST}）` : `${info}<br><em>机动力不足，无法攻击</em>`;
+      return field.pool[human] >= ATTACK_COST ? `${info}<br>攻击　机动力 −${ATTACK_COST}（余 ${field.pool[human] - ATTACK_COST}）` : `${info}<br><em>机动力不足，无法攻击</em>`;
     if (mine && !t && wv.st.reach?.dist.has(key)) {
       const cost = wv.st.reach.dist.get(key);
       for (const [px, py] of field.path(wv.st.reach, c.x, c.y)) mark(px, py, 'path', 'route');

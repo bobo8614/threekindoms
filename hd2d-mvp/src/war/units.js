@@ -6,7 +6,7 @@ import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { unitTex, canvasTex } from '../pixel.js';
 import { litSprite, shadowCaster, sunYaw, silhouetteNormals } from '../sprite3d.js';
 import { xraySprite } from '../seethrough.js';
-import { name, data } from '../core/game.js';
+import { name, maxHp } from '../core/game.js';
 import { genericArt } from '../core/pack.js';
 import { markFigure, tween } from './shared.js';
 import { labelK } from '../labelsize.js';
@@ -137,7 +137,7 @@ export function makeUnits(wv) {
   function tag(u) {
     const o = field.O(u.id), v = views.get(u);
     const keep = [...v.el.querySelectorAll('.lossnum')];
-    v.el.innerHTML = `<b>${u.commander ? '★' : ''}${name(u.id)}</b>${u.qimen > 0 ? `<em class="st qimen">${qimenNote(u)}</em>` : ''}${holdNote(u) ? `<em class="st hold">${holdNote(u)}</em>` : ''}<i style="--w:${Math.min(100, Math.max(0, o.soldiers / 10))}%"></i><u style="--w:${Math.max(0, Math.min(100, (o.hp / (data().officers[u.id]?.hp || 100)) * 100))}%"></u><span>兵${o.soldiers}　体${o.hp}</span><s></s>`;
+    v.el.innerHTML = `<b>${u.commander ? '★' : ''}${name(u.id)}</b>${u.qimen > 0 ? `<em class="st qimen">${qimenNote(u)}</em>` : ''}${holdNote(u) ? `<em class="st hold">${holdNote(u)}</em>` : ''}<i style="--w:${Math.min(100, Math.max(0, o.soldiers / 10))}%"></i><u style="--w:${Math.max(0, Math.min(100, (o.hp / Math.max(1, maxHp(o, u.id))) * 100))}%"></u><span>兵${o.soldiers}　体${o.hp}</span><s></s>`;
     v.el.append(...keep);
     v.leader = v.el.querySelector(':scope > s'); v.leaderOn = undefined; // the new <s> starts hidden by CSS
     if (u.qimen > 0 && !v.qring) {

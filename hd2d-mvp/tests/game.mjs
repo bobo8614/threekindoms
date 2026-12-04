@@ -52,6 +52,19 @@ export async function startGame({ width = 1280, height = 800 } = {}) {
   };
 }
 
+// Record music, phrases and effects in call order while the muted audio engine still handles each one.
+export async function trackAudio(page) {
+  await page.evaluate(() => {
+    const { audio } = window.__game;
+    window.__audioCalls = [];
+    for (const method of ['sfx', 'cue', 'playBgm']) {
+      const play = audio[method].bind(audio);
+      audio[method] = (key, ...args) => { window.__audioCalls.push(key); return play(key, ...args); };
+    }
+  });
+  return () => page.evaluate(() => window.__audioCalls.slice());
+}
+
 // A page's clock that a test can run faster (open(…, { clock: true }), then timeScale(page, k)): performance.now,
 // Date.now, rAF times and timer delays all go k× real time, so every wait the game measures itself (tweens, beats, the
 // 白兵 rounds) is k× shorter, in step with one another. CSS transitions keep real time. Only for stretches a test plays

@@ -85,6 +85,7 @@ const CSS_TESTS = ['csscompat', 'hudlayout', 'warcardfit', 'seasonui', 'sysmenu'
   'phonehelpbar', 'phonetactical', 'phone-input'];
 const RULES = [
   { path: /^hd2d-mvp\/(tests\/game\.mjs|tools\/(headless\.mjs|serve\.py))$/, tests: ALL },
+  { path: /^hd2d-mvp\/data\/thanks\.txt$/, tests: ['ending', 'doccheck', 'staticcheck'] }, // read by the credits and tools/doc_check.mjs only
   { path: /^hd2d-mvp\/data\//, tests: ALL },
   { path: /^hd2d-mvp\/tests\/([\w-]+)\.test\.mjs$/, self: true },
   { path: /^hd2d-mvp\/src\/core\/field\.js$/, tests: ['qimen', 'tactical', 'war'], when: { warshop: CLICKPATH } },
@@ -104,6 +105,7 @@ const RULES = [
   { path: /^hd2d-mvp\/src\/assets\.js$/, tests: ['war', 'strategy'], when: { warshop: /equip/i } },
   { path: /^hd2d-mvp\/assets\/ai\/icon\/equip\//, tests: ['warshop'] },
   { path: /^hd2d-mvp\/tools\/static_check\.mjs$/, tests: ['staticcheck'] },
+  { path: /^(AGENTS\.md|docs\/dev\/.+\.md|hd2d-mvp\/tools\/doc_check\.mjs)$/, tests: ['doccheck', 'staticcheck'] },
   { path: /^hd2d-mvp\/tools\/affected_tests\.mjs$/, tests: ['affectedtests', 'strategymodules'] },
   { path: /^hd2d-mvp\/desktop\/(main|preload|uiscale)\.js$/, tests: ['uiscale', 'desktopwindow'] },
   { path: /^hd2d-mvp\/desktop\/build-app\.mjs$/, tests: ['staticcheck', 'opensource-export'] },
