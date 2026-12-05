@@ -2,7 +2,7 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { startGame, newCampaign, closeMessages } from './game.mjs';
+import { startGame, newCampaign, closeMessages, trackAudio } from './game.mjs';
 let game;
 before(async () => { game = await startGame({ width: 1440, height: 900 }); });
 after(() => game?.close());
@@ -25,6 +25,7 @@ for (const side of ['def', 'att']) test(`${side}: rice defeat without escape rep
     await page.waitForFunction(() => window.__game.war?.st.deploying, null, { timeout: 30000 });
     await page.evaluate(() => window.__game.war.finishDeploy());
     await page.waitForFunction(() => { const w = window.__game.war; return w.field.turn === w.field.human && !w.st.busy && !document.querySelector('.banner, .panel.msg'); }, null, { timeout: 30000 });
+    const sounds = await trackAudio(page);
     await page.evaluate(() => {
       const w = window.__game.war, f = w.field;
       f.chest(f.human).rice = 0;
@@ -32,6 +33,7 @@ for (const side of ['def', 'att']) test(`${side}: rice defeat without escape rep
       f.turn = 'def'; f.endTurn(); f.turn = f.human; w.endTurn();
     });
     await page.locator('.ledgers').waitFor({ timeout: 30000 });
+    assert.deepEqual(await sounds(), ['bgm-result']);
     const rulerRow = page.locator('.lrow').filter({ hasText: ids.rulerName }), generalRow = page.locator('.lrow').filter({ hasText: ids.generalName });
     assert.match(await rulerRow.locator('.fate').textContent(), /无路可退.*身亡/);
     assert.match(await generalRow.locator('.fate').textContent(), /下野.*豫州/);
@@ -69,12 +71,14 @@ test('AI ruler behind his 太守 on his last city: the report and the map both k
     await page.waitForFunction(() => window.__game.war?.st.deploying, null, { timeout: 30000 });
     await page.evaluate(() => window.__game.war.finishDeploy());
     await page.waitForFunction(() => { const w = window.__game.war; return w.field.turn === w.field.human && !w.st.busy && !document.querySelector('.banner, .panel.msg'); }, null, { timeout: 30000 });
+    const sounds = await trackAudio(page);
     await page.evaluate(() => {
       const w = window.__game.war, f = w.field;
       f.chest('def').rice = 0;
       f.turn = 'def'; f.endTurn(); f.turn = f.human; w.endTurn();
     });
     await page.locator('.ledgers').waitFor({ timeout: 30000 });
+    assert.deepEqual(await sounds(), ['sfx-victory', 'bgm-result']);
     const fate = (n) => page.locator('.lrow').filter({ hasText: n }).locator('.fate').textContent();
     assert.equal(await fate('孙策'), '下野（建安）');
     assert.equal(await fate('陈武'), '下野（建安）');

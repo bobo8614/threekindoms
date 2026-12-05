@@ -12,7 +12,8 @@ const bar = (cls, label, now, max, text) => h('div', { class: `bar ${cls}`, titl
 // u: field unit; o: its officer record; field: the war field; D: game data; village: the kind of village it
 // stands in, if any; portrait: the figure element; name/expText: the app's own formatters; equipIcon(id) gives
 // the gear's small picture or null (null draws nothing, so there is never a broken <img>).
-// extra: lines that go with the card (the 奇门 / 受困 wording, the hint); flash: the gear was just changed.
+// extra: lines that go with the card (the 奇门 / 受困 wording, the hint; '' keeps the hint's line empty, the card's height
+// held through steps that say nothing there); flash: the gear was just changed.
 export function unitCard({ u, o, field, D, mine, village, side = 'left', portrait, name, expText, equipIcon = () => null, hint = null, flash = false, acts = [] }) {
   const w = D.equipment[o.weapon], a = D.equipment[24 + o.armor], maxHp = maxHpOf(o, u.id);
   const gearIcon = (id) => { const src = id == null ? null : equipIcon(id); return src ? h('img', { class: 'eqi', src, alt: '' }) : null; };
@@ -32,6 +33,6 @@ export function unitCard({ u, o, field, D, mine, village, side = 'left', portrai
       h('dl', {}, ...dl.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)])),
       gear,
       chips.length || trapped ? h('div', { class: 'chips' }, ...chips.map((c) => h('i', { class: 'chip' }, c)), trapped ? h('span', { class: 'hint bad' }, trapped) : null) : null,
-      hint ? h('div', { class: 'hint' }, hint) : null),
+      hint ? h('div', { class: 'hint' }, hint) : hint === '' ? h('div', { class: 'hint keep', 'aria-hidden': 'true' }) : null),
     acts.length ? h('div', { class: 'acts' }, ...acts) : null);
 }

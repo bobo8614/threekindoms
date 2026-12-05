@@ -79,11 +79,13 @@ test('the phone city panel tucks away to a tab and comes back in two taps', asyn
 
 // The details put the officers in a column of their own, right of the city's numbers, scrolled by itself (bili_20035525053@bilibili,
 // 2026-11-28: the list below the numbers scrolled them away, and showed two or three officers at a time). The narrowest
-// screen keeps the two columns (one column left no room for an officer under the numbers at 568×320).
-for (const [w, h, two] of [[800, 360, true], [667, 360, true], [568, 320, true]]) test(`the open phone city panel scrolls only its officers (${w}×${h})`, async () => {
+// screen keeps the two columns (one column left no room for an officer under the numbers at 568×320). A left inset (the B站 App's,
+// or a notch: ?safe=) narrows the officers' column as a narrower window does: at 667×360 with 44 px their figures were cut off at
+// its edge until the two-to-a-line layout followed the margins (body.city-narrow, src/phone.js; 2026-11-29).
+for (const [w, h, two, safe] of [[800, 360, true], [667, 360, true], [667, 360, true, '44,0,0,12'], [568, 320, true]]) test(`the open phone city panel scrolls only its officers (${w}×${h}${safe ? `, inset ${safe}` : ''})`, async () => {
   const game = await startGame({ width: w, height: h });
   try {
-    const page = await game.open('&phone');
+    const page = await game.open(`&phone${safe ? `&safe=${safe}` : ''}`);
     await newCampaign(page);
     await page.evaluate(() => {
       const { g, G } = window.__game, home = g.factions[g.player].city, c = g.cities[home];
@@ -109,7 +111,7 @@ for (const [w, h, two] of [[800, 360, true], [667, 360, true], [568, 320, true]]
     assert.ok(!before.panelScrolls && before.roster.bottom <= before.panel.bottom + 1, `only the list scrolls, inside the panel: ${JSON.stringify(before)}`);
     if (two) {
       assert.ok(before.roster.left >= before.stats.right - 1, `the officers stand right of the numbers: ${JSON.stringify(before)}`);
-      assert.ok(before.seen >= (w >= 654 ? 4 : 2), `more officers at a time: ${JSON.stringify(before)}`);
+      assert.ok(before.seen >= (w >= 654 && !safe ? 4 : 2), `more officers at a time: ${JSON.stringify(before)}`);
     } else assert.ok(before.roster.top >= before.stats.bottom - 1, `one column on a narrow phone: ${JSON.stringify(before)}`);
     await panel.locator('.roster').evaluate((e) => { e.scrollTop = e.scrollHeight; });
     await page.waitForTimeout(100);
@@ -125,4 +127,73 @@ for (const [w, h, two] of [[800, 360, true], [667, 360, true], [568, 320, true]]
   } finally {
     await game.close();
   }
+});
+
+// A city's news badge (an AI war's 出兵 / 守城 and its outcome, a disaster) shows its words over the tag on a phone too: the finger's wider
+// box is the same ::before, and had blanked the badge's text there (D200, 2026-11-29).
+test('a city\'s news badge reads over its tag on a phone', async () => {
+  const game = await startGame({ width: 844, height: 390 });
+  try {
+    const page = await game.open('&phone');
+    await newCampaign(page);
+    const r = await page.evaluate(() => {
+      const { strategy, g } = window.__game, cid = g.factions[g.player].city;
+      strategy.announce(cid, '袁绍军出兵', '#d03030', 5000);
+      const el = document.querySelector('.ctag.news'), s = getComputedStyle(el, '::before'), tag = el.getBoundingClientRect();
+      return { content: s.content, bottom: s.bottom, left: s.left, width: parseFloat(s.width), tagTop: tag.top };
+    });
+    assert.equal(r.content, '"袁绍军出兵"');
+    assert.ok(r.width > 40, `the badge has its width: ${r.width}`);
+    assert.notEqual(r.bottom, 'auto', 'it sits over the tag'); assert.notEqual(r.left, 'auto');
+    assert.deepEqual(page.errors, []);
+  } finally { await game.close(); }
+});
+
+test('large text on a phone leaves the sixth officer and the city talent note reachable', async () => {
+  const game = await startGame({ width: 800, height: 360 });
+  try {
+    const page = await game.open('&phone');
+    await newCampaign(page);
+    const lastName = await page.evaluate(() => {
+      const { g, G, debug } = window.__game, city = g.cities[g.factions[g.player].city];
+      city.officers = [...new Set([...city.officers, ...g.cities.flatMap((c) => c.officers)])].slice(0, 6);
+      (g.searched ||= {})[city.id] = { at: 191 * 12, what: '郝昭出仕' };
+      debug.hud();
+      return G.name(city.officers[5]);
+    });
+    const panel = page.locator('.citypanel');
+    await panel.locator('header').click();
+    // Make text wrap as on Android with larger system fonts, while keeping the viewport and columns fixed.
+    await page.addStyleTag({ content: '.citypanel .stats, .citypanel .searchnote, .citypanel .talentnote { font-size: 19px !important; }' });
+    await page.evaluate(() => document.fonts.ready);
+    const last = panel.locator('.roster .off').last(), talent = panel.locator('.talentnote');
+    assert.equal(await panel.locator('.roster .off').count(), 6);
+    // Scroll via the column under the pointer. Locator.click() alone would auto-scroll even a clipped ancestor.
+    async function scrollColumn(x) {
+      const box = await panel.boundingBox();
+      await page.mouse.move(box.x + x, box.y + box.height / 2);
+      await page.mouse.wheel(0, 1000);
+    }
+    async function clickVisibleRow(row) {
+      const point = await row.evaluate((el) => {
+        const r = el.getBoundingClientRect(), p = el.closest('.citypanel').getBoundingClientRect();
+        const x = r.left + r.width / 2, y = r.top + r.height / 2;
+        return r.top >= p.top && r.bottom <= p.bottom && el.contains(document.elementFromPoint(x, y)) ? { x, y } : null;
+      });
+      assert.ok(point, 'the entire row must be inside the panel and its center must accept input');
+      await page.mouse.click(point.x, point.y);
+    }
+    await scrollColumn(330);
+    await page.waitForFunction(() => { const r = document.querySelector('.citypanel .roster'); return r.scrollTop >= r.scrollHeight - r.clientHeight - 1; });
+    await clickVisibleRow(last);
+    await page.getByRole('heading', { name: lastName, exact: true }).waitFor();
+    await page.getByRole('button', { name: '关闭', exact: true }).click();
+    await scrollColumn(80);
+    await page.waitForFunction(() => {
+      const note = document.querySelector('.talentnote'), p = note.closest('.citypanel');
+      return note.getBoundingClientRect().bottom <= p.getBoundingClientRect().bottom;
+    }, null, { timeout: 3000 });
+    await clickVisibleRow(talent);
+    await page.locator('.wiki .wikitable').waitFor();
+  } finally { await game.close(); }
 });

@@ -49,6 +49,9 @@ test('under 40: the hall, then the thanks', async () => {
   assert.deepEqual(seen.shots, ['ending/hall.webp']);
   assert.deepEqual(seen.cards, []);
   assert.match(seen.hall, /统一度30/); assert.match(seen.hall, /40 分/);
+  // each part named once with what it measures; 人才's score and the head count are both there
+  assert.match(seen.hall, /诸将平均忠诚\d+/); assert.match(seen.hall, /人才\d+麾下 \d+ 人/); assert.match(seen.hall, /各城平均统治度\d+/);
+  assert.match(seen.credits, /^特别鸣谢/); assert.doesNotMatch(seen.credits, /感谢为这个免费项目/);
   checkThanks(seen.credits);
   assert.deepEqual(p.errors, []);
   await p.context().close();

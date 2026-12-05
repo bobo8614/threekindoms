@@ -40,7 +40,7 @@ test('the city panel gives 武将 and 正规军, and the 市集 keeps its prices
   const foe = await page.evaluate(() => { const { g, G } = window.__game; return g.cities.find((c) => c.faction !== g.player && c.faction !== G.NONE && c.officers.length).id; });
   await clickCity(foe);
   assert.equal(await page.locator('.citypanel .stats').count(), 0);
-  assert.match(await page.locator('.citypanel').textContent(), /使用「侦察」可查看详细情报/);
+  assert.match(await page.locator('.citypanel').textContent(), /需侦察/);
   // the hover tip keeps the same secret, and gives it once the city is scouted
   await page.evaluate((id) => window.__game.strategy.focusCity(id), foe); await page.waitForTimeout(2500);
   const at = await page.evaluate((id) => window.__game.strategy.screenOfCity(id), foe);

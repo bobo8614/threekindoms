@@ -212,6 +212,11 @@
    "assets/audio/remix/cue-levelup.mp3",
    "assets/audio/original/cue-levelup.mp3",
    "assets/audio/cue-levelup.mp3"
+  ],
+  "cue-capture": [
+   "assets/audio/remix/cue-capture.mp3",
+   "assets/audio/original/cue-capture.mp3",
+   "assets/audio/cue-capture.mp3"
   ]
  }
 }

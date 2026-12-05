@@ -139,6 +139,40 @@ for (const hit of [true, false]) test(`a 白兵 general pursued at his edge ${hi
   await p.context().close();
 });
 
+// A 白兵 won by encirclement (D201, 82游戏电影圈的TONY老师@devblog #892): the original stops the theme and plays its result
+// phrase 108 once (bank15 $D275 $E57F, $D278 LDA #$6C; JSR $E683) before it writes the capture; the 白兵 theme does not come
+// back. The remake had shown 被俘 in silence over the theme. A general who gets away hears nothing (the pursuit test above).
+test('a 白兵 general taken by encirclement plays the original capture phrase once, and the theme stops', async () => {
+  const p = await game.open();
+  await p.evaluate(() => { window.__game.debug.quickTactical(153, 191, 2, { human: 'a' }); });
+  await p.waitForSelector('.tq-form', { timeout: 60000 });
+  await p.locator('.tq-form').first().click(); await p.locator('.tq-deploy:not(.arming)').click();
+  await p.waitForSelector('.tq-start button:not(.arming)', { timeout: 30000 });
+  // round 4, the foe's general under the gate with two of ours beside him and the roll passing: the round's end takes him
+  await p.evaluate(() => {
+    const b = window.__tq, gd = b.gen('d'), ours = b.live.filter((u) => u.side === 'a' && u.kind !== 'gen').slice(0, 2);
+    for (const u of b.live) if (u !== gd && !ours.includes(u) && Math.abs(u.x - 7) + Math.abs(u.y - 3) <= 1) u.y = 8;
+    gd.x = 7; gd.y = 3; [ours[0].x, ours[0].y] = [6, 3]; [ours[1].x, ours[1].y] = [8, 3];
+    b.round = 4; b.side.d.hp = 1; b.side.d.o.loyalty = 50; b.queue = []; b.r = () => 0;
+    const a = window.__game.audio; window.__sounds = [];
+    a.sfx = (k) => window.__sounds.push(k); a.cue = (k, o) => { window.__sounds.push(`cue:${k}${o?.resume === false ? '' : ' resume'}`); return true; };
+    a.playBgm = (k) => window.__sounds.push(`bgm:${k}`); a.stopBgm = () => window.__sounds.push('stop');
+  });
+  await p.locator('.tq-start button:not(.arming)').click();
+  await p.waitForSelector('.tq-result', { timeout: 30000 });
+  assert.deepEqual(await p.evaluate(() => [window.__tq.over, window.__tq.side.d.fate]), [{ why: 'capture', side: 'd' }, 'captured']);
+  assert.deepEqual(await heard(p), ['cue:cue-capture']);
+  // no phrase file: the theme stops and the result phrase's stand-in plays
+  const fallback = await p.evaluate(async () => {
+    const { captureSound } = await import('./src/tacticalhud.js'), out = [];
+    captureSound({ cue: () => false, stopBgm: () => out.push('stop'), sfx: (k) => out.push(k) });
+    return out;
+  });
+  assert.deepEqual(fallback, ['stop', 'sfx-victory']);
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
 test('the player\'s month and war day begin without the war-start phrase', async () => {
   const p = await game.open();
   await spy(p);
@@ -168,6 +202,41 @@ test('the player\'s month and war day begin without the war-start phrase', async
     assert.ok(!(await heard(p)).includes('sfx-horn'), 'nor does day 2');
   } finally { stop(); }
   assert.deepEqual(p.errors, []);
+});
+
+// Into a 白兵 from the war map the original only changes the music: it stops the war theme and starts the 白兵 one (13×5) six
+// frames later, and plays no 123 (docs/review-assets/2026-11-29/devblog-861-869, D199). The remake had played sfx-horn there,
+// the 升级 phrase under the original sounds. The cut is given no battle, so it throws once the entry has played.
+test('the 白兵 cut-in from the war map plays no phrase, only the 白兵 theme', async () => {
+  const p = await game.open();
+  await p.evaluate(async () => { (await import('./src/pace.js')).setPace(4); (await import('./src/vignette.js')).setVignettes(false); });
+  await newCampaign(p);
+  await p.evaluate(() => {
+    const { g, G, debug } = window.__game, home = g.factions[g.player].city;
+    const to = G.roads(home).map((c) => g.cities[c]).filter((c) => c.faction !== g.player && c.faction !== G.NONE && c.officers.length)[0];
+    for (const id of [...g.cities[home].officers, ...to.officers]) g.officers[id].soldiers ||= 500;
+    const ids = g.cities[home].officers.slice(0, 2);
+    debug.fieldWar(debug.setupWar(g, { from: home, to: to.id, ids, commander: ids[0], gold: 100, rice: 400 }), 'att');
+  });
+  await p.waitForFunction(() => window.__game.war?.finishDeploy && document.body.dataset.screen === 'war', null, { timeout: 30000 });
+  const stop = closeMessages(p);
+  try {
+    await p.evaluate(() => window.__game.war.finishDeploy());
+    await p.waitForFunction(() => { const f = window.__game.war.field; return f.turn === f.human && f.day === 1; }, null, { timeout: 30000 });
+    await p.waitForTimeout(2000); // the war's own phrase and theme have played
+    const r = await p.evaluate(async () => {
+      const { audio, war, debug } = window.__game, f = war.field, a = f.side(f.human)[0], d = f.alive.find((u) => u.side !== f.human), out = [];
+      audio.sfx = (k) => out.push(k); const cue = audio.cue, bgm = audio.playBgm;
+      audio.cue = (k) => { out.push(k); return false; }; audio.playBgm = (k) => out.push(`bgm:${k}`);
+      try { await debug.cutIn(f, a, d, { pending: {} }, 0); } catch { out.push('threw'); }
+      audio.cue = cue; audio.playBgm = bgm;
+      document.body.classList.remove('cine'); document.querySelector('#cine').hidden = true;
+      return out;
+    });
+    assert.deepEqual(r, ['bgm:bgm-skirmish', 'bgm:bgm-battle', 'threw'], 'the 白兵 theme as the cut begins, the war\'s back after the throw');
+  } finally { stop(); }
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
 });
 
 test('a 单挑 that ends in a death plays the result phrase whoever fell; a retreat plays nothing', async () => {

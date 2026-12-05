@@ -165,11 +165,12 @@ export class Audio {
   // §5): the theme stops, the phrase plays once, then the theme starts again from its first bar, as the original
   // starts its streams over after every cue rather than resuming (playtest of 2026-10-30, T13). The phrase is the
   // music set's own, else another set's. Returns false, leaving the theme alone, when there is no phrase file.
-  cue(key) {
+  // resume: false stops the theme for good, as a result phrase does ($E57F, then the phrase; the next scene starts its own).
+  cue(key, { resume = true } = {}) {
     const url = this.url(key) || this.music[key]?.[0];
     if (!url) return false;
     this.ensureCtx();
-    const theme = this.cueing?.theme ?? this.bgmKey;
+    const theme = resume ? this.cueing?.theme ?? this.bgmKey : null;
     this.stopCue(); this.stopBgm();
     const cue = this.cueing = { theme };
     (this.cache[url] ||= fetch(url).then((r) => r.arrayBuffer()).then((b) => this.ctx.decodeAudioData(b))).then((buf) => {

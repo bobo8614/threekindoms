@@ -59,7 +59,7 @@ const importZip = async (page, buffer, name = 'classic-art-0.4.4.zip') => {
   return (await box.locator('.update-kicker, .update-warn').last().textContent()).trim();
 };
 const closeDialog = (page) => page.locator('.modal[aria-label="立绘"] .foot button', { hasText: '关闭' }).click();
-const officers = (n) => `导入完成，${n} 位武将已换成旧版立绘。随时可以在上面换回工笔。`;
+const officers = (n) => `导入完成，${n} 位武将已换成旧版立绘。`;
 const ALL = classicPackFiles();
 const WHOLE = Object.keys(ALL).filter((k) => /portraits\/\d+\.webp$/.test(k)).length;
 
@@ -225,7 +225,7 @@ test('在线下载 in the Android package: the row, asked first, the cache copy 
   await page.click('.sysmenu-btn');
   const box = await dialog(page);
   assert.equal(await box.locator('.foot button', { hasText: /导入/ }).count(), 0, 'no picker in the Android package');
-  assert.match(await box.locator('.update-body').textContent(), /点「在线下载」（124\.1 MB）直接下载并换上。只记在这台设备上/);
+  assert.match(await box.locator('.update-body').textContent(), /在线下载 124\.1 MB。只存在这台设备上/);
   await box.locator('.foot button', { hasText: '在线下载' }).click();
   const ask = page.locator('.modal').last();
   assert.match(await ask.textContent(), /要下载 124\.1 MB，建议连上 Wi-Fi/);

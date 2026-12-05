@@ -134,7 +134,10 @@ export function createStrategy(ctx) {
   function frame(cids) {
     const ps = cids.map((c) => cityPos[c]), cx = ps.reduce((a, p) => a + p.x, 0) / ps.length, cz = ps.reduce((a, p) => a + p.z, 0) / ps.length;
     const spread = Math.max(...ps.map((p) => Math.hypot(p.x - cx, p.z - cz)));
-    goal.target.set(cx, 0.2, cz + 0.6); goal.dist = Math.min(ZOOM[1], Math.max(20, spread * 4.2 + 12));
+    // Under a top strip (the phone's bar, a map pick's picker; lift() centres the view in what is left) the cities have only the
+    // rest of the window's height, so the camera stands that much further back (D203: a wide pick ran up under the picker).
+    const top = ctx.hudTop?.() ?? 0, h = viewport.height, room = top > 0 && h > top * 2 ? h / (h - top) : 1;
+    goal.target.set(cx, 0.2, cz + 0.6); goal.dist = Math.min(ZOOM[1], Math.max(20, spread * 4.2 + 12) * room);
   }
   const focusCity = (cid) => goal.target.set(cityPos[cid].x, cityPos[cid].y * 0.5, cityPos[cid].z + 1);
   // How far a drag, the keys or a nudge may take the point looked at: a little past the outermost cities, never off over the empty table.
@@ -175,9 +178,12 @@ export function createStrategy(ctx) {
     announce(cid, text, color, ms) {
       for (const d of [0, 0.45, 0.9]) { this.pulse(cid, color); visualMarks.lastPulse().userData.t0 = time + d; }
       const el = marks[cid].el; clearTimeout(el.newsT);
+      el.classList.remove('news'); void el.offsetWidth; // a badge already up (守城 → 守住) blinks again for its news
       el.dataset.news = zh(text); el.style.setProperty('--news', color); el.classList.add('news');
       el.newsT = setTimeout(() => el.classList.remove('news'), ms);
     },
+    // Take a city's badge down before its time (an AI war's 出兵 / 守城 as the outcome comes, or the show skipped).
+    unannounce(cid) { const el = marks[cid]?.el; if (!el) return; clearTimeout(el.newsT); el.classList.remove('news'); },
     // Point at a city from outside the map (e.g. while a city list is hovered) without changing the selection.
     highlight(cid) {
       visualMarks.hover(cid);

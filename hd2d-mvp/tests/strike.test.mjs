@@ -270,7 +270,8 @@ test('S11 / S12 / U05: the confirmation tells the ground, a castle he holds and 
   let s = await state(page); assert.deepEqual([s.atk, s.strike, s.list], [0, null, true], 'the list asks nothing yet');
   await page.locator(`.actpanel [data-target="${k.foe}"]`).click(); await page.waitForTimeout(300);
   const text = await page.locator('.actpanel.strike .ap-sum').textContent();
-  assert.match(text, /白兵地形：城；\S+在城内，守方用城池阵，你方照常选阵/);
+  assert.match(text, /白兵地形：城；\S+在城内，守方用城池阵/);
+  assert.doesNotMatch(text, /你方照常选阵/, 'our side choosing as ever goes without saying');
   // Back to the list (it was opened from there), then the other one, a 总大将 for the test.
   await page.keyboard.press('Escape'); await page.waitForTimeout(150);
   s = await state(page); assert.deepEqual([s.strike, s.list], [null, true], 'Esc goes back to the list');

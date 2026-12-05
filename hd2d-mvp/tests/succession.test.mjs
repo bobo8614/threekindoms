@@ -154,6 +154,11 @@ test('on screen: a player whose ruler is taken is told so, then chooses the heir
   const stop = closeMessages(page), notice = said(page, '继承了大业');
   let r, text;
   try {
+    await page.locator('.otable-wrap tr[data-id]').first().waitFor({ timeout: 15000 });
+    // an heir must be chosen: no 取消, and Esc leaves the window up
+    assert.equal(await page.locator('.modal:has(.otable-wrap) .foot').count(), 0, 'no 取消');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    assert.equal(await page.locator('.otable-wrap').count(), 1, 'Esc does not close it');
     await page.locator('.otable-wrap tr[data-id]').first().click({ timeout: 15000 });
     text = await notice; r = await done;
   } finally { stop(); }

@@ -287,6 +287,35 @@ for (const view of ['flat', '3D']) test(`the war map on the pad (${view}): deplo
   await page.context().close();
 });
 
+for (const human of ['a', 'd']) test(`白兵 result on the pad: one confirm returns from the troop orders (side ${human})`, async () => {
+  const page = await game.open('', { setup: XBOX });
+  try {
+    await skipIntro(page);
+    await page.evaluate((human) => { window.__game.debug.quickTactical(153, 191, 2, { human }); }, human);
+    await page.locator('.tq-form').first().click();
+    await page.locator('.tq-deploy:not(.arming)').click();
+    await page.locator('.tq-start button:not(.arming)').waitFor();
+    await page.locator('.tq-row[data-kind="gen"] button[aria-label="后退"]').click();
+    await page.getByRole('button', { name: '4×', exact: true }).click();
+    await padTap(page, 'down');
+    await padTap(page, 'start');
+    const troopFocused = () => page.evaluate(() => !!document.activeElement.closest('.tq-row[data-kind]'));
+    for (let i = 0; i < 5 && !await troopFocused(); i++) await padTap(page, 'down');
+    assert.ok(await troopFocused(), 'focus is on a troop order before the general retreats');
+
+    const back = page.getByRole('button', { name: '返回战场', exact: true });
+    await back.waitFor();
+    await page.waitForFunction(() => document.activeElement.matches('.tq-result button'), null, { timeout: 2000 });
+    await padTap(page, 'down');
+    await padTap(page, 'lt');
+    assert.equal(await focused(page), '返回战场');
+    assert.equal(await page.locator('.tq-speed .on').textContent(), '4×');
+    await padTap(page, 'a');
+    await back.waitFor({ state: 'detached', timeout: 2000 });
+    assert.deepEqual(page.errors, []);
+  } finally { await page.context().close(); }
+});
+
 test('a Nintendo pad confirms on the right button, and its glyphs say so', async () => {
   const page = await game.open('', { setup: NINTENDO });
   await btn(page, 'b', true); await page.waitForTimeout(80); await btn(page, 'b', false); await page.waitForTimeout(100);

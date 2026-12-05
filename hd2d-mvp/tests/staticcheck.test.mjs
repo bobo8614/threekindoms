@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { brokenImports, checkImports, checkMirror, checkWebp, readModules } from '../tools/static_check.mjs';
+import { brokenImports, checkImports, checkMirror, checkTemplateHp, checkWebp, readModules } from '../tools/static_check.mjs';
 
 const MVP = fileURLToPath(new URL('..', import.meta.url));
 const tree = (spec) => {
@@ -72,4 +72,17 @@ test('a dead WEBP or public.json hook is caught', () => {
     assert.equal(errs.length, 2, errs.join('\n'));
     assert.match(errs[0], /"nope" not found/); assert.match(errs[1], /gone\.js is not in the export/);
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test('a template 体力 read outside core/game.js is caught; current 体力, comments and game.js itself are not', () => {
+  const dir = tree({
+    'core/game.js': 'export const maxHp = (o, id = o.id) => o.maxHp ?? D.officers[id].hp;',
+    'bar.js': 'const a = D.officers[u.id]?.hp || 100;\nconst b = data().officers[id].hp, c = D?.officers?.[X.id]?.hp;',
+    'ok.js': '// D.officers[id].hp in a comment\nconst h = g.officers[id].hp, m = maxHp(o), n = D.officers[id].hpBonus;',
+  });
+  try {
+    assert.deepEqual(checkTemplateHp(dir, new Map()).map((e) => e.split(' ')[3]), ['bar.js:1', 'bar.js:2']);
+    assert.deepEqual(checkTemplateHp(dir, new Map([['bar.js:1', ''], ['bar.js:2', '']])), []);
+    assert.match(checkTemplateHp(dir, new Map([['bar.js:1', ''], ['bar.js:2', ''], ['ok.js:2', '']]))[0], /stale ALLOW_TEMPLATE_HP entry.*ok\.js:2/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

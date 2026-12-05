@@ -125,3 +125,40 @@ test('phone 白兵: tactics fold behind 战术; it unfolds them, the first tap o
     .every((b) => b.right <= f.l + 2 || b.top >= f.b || b.bottom <= f.t), fold, { timeout: 15000 });
   await page.close();
 });
+
+// D205 (Kim-JUBA@devblog #932): 自动 and back in the opening pause of a field battle. The computer's orders for rounds 1–4 give
+// 骑 and 弓 'rnd' (each step a coin for 进 or 待; core/tactical.js aiCommands), which none of the four buttons stands for; folded,
+// a row shows only its lit button, so both rows stood with nothing to tap. From round 5 将 gets 'rnd' too. The order is kept
+// (the computer's rules are unchanged), and the row shows a cell that unfolds the four orders.
+test('phone 白兵: after 自动 and back every troop type of ours keeps a folded cell that unfolds its orders (field and castle)', async () => {
+  for (const [t, round] of [[2, 1], [2, 5], [5, 1]]) {
+    const page = await game.open('&phone');
+    await skipIntro(page);
+    await page.evaluate((t) => { window.__game.debug.quickTactical(51, 153, t, { human: 'a' }); }, t);
+    await page.waitForSelector('.tq-formation, .tq-start', { timeout: 60000 });
+    if (await page.locator('.tq-formation').count()) { await page.locator('.tq-form').first().click(); await page.locator('.tq-deploy:not(.arming)').click(); }
+    await page.locator('.tq-start button:not(.arming)').waitFor({ timeout: 30000 });
+    await page.evaluate((round) => { window.__tq.round = round; }, round);
+    const auto = page.getByRole('button', { name: '自动', exact: true });
+    await auto.click(); await auto.click();
+    const rows = await page.evaluate(() => [...document.querySelectorAll('.tq-row[data-kind]')].map((row) => ({ kind: row.dataset.kind,
+      cmd: window.__tq.side.a.cmd[row.dataset.kind], units: window.__tq.live.filter((u) => u.side === 'a' && u.kind === row.dataset.kind).length,
+      cells: [...row.querySelectorAll('.tq-cmd')].filter((b) => !b.disabled && b.getClientRects().length).length })));
+    const label = `terrain ${t}, round ${round}`;
+    assert.ok(rows.every((r) => r.units > 0), `${label}: every troop type is on the field`);
+    for (const r of rows) assert.equal(r.cells, 1, `${label}: ${r.kind} (${r.cmd}) shows one folded cell`);
+    const rnd = rows.filter((r) => r.cmd === 'rnd').map((r) => r.kind).sort();
+    assert.deepEqual(rnd, t === 5 ? [] : round > 4 ? ['gen'] : ['arc', 'cav'], `${label}: the computer's orders are kept`);
+    for (const k of rnd) {
+      const row = page.locator(`.tq-row[data-kind="${k}"]`);
+      await row.locator('.tq-aifold').click();
+      assert.equal(await row.locator('.tq-cmd:visible').count(), 4, `${label}: ${k} unfolds its four orders`);
+      await row.locator('.tq-cmd[aria-label="待机"]').click();
+      assert.equal(await page.locator('.tq-row.open').count(), 0);
+      assert.equal(await page.evaluate((k) => window.__tq.side.a.cmd[k], k), 'wait');
+      assert.equal(await row.locator('.tq-aifold').count(), 0, `${label}: ${k} now shows its chosen order`);
+    }
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});

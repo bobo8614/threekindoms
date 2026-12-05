@@ -95,7 +95,10 @@ async function castAfter(who, setup) {
 }
 
 test('the player\'s general who went up is told: 升级 window with the 武力 gained, his new level rising in gold', async () => {
-  const r = await castAfter('me', `const { g, G, me } = ctx, o = g.officers[me.id]; o.level = 2; o.exp = 1999; o.war = 70; G.addExp(g, me.id, 1);`);
+  // and it plays the original's 升级 phrase (123×4): the one the 白兵 cut-in had played as sfx-horn (D199)
+  const spy = `const a = window.__game.audio, c = a.cue.bind(a); window.__cues = []; a.cue = (k) => { window.__cues.push(k); return c(k); }; window.__unspy = () => { a.cue = c; };`;
+  const r = await castAfter('me', `${spy} const { g, G, me } = ctx, o = g.officers[me.id]; o.level = 2; o.exp = 1999; o.war = 70; G.addExp(g, me.id, 1);`);
+  assert.ok((await page.evaluate(() => { window.__unspy(); return window.__cues; })).includes('cue-levelup'), 'the 升级 phrase');
   const lv = r.seen.filter((s) => s.title === '升级');
   assert.equal(lv.length, 1, JSON.stringify(r.seen));
   assert.match(lv[0].text, new RegExp(`${r.name}升级了\\s*等级 3`));

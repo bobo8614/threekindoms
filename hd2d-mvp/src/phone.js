@@ -48,6 +48,10 @@ function applyMargins() {
   st.setProperty('--g', `${m.l}px`); st.setProperty('--gr', `${m.r}px`); st.setProperty('--gt', `${m.t}px`); st.setProperty('--gb', `${m.b}px`);
   // The page's height as the browser shows it now (Safari's bars come and go): the layout follows innerHeight, not 100vh.
   st.setProperty('--vh', `${innerHeight}px`);
+  // The city details' officer column (src/phone.css) is the panel, min(592px, 100vw - --g - --gr - 72px), less the numbers' 272 px:
+  // under 290 px each officer's four figures go two to a line. It turns on the margins, not on the window alone: in the B站 App
+  // a 44 px left inset at 667 x 360 left 258 px and cut off 体 and the soldiers (2026-11-29; a media query saw only the width).
+  document.body.classList.toggle('city-narrow', innerWidth - m.l - m.r < 634);
 }
 
 if (TOUCH && globalThis.document) {
@@ -68,7 +72,7 @@ if (PHONE && globalThis.document) {
   // The phone's stylesheet is fetched here, on a phone only. A desktop window never loads it: its rules would match nothing there,
   // but they still cost the browser a little on every redraw of the HUD (its :has() selectors, before src/hasstate.js took their
   // place, made tests/strategyflat's title-to-record ease a frame late, 2026-11-14).
-  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./phone.css?v=13', import.meta.url).href }));
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./phone.css?v=16', import.meta.url).href }));
   applyMargins();
   for (const t of ['resize', 'orientationchange']) addEventListener(t, () => { applyMargins(); setTimeout(applyMargins, 300); });
   // (Double-tap zoom is turned off in src/phone.css with touch-action, which leaves a quick second tap its click.)

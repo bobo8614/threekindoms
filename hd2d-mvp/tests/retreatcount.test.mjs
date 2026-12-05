@@ -3,7 +3,7 @@
 // check goes by, on its chips and on the map's city labels.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startGame, newCampaign, closeMessages } from './game.mjs';
+import { startGame, newCampaign, closeMessages, trackAudio } from './game.mjs';
 
 let game, page, setup;
 const CITY = '豫州', OTHER = '兖州';
@@ -68,11 +68,14 @@ test('the count on the map is the one the 10-officer room goes by', async () => 
 });
 
 test('settling the war does not count them twice', async () => {
+  const sounds = await trackAudio(page);
   const stop = closeMessages(page);
   try {
     await page.evaluate(() => { const w = window.__game.war, f = w.field; w.cancel(); w.cancel(); for (const u of f.side(f.human).filter((x) => !x.gone && !x.commander)) w.retreat(14, u); w.retreat(14, f.side(f.human).find((x) => !x.gone && x.commander)); });
     await page.waitForFunction(() => window.__game.g.cities[14].officers.length === 4, null, { timeout: 30000 });
   } finally { stop(); }
+  await page.locator('.result.lose').waitFor();
+  assert.deepEqual(await sounds(), ['bgm-result']);
   assert.deepEqual(await page.evaluate(() => window.__game.g.cities[14].officers.slice().sort()), [...setup.ids].sort());
   assert.deepEqual(page.errors, []);
 });

@@ -774,7 +774,7 @@ test('an AI war through the app: its three captions, 7.09 s, the outcome on the 
       const w = document.querySelector('.aiwar')?.textContent; if (w && w !== words.at(-1)) words.push(w);
       const d = strategy.flatDebug().aiWar; if (d) stages.add(d.stage);
       const v = document.querySelector('.vig.aiwin'); if (v && v.dataset.scene !== scenes.at(-1)) scenes.push(v.dataset.scene);
-      const n = document.querySelector('.ctag.news'); if (n) seen.add(n.dataset.news);
+      const ns = [...document.querySelectorAll('.ctag.news')].map((n) => n.dataset.news).sort().join('|'), w0 = document.querySelector('.aiwar')?.textContent; if (ns && w0) seen.add(`${w0.slice(-3)}:${ns}`);
     }, 30);
     await io.event({ type: 'autobattle', war: { attacker: fs[0].id, defender: fs[1].id, city, from, att: { ids: [fs[0].ruler] } }, res: { attWins: false } });
     clearInterval(watch);
@@ -784,7 +784,8 @@ test('an AI war through the app: its three captions, 7.09 s, the outcome on the 
   assert.ok(Math.abs(r.total - 7090) < 709, `took ${Math.round(r.total)} ms`);
   assert.deepEqual(r.words, [`${r.att}军出阵`, `${r.att}军战斗中`, `${r.def}军胜利`]);
   assert.deepEqual(r.stages, ['march', 'clash', 'end']); assert.equal(r.left, null);
-  assert.equal(r.seen.length, 1); assert.match(r.seen[0], /守住$/);
+  const marks = [`${r.att}军出兵`, `${r.def}军守城`].sort().join('|'); // D200: both cities from 出阵 on
+  assert.deepEqual(r.seen, [`军出阵:${marks}`, `战斗中:${marks}`, `军胜利:${r.def}军守住`]);
   await zoomAllOut();
 });
 

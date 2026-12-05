@@ -279,6 +279,30 @@ test('U01 / U02 / U07: the panel keeps one place through the steps and the camer
   await page.context().close();
 });
 
+// The 计略 steps keep the card's hint line with no text in it but where the target is picked (src/warcard.js hint ''): the card,
+// and the 3D panel sized from its top, hold still from the list through the confirmation (no full-width space standing in).
+for (const query of ['', '&flat']) test(`the card's hint line holds its place through the 计略 list, targets and confirmation, empty but for the targets (${query ? 'flat' : '3D'})`, async () => {
+  const page = await setup(query);
+  const look = () => page.evaluate(() => {
+    const c = document.querySelector('.unitpanel:not(.compare)'), hint = c.querySelector('.hint'), p = document.querySelector('.actpanel').getBoundingClientRect();
+    return { card: Math.round(c.getBoundingClientRect().top), hint: hint ? [hint.className, hint.textContent, Math.round(hint.getBoundingClientRect().height)] : null, panel: [p.top, p.bottom].map(Math.round) };
+  });
+  await page.keyboard.press('f'); await page.waitForSelector('.actpanel.strats'); await page.waitForTimeout(300);
+  const list = await look();
+  await page.locator('.actpanel.strats [data-sid="0"]').click(); await page.locator('.actpanel.targets [data-target]').first().waitFor(); await page.waitForTimeout(300);
+  const pick = await look();
+  await page.locator('.actpanel [data-target]').first().click(); await page.waitForSelector('.actpanel.confirm'); await page.waitForTimeout(300);
+  const sure = await look();
+  assert.deepEqual([list.hint?.[0], list.hint?.[1]], ['hint keep', ''], `list: an empty line ${JSON.stringify(list)}`);
+  assert.deepEqual([sure.hint?.[0], sure.hint?.[1]], ['hint keep', ''], `confirmation: an empty line ${JSON.stringify(sure)}`);
+  assert.match(pick.hint?.[1] ?? '', /^点紫色格或左侧名单里的武将，施展火计$/);
+  assert.deepEqual([list.card, list.hint[2]], [pick.card, pick.hint[2]], `the card holds still into the targets ${JSON.stringify({ list, pick })}`);
+  assert.deepEqual([sure.card, sure.hint[2]], [pick.card, pick.hint[2]], `and into the confirmation ${JSON.stringify({ pick, sure })}`);
+  if (!query) assert.deepEqual([list.panel, sure.panel], [pick.panel, pick.panel], `the 3D panel holds still ${JSON.stringify({ list, pick, sure })}`);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
 test('camera: a pointer sweeping the list does not move it; a row walked to with the keys brings its target in; 定位目标 centres it (3D)', async () => {
   const page = await setup('');
   await toTargets(page);

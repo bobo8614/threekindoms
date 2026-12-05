@@ -306,12 +306,18 @@ for (const t of ['pointerup', 'touchend', 'click']) addEventListener(t, () => au
 // A phone's browser keeps a hidden page's sound playing (another app in front, the screen locked): the sound stops with the page and comes back with it.
 // Phone: how far down the 战略地图's top bar reaches, for strategy.js to centre its view below it (2026-11-17); 0 elsewhere and
 // while it is hidden (欣赏模式). Read at most twice a second: the bar is redrawn often, its height seldom changes.
+// A map pick (pickOnMap) on any screen: down to the picker's foot, which stands under the top bar and absorbs clicks with it, so a
+// candidate is framed below both (杀猪的猪@devblog #902, D203: at 1024×576 西安阳 sat under the picker and its tag under the bar).
+// Capped at half the window, so a phone's tall list of names cannot squeeze the map out (667×360, 出阵 from 长安: two rows of names
+// reach 174 px, past the 40% first tried, and 西安阳's tag sat half under them).
 let barReadAt = -Infinity, barBottom = 0;
 function strategyHudTop() {
-  if (!PHONE || document.body.dataset.screen !== 'strategy') return 0;
+  if (document.body.dataset.screen !== 'strategy') return 0;
+  const pickFoot = mapPick?.panel.isConnected ? Math.min(innerHeight * 0.5, Math.max(0, mapPick.panel.getBoundingClientRect().bottom)) : 0;
+  if (!PHONE) return pickFoot;
   const t = performance.now();
   if (t - barReadAt > 500) { barReadAt = t; const b = document.querySelector('.topbar'); barBottom = b && b.offsetParent ? Math.max(0, b.getBoundingClientRect().bottom) : 0; }
-  return barBottom;
+  return Math.max(barBottom, pickFoot);
 }
 if (PHONE) document.addEventListener('visibilitychange', () => { const c = audio.ctx; if (!c) return; if (document.hidden) c.suspend?.().catch(() => {}); else audio.wake(); });
 // 自动续玩 (phone): a phone's browser may throw a hidden page away (another app in front for a while) and the campaign with it.
@@ -562,7 +568,7 @@ function padZone() {
   if (top && top === mapPick?.panel && mapPick.keep && $(mapPick.keep)?.contains(document.activeElement)) return $(mapPick.keep);
   if (top) return top;
   const sys = $('.sysmenu-list:not([hidden])'); if (sys) return sys;
-  if (inBattle()) return $('.tq') ?? document.body;
+  if (inBattle()) return $('.tq-result') ?? $('.tq') ?? document.body;
   if (scenic) return 'scenic';
   if (onMap()) { const a = document.activeElement; return isControl(a) && root().contains(a) ? root() : 'map'; }
   return document.body;
@@ -672,8 +678,8 @@ const pad = createPad({
       return;
     }
     if ((k === 'lb' || k === 'rb') && (zone === 'map' || zone === root())) return padCycle(k === 'rb' ? 1 : -1);
-    if ((k === 'lt' || k === 'rt') && inBattle()) { // the 白兵 speed, a step slower or faster
-      const sp = $$('.tq-speed .tq-btn'), i = sp.findIndex((x) => x.classList.contains('on')), n = sp[i + (k === 'rt' ? 1 : -1)];
+    if ((k === 'lt' || k === 'rt') && inBattle() && zone instanceof Element) { // the 白兵 speed, a step slower or faster
+      const sp = $$('.tq-speed .tq-btn', zone), i = sp.findIndex((x) => x.classList.contains('on')), n = sp[i + (k === 'rt' ? 1 : -1)];
       if (n) padPress(n);
       return;
     }
@@ -1035,7 +1041,8 @@ function help() {
   return modal('说明', (close) => [version, h('div', { class: 'help' },
     h('h4', {}, '操作'), controls({ input: pad.active ? 'pad' : PHONE ? 'touch' : 'keys', touch: PHONE, family: pad.family, east: pad.confirm === 'east', label: padKey }),
     h('h4', {}, '战略'), h('p', {}, '一个势力行动一轮为一个月。每月按占城数发放命令书（1–3城3张……28–30城13张），点击己方城市，在下方菜单下令；命令书用完即结束本月。4月收税金，10月收米；统治度低于50易生暴乱；5–6月洪水、8–9月旱灾，防灾可减损。'),
-    h('p', {}, '武将到史实卒年后一年比一年易病逝；开局或「☰ 系统」可选「武将不老」，「武将不战死」（体力归零改为被俘，体力回复至30；君主照常阵亡），「三顾模式」（同一位人才在该城至多搜索3次必定出仕），「武将不能读书」（敌我都不能入书馆提高智力），以及「免费记录」（存档不消耗命令书）。进度不会自动保存：城市菜单「城 → 记录」或「☰ 系统 → 记录进度」存入八个记录位置之一（消耗一张命令书，免费记录除外），「☰ 系统 → 读取记录」或标题画面读取。战争中可「☰ 系统 → 中断战斗」回到标题，之后从标题「继续战斗」接着打（不占记录位置，只能继续一次）。'),
+    // 不战死 takes rulers too (since 2026-11-26; tests/capturedruler.test.mjs): the help once said they still fell (helpversion.test.mjs).
+    h('p', {}, '武将到史实卒年后一年比一年易病逝；开局或「☰ 系统」可选「武将不老」，「武将不战死」（开启后，体力归零的武将（含君主）会被俘，体力回复至 30。斩首照旧。），「三顾模式」（同一位人才在该城至多搜索3次必定出仕），「武将不能读书」（敌我都不能入书馆提高智力），以及「免费记录」（存档不消耗命令书）。进度不会自动保存：城市菜单「城 → 记录」或「☰ 系统 → 记录进度」存入八个记录位置之一（消耗一张命令书，免费记录除外），「☰ 系统 → 读取记录」或标题画面读取。战争中可「☰ 系统 → 中断战斗」回到标题，之后从标题「继续战斗」接着打（不占记录位置，只能继续一次）。'),
     h('p', {}, `快捷存档（${quickSaveKey}）另有一个位置，不占八个普通记录；与普通记录一样，默认消耗一张命令书，开启免费记录后不消耗。己方回合的战略地图可存档，F8 快捷读档；在我军回合的战场读取会放弃当前战斗。快捷记录可以反复读取，不是只能继续一次的战场中断。`),
     h('p', {}, '武将不会自然回复体力、也不会自然增加忠诚，需靠医馆与赏赐。每将最多带1000兵，征兵每百人20金，再用「分兵」分配。'),
     h('h4', {}, '地名'), h('p', { class: 'placenames-help' }, placeNamesHelp()),
@@ -1055,7 +1062,7 @@ function help() {
 // from the data, so a name changed there is changed in every sentence here.
 const placeNamesText = () => `地名 ${G.placeNames() ? '考据' : '原版'}`;
 const placePairsText = () => G.placeNamePairs().map(([a, b]) => `${a}→${b}`).join('、');
-const placeNamesTitle = () => `原版：城名照原版　考据：${G.placeNamePairs().length}座以州、关或县为名的城改用更具体的地名（${placePairsText()}）。${PLACE_NOTE}只换显示的名字，城的位置、道路与规则不变，记录通用。现在是${G.placeNames() ? '考据' : '原版'}`;
+const placeNamesTitle = () => `考据：${G.placeNamePairs().length}座以州、关或县为名的城改用更具体的地名（${placePairsText()}）。${PLACE_NOTE}只换名字，位置、规则与记录不变。现在是${G.placeNames() ? '考据' : '原版'}`;
 // Not every name is where its city stands, and the text says so (the three are data/base-map.json's, checked in tests/placenames.test.mjs).
 const PLACE_NOTE = '多数是城所在地当时的郡县名；北平、陈留、许昌取其知名，比城在地图上的位置偏出一二百公里。';
 const placeNamesHelp = () => (G.placeNames()
@@ -1111,11 +1118,10 @@ function artDialog() {
     body.replaceChildren(...[
       ...(progress ? bar(progress) : []),
       !progress && p ? h('p', {}, `已导入「${p.name}」${p.version ? ` ${p.version}` : ''}：${p.officers} 位武将的立绘、表情和半身像，占用 ${mb(p.bytes)}。`) : null,
-      !progress && !p ? h('p', {}, '旧版立绘包是 0.4.4 及以前的武将立绘、喜怒哀乐表情和半身像。'
-        + (via ? `点「在线下载」（${mb(CLASSIC_ONLINE.size)}）直接下载并换上。` : '')
-        + (byHand ? `${via ? '也可以' : ''}下载压缩包后在这里选「导入压缩包」，不用解压；已经解压过的，选「导入文件夹」，再选里面的 classic-art 文件夹。` : '')) : null,
+      !progress && !p ? h('p', {}, `旧版立绘包是 0.4.4 及以前的立绘、表情和半身像${via ? `，在线下载 ${mb(CLASSIC_ONLINE.size)}` : ''}。`
+        + (byHand ? '压缩包不用解压；已解压的，「导入文件夹」选其中的 classic-art 文件夹。' : '')) : null,
       note,
-      h('p', { class: 'hint' }, `只记在这台${desk ? '电脑' : '设备'}上，不影响记录。旧版里没有画的武将照常用铁线工笔。`),
+      h('p', { class: 'hint' }, `只存在这台${desk ? '电脑' : '设备'}上，不影响记录；旧版缺图的武将用铁线工笔。`),
     ].filter(Boolean));
     foot.replaceChildren(...[
       p ? btn('删除旧版立绘', async () => {
@@ -1134,7 +1140,7 @@ function artDialog() {
     try {
       const { officers } = await work((phase, n, total) => { if (body.isConnected) render([phase, n, total]); });
       await setArtSet('classic');
-      note = h('p', { class: 'update-kicker' }, `导入完成，${officers} 位武将已换成旧版立绘。随时可以在上面换回工笔。`);
+      note = h('p', { class: 'update-kicker' }, `导入完成，${officers} 位武将已换成旧版立绘。`);
       if (!body.isConnected) toast(`旧版立绘导入完成（${officers} 位武将），已换成旧版`, 4000);
     } catch (err) {
       const stopped = err?.code === 'cancelled';
@@ -1223,12 +1229,12 @@ function updateDialog({ check = false } = {}) {
       foot.append(btn('取消下载', () => updater.cancel()), shut);
     } else if (st.phase === 'ready') {
       put(h('p', { class: 'update-kicker' }, '新版本已下载'), head(st), notes(st),
-        h('p', { class: 'hint' }, canSwitch() ? '「立即生效」会重新载入游戏画面（不关闭窗口，记录不受影响）；选「稍后」则下次启动时生效。' : '正在游戏中：下次启动时生效，或回到标题画面后在这里选「立即生效」。'));
+        h('p', { class: 'hint' }, canSwitch() ? '选「稍后」则下次启动时生效。' : '正在游戏中：下次启动时生效，或回到标题画面后在这里重载。'));
       foot.append(btn('稍后', () => close(null)));
-      if (canSwitch()) foot.append(btn('立即生效', async (e) => { e.currentTarget.disabled = true; if (!(await updater.apply())) { toast('<em>请在标题画面、没有进行中的游戏时生效</em>', 3000); render(updState); } }, true));
+      if (canSwitch()) foot.append(btn('立即重载', async (e) => { e.currentTarget.disabled = true; if (!(await updater.apply())) { toast('<em>请在标题画面、没有进行中的游戏时重载</em>', 3000); render(updState); } }, true));
     } else if (st.phase === 'shell-required') {
       put(h('p', { class: 'update-kicker' }, '新版本需要下载完整包'), head(st), notes(st),
-        h('p', { class: 'hint' }, `这个版本改动了程序本身，不能在现有的 ${info?.base ?? ''} 完整包上在线更新。请在下载页面取得新的完整版本，解压后运行；记录保存在本机，不受影响。`));
+        h('p', { class: 'hint' }, `这个版本改动了程序本身，不能在现有的 ${info?.base ?? ''} 完整包上在线更新，请下载新的完整包。记录保存在本机，不受影响。`));
       foot.append(shut, btn('打开下载页面', () => updater.openDownloadPage(), true));
     } else if (st.phase === 'error') {
       put(h('p', {}, `${st.error}。`), h('p', { class: 'hint' }, st.retry === 'download' ? '已下载的部分已丢弃，游戏不受影响。' : '可能是网络暂时不通；游戏不受影响，可以照常离线游玩。'),
@@ -1304,12 +1310,12 @@ function sysButtons() {
   const item = (label, f, title, padPage) => h('button', { class: 'btn', role: 'menuitem', title, 'data-pad-page': padPage, onclick: (e) => { e.stopPropagation(); f(e.currentTarget); } }, label());
   function confirmRow() {
     const conf = item(confirmText, (b) => { pad.setConfirm(pad.confirm === 'east' ? 'south' : 'east'); b.textContent = confirmText(); },
-      '手柄上哪个键确定（另一个取消）　下：Xbox／PlayStation 欧美习惯　右：任天堂与日式习惯。默认按手柄型号', '手柄');
+      '哪个键确定（另一个取消）　下：Xbox／PlayStation 习惯　右：任天堂与日式习惯。默认按手柄型号', '手柄');
     if (!pad.face) return conf;
     const face = item(faceText, (b) => {
       pad.setFace(pad.face === 'east' ? 'south' : 'east'); b.textContent = faceText();
       requestAnimationFrame(() => requestAnimationFrame(() => { conf.textContent = confirmText(); })); // the pad's family follows on its next read
-    }, '手柄上印着 A 的键在哪：右（任天堂式印字，如 AYN Odin）或下（Xbox 式）。按错了确定、取消和按键图标都会对调；默认按手柄型号', '手柄');
+    }, '印着 A 的键在右（任天堂式，如 AYN Odin）还是下（Xbox 式）；选错时确定、取消和按键图标会对调。默认按手柄型号', '手柄');
     return h('div', { class: 'sysmenu-pair' }, conf, face);
   }
   const recordItem = (action, title) => {
@@ -1430,25 +1436,25 @@ function sysButtons() {
         toast(now ? (warTo ? `战略地图和战场改用${mapTo}画面，战场从下一场战争起生效` : `战略地图改用${mapTo}画面；${held}`)
           : `正在准备${mapTo}画面，稍后切换；${warTo ? '战场从下一场战争起生效' : held}`, 3500);
       }
-    }, `${PHONE ? '高：较高的3D分辨率　中：降低3D分辨率　低：降低阴影精度。各档上限均为30帧。' : '高：完整效果　中：降低内部分辨率与遮蔽精度，更流畅　低：关闭环境遮蔽，适合核显。'}${FLAT_RULE}，随即切换。${WAR_RULE}`),
+    }, `${PHONE ? '高：较高的3D分辨率　中：降低3D分辨率　低：降低阴影精度。各档上限均为30帧。' : '高：完整效果　中：降低内部分辨率与遮蔽精度，更流畅　低：关闭环境遮蔽，适合核显。'}${FLAT_RULE}，随即切换；战场看「☰ 系统 → 战场」，从下一场战争起生效`),
     item(warViewText, () => {
       warView.cycle(); syncQualityRows();
       if (inWar() && nextWarLabel() !== warViewLabel()) toast(`本场仍为${warViewLabel()}战场，下一场战争起为${nextWarLabel()}战场`, 4500);
-    }, '战场用平面画面还是3D画面　随画质：画质「低」时平面，中、高时3D　平面：始终平面，不能旋转与远近缩放，适合核显　3D：始终为可旋转、缩放的3D战场。开战时决定：战争中更改，从下一场战争起生效'),
+    }, '随画质：画质「低」时平面，中、高时3D　平面：始终平面，不能旋转与远近缩放，适合核显　3D：始终可旋转、缩放。战争中更改，从下一场战争起生效'),
     // 界面大小 shares 全屏's row: both are the desktop window's, and a row of its own would run the column past a 1024x600 window.
     desk ? h('div', { class: 'sysmenu-pair' },
       (() => { const b = item(fullscreenText, () => desk.toggleFullscreen(), `铺满整个屏幕，再选一次恢复窗口（${fullscreenKeys}）`); b.classList.add('fullscreen-row'); return b; })(),
       uiSizeOn() ? (() => {
         const b = item(uiSizeLabel, () => { cycleUiSize().then((z) => { if (z) toast(uiSizeNote(), 3500); }); b.textContent = uiSizeLabel(); },
-          '整个画面（面板、菜单、文字与地图）按屏幕分辨率放大，依次为标准、大、小、中　标准：1920×1080 的屏幕按 125%、2560×1440 按 175% 显示　大：再大一档　小：不放大，与 0.4.1 及以前相同　中：2560×1440 按 150%（0.4.2 的大小）、1920×1080 不放大。窗口模式下放大到窗口放得下为止，窗口较小时不放大');
+          '整个画面按屏幕分辨率放大，依次为标准、大、小、中　标准：1920×1080 按 125%、2560×1440 按 175%　大：再大一档　小：不放大　中：2560×1440 按 150%、1920×1080 不放大。窗口放不下时放大到放得下为止');
         b.classList.add('uisize-row'); return b;
       })() : '') : '',
     // 地图标签 shares 帧率's row: a row of its own ran the column 9px past a 1024x600 window in a war (tests/desktopwindow.test.mjs).
     h('div', { class: 'sysmenu-pair' },
       item(() => `地图标签 ${labelSizeText()}`, (b) => { cycleLabelSize(); b.textContent = `地图标签 ${labelSizeText()}`; },
-        '地图上城名、武将名牌、村落与地形牌，以及白兵部队兵力条的大小　小／标准／大。面板和按钮的文字不变'),
+        '城名、武将名牌、村落与地形牌、白兵兵力条的大小。面板和按钮的文字不变'),
       PHONE ? null : item(() => `帧率 ${frameCap.label}`, (b) => { frameCap.toggle(); b.textContent = `帧率 ${frameCap.label}`; },
-        '60：每秒最多绘制60帧（默认）　30 节能：保留当前画质，每秒最多绘制30帧　不限：按屏幕刷新率绘制')),
+        '每秒最多绘制几帧　60：默认　30 节能：画质不变　不限：按屏幕刷新率')),
     // Shown once a pad has been used here: which face button confirms (the other cancels).
     pad.seen ? confirmRow() : '',
     ), group('声音',
@@ -1463,26 +1469,26 @@ function sysButtons() {
       h('small', {}, `${Math.round(audio.sfxVolume * 100)}%`), nudge(-1), nudge(1)),
     ), group('演出',
     item(() => `游戏速度 ${paceLabel()}`, (b) => { const i = PACES.findIndex(([v]) => v === paceSpeed()); setPace(PACES[(i + 1) % PACES.length][0]); b.textContent = `游戏速度 ${paceLabel()}`; },
-      '原版：电脑回合、AI之间的战争、计略与白兵按原版时长播放　快速：2倍　最快：4倍（玩家自己的操作不受影响；演出中按 Enter／空格可跳过当前一段）'),
+      '电脑回合、AI之间的战争、计略与白兵的播放速度　原版：原版时长　快速：2倍　最快：4倍。自己的操作不受影响；演出中按 Enter／空格跳过一段'),
     item(() => `演出 ${vignettesOn() ? '开' : '关'}`, (b) => { setVignettes(!vignettesOn()); b.textContent = `演出 ${vignettesOn() ? '开' : '关'}`; }, '执行命令时播放的小动画（点击画面可跳过）'),
     item(() => `震屏 ${shakeText()}`, (b) => { const i = SHAKES.findIndex(([v]) => v === shakeLevel()); setShakeLevel(SHAKES[(i + 1) % SHAKES.length][0]); b.textContent = `震屏 ${shakeText()}`; },
-      '重击、爆炎与标题箭矢的画面震动　标准：原样　减弱：四成　关：不震（顿帧、火花与闪光照旧）'),
+      '重击、爆炎与标题箭矢的震动　减弱：四成　关：不震（顿帧、火花与闪光照旧）'),
     )), column(
     group('规则',
     g ? item(() => `登场情报 ${TALENT_MODES[talentMode]}`, (b) => { const ks = Object.keys(TALENT_MODES); setTalentMode(ks[(ks.indexOf(talentMode) + 1) % ks.length]); b.textContent = `登场情报 ${TALENT_MODES[talentMode]}`; },
-      '人物志与城市面板显示多少武将来历　关：只记自己的搜索　已登场：已登场武将的出仕年份与地点　全部：含未登场武将与各城搜索队列（剧透）') : '',
+      '人物志与城市面板显示多少武将来历　关：只记自己的搜索　已登场：出仕年份与地点　全部：含未登场武将与搜索队列（剧透）') : '',
     g ? item(() => `武将寿命 ${g.ageless ? '不老' : '原版'}`, (b) => { g.ageless = !g.ageless; b.textContent = `武将寿命 ${g.ageless ? '不老' : '原版'}`; },
-      '原版：武将到史实卒年后一年比一年易病逝　不老：各势力武将都不会因年老病逝（战死、斩首照旧）。随本局记录保存') : '',
+      '原版：到史实卒年后一年比一年易病逝　不老：敌我都不会老死（战死、斩首照旧）。随本局记录保存') : '',
     g ? item(() => `战场生死 ${g.noWarDeath ? '不战死' : '原版'}`, (b) => { g.noWarDeath = !g.noWarDeath; b.textContent = `战场生死 ${g.noWarDeath ? '不战死' : '原版'}`; refreshTalentNote(); }, // 心向 labels go by it (preferOf)
-      '原版：体力归零的武将阵亡　不战死：白兵、单挑、计略及电脑之间的战争中体力归零的武将改为被对方俘获，体力回复至30。君主也会被俘，归俘获方；君主被俘或势力灭亡后，心向该势力的人才不再心向，谁搜到都可招募。斩首照旧。随本局记录保存') : '',
+      '原版：体力归零的武将阵亡　不战死：体力归零的武将（含君主）被对方俘获，体力回复至30；君主被俘或势力灭亡后，心向该势力的人才谁搜到都可招募。斩首照旧。随本局记录保存') : '',
     g ? item(() => `人才寻访 ${g.sangu ? '三顾' : '原版'}`, (b) => { g.sangu = !g.sangu; b.textContent = `人才寻访 ${g.sangu ? '三顾' : '原版'}`; refreshTalentNote(); },
-      '原版：人才是否出仕看搜索结果与他心向的君主　三顾：某城的下一位人才可寻访时，在该城第3次搜索他必定出仕，不论他心向哪位君主。只对玩家的搜索有效，随本局记录保存') : '',
+      '原版：出仕看搜索结果与心向的君主　三顾：某城下一位人才可寻访时，玩家在该城第3次搜索他必定出仕，不论心向。随本局记录保存') : '',
     g ? item(() => `电脑进攻 ${g.warlike ? '好战' : '原版'}`, (b) => { g.warlike = !g.warlike; if (!g.warlike) delete g.warlikeFought; b.textContent = `电脑进攻 ${g.warlike ? '好战' : '原版'}`; },
       '原版：电脑多数回合凑不齐出阵的武将和钱，打不成仗　好战（重制版新增）：电脑按月征兵补兵，内政看城里缺什么做，城的土地和产业、武将和兵都比原版多；钱先用在内政上，初级、中级电脑之间的战争比原版少。难度越高越凶：初级出发城所需武将同原版、搜人稍勤；中级搜人更勤，挑兵少的城打；上级另给电脑资源：金收入多一倍半、米收入多一倍半、每月多一张命令书、打过仗的武将下一回合开头补满、开发更快，新招武将忠诚可到95（更难离间、诱纳不了）。不改变战斗本身的强弱。随本局记录保存') : '',
     g ? item(() => `武将读书 ${g.noStudy ? '不能' : '原版'}`, (b) => { g.noStudy = !g.noStudy; b.textContent = `武将读书 ${g.noStudy ? '不能' : '原版'}`; markNoStudy(); },
-      '原版：智力80以下的武将可在书馆学习，电脑也会让武将学习　不能：敌我武将都不能读书提高智力，城市菜单的「书馆」变灰。随本局记录保存') : '',
+      '原版：智力80以下的武将可入书馆学习，电脑也会　不能：敌我都不能读书，「书馆」变灰。随本局记录保存') : '',
     g ? item(() => `记录消耗 ${g.freeSave ? '免费' : '原版'}`, (b) => { g.freeSave = !g.freeSave; b.textContent = `记录消耗 ${g.freeSave ? '免费' : '原版'}`; markFreeSave(); },
-      '原版：每次记录消耗一张命令书　免费：记录不消耗命令书。随本局记录保存') : '',
+      '原版：每次记录消耗一张命令书　免费：不消耗。随本局记录保存') : '',
     ), group('记录',
     g ? recordItem('save',
       '进度不会自动保存。在八个记录位置之一保存当前进度（消耗一张命令书，开启免费记录时不消耗；与城市菜单「城 → 记录」相同；己方回合、战略地图上可用）') : '',
@@ -1497,7 +1503,7 @@ function sysButtons() {
     // looked for): the right column is at its height in a 1024x600 window (tests/sysmenu.test.mjs).
     g || shellQuit() ? h('div', { class: 'sysmenu-pair' },
       g ? item(() => '回到标题', () => { close(); backToTitle(); }, '结束本局回到标题画面（记录编辑在那里打开）。未记录的进度会丢失，可先记录', '其他') : '',
-      !g && updater ? item(() => '检查更新', () => { close(); updateDialog({ check: true }); }, '联网查看有没有新版本，并在这里下载、生效或回退；也可以打开「启动时自动检查更新」', '其他') : '',
+      !g && updater ? item(() => '检查更新', () => { close(); updateDialog({ check: true }); }, '联网查看有没有新版本，在这里下载、重载或回退；也可以打开「启动时自动检查更新」', '其他') : '',
       shellQuit() ? item(() => '退出游戏', () => { close(); quitGame(); }, `关闭游戏${g ? '。未记录的进度会丢失，可先记录' : ''}（${quitKeys()}）`, '其他') : '') : '',
     ), group('其他',
     // 地名 shares a row (with 欣赏模式 in a game, 记录编辑 on the title): the right column is at its height in a war in a 1024x600
@@ -1523,7 +1529,7 @@ function sysButtons() {
     h('div', { class: 'sysmenu-pair' }, item(langText, (b) => switchLang(b), langTitle()), item(() => '说明', () => { close(); help(); }))))), tabs());
   list.refreshPages = fill;
   const wrap = h('div', { class: 'sysbtns' },
-    h('button', { class: 'btn sysmenu-btn', 'aria-haspopup': 'menu', title: '系统（镜头复位、画面、声音、音乐、演出、说明）', onclick: () => { if (list.hidden) { fill(); list.hidden = false; addEventListener('pointerdown', outside, true); } else close(); } }, '☰ 系统', h('kbd', { class: 'pad-only', 'data-glyph': 'start' })),
+    h('button', { class: 'btn sysmenu-btn', 'aria-haspopup': 'menu', title: '系统', onclick: () => { if (list.hidden) { fill(); list.hidden = false; addEventListener('pointerdown', outside, true); } else close(); } }, '☰ 系统', h('kbd', { class: 'pad-only', 'data-glyph': 'start' })),
     list);
   return wrap;
 }
@@ -1709,9 +1715,9 @@ async function pickPack() {
   try { const r = await fetch('mods/index.json', { cache: 'no-store' }); if (r.ok) list = await r.json(); } catch {}
   const now = G.data().pack?.id ?? null;
   const choice = await modal('数据包', (close) => [
-    h('p', { class: 'hint' }, '数据包加入新的城、道路、势力和武将。装了数据包的记录单独存放，与本体的记录互不影响。'),
+    h('p', { class: 'hint' }, '装了数据包的记录与本体分开存放，互不影响。'),
     // The desktop build also reads the player's own packs (desktop/main.js USER_MODS).
-    location.protocol === 'app:' ? h('p', { class: 'hint' }, '自己的数据包：把包的文件夹放进「文稿/Three Kingdoms HD-2D/mods」，再打开这里。') : null,
+    location.protocol === 'app:' ? h('p', { class: 'hint' }, '自己的包：把文件夹放进「文稿/Three Kingdoms HD-2D/mods」后再打开这里。') : null,
     h('div', { class: 'slots packs' }, [{ id: null, name: '本体', author: '', version: '' }, ...(Array.isArray(list) ? list : [])].map((p) =>
       h('button', { class: `btn slot ${(p.id ?? null) === now ? 'on' : ''}`, onclick: () => close(p.id ?? 'none') },
         h('b', {}, String(p.name ?? p.id)), h('span', {}, p.id ? `${p.version ?? ''}${p.author ? ` · ${p.author}` : ''}${p.local ? ' · 文稿' : ''}` : '不装数据包')))),
@@ -1732,7 +1738,7 @@ function packNotice(wrap) {
   modal('数据包未能载入', (close) => [
     h('p', {}, `数据包「${packLoad.pack}」有 ${packLoad.errors.length} 处问题，这次按本体开始。`),
     h('ul', { class: 'pack-errors' }, packLoad.errors.slice(0, 12).map((e) => h('li', {}, e))),
-    packLoad.errors.length > 12 ? h('p', { class: 'hint' }, `另有 ${packLoad.errors.length - 12} 处，用 tools/check_pack.mjs 查看全部。`) : null,
+    packLoad.errors.length > 12 ? h('p', { class: 'hint' }, `另有 ${packLoad.errors.length - 12} 处。`) : null, // the full list: check_pack.mjs (mods/README.md)
     h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => { try { localStorage.setItem(G.PACK_CHOICE, 'none'); } catch {} close(); } }, '以后不再载入'),
       h('button', { class: 'btn primary', onclick: () => close() }, '知道了'))]);
 }
@@ -1768,8 +1774,7 @@ async function title() {
       shellQuit() ? h('button', { class: 'btn', onclick: () => quitGame() }, '退出游戏') : null],
     footnote: [h('p', { class: 'free' }, ['本游戏免费发布，', '仅供爱好者交流，', '请勿付费购买'].map((t) => h('span', {}, t))),
       h('p', { class: 'maker' }, '制作　', rawText('tianlin'), ' ', h('small', {}, '@GitHub')),
-      h('p', {}, '原作《三国志II 霸王的大陆》© 1992 NAMCO · 以FC日版规则为准 · 立绘由AI生成 · ' +
-        (audio.sets.length > 1 ? `曲目可在「☰ 系统 → 曲目」切换 ${audio.sets.map((t) => t.label).join('／')}` : `音乐：${audio.sets[0]?.label ?? '合成音'}`))] });
+      h('p', {}, `原作《三国志II 霸王的大陆》© 1992 NAMCO · 立绘由AI生成 · 音乐：${audio.sets.map((t) => t.label).join('／') || '合成音'}`)] });
   titleSeen = true;
   if (updater) screen.el.append(updateBadge());
   root().append(screen.el);
@@ -1788,9 +1793,10 @@ async function setup() {
   const keep = (box, draw) => { const i = [...box.children].indexOf(document.activeElement); draw(); if (i >= 0) box.children[i]?.focus(); };
   // LEVEL 1 also offers the original's 秘技 (G.maxRulerCity); it only applies while LEVEL 1 is chosen.
   // The original rings 98×3 the frame the 秘技 goes in (bank9 $DB30; original-audio-trace/cheat.json), not a victory phrase.
+  // 群雄 is the standard game, so its card has no line under the name; 初阵 and 霸王 say how they differ from it.
   const setCheat = (on) => { cheat = on; if (on) { level = 0; audio.sfx('sfx-chime'); } keep(levels, drawLevels); };
   const drawLevels = () => levels.replaceChildren(...['LEVEL 1', 'LEVEL 2', 'LEVEL 3'].map((t, i) => h('div', { class: `panel level ${level === i ? 'on' : ''}`, 'aria-pressed': level === i ? 'true' : 'false', ...pressable(() => { level = i; keep(levels, drawLevels); }) },
-    h('b', {}, t), h('span', { class: 'lv-name' }, ['初阵', '群雄', '霸王'][i]), h('small', {}, ['收入较多，电脑190年起进攻', '标准难度', '收入较少，电脑开局即进攻'][i]),
+    h('b', {}, t), h('span', { class: 'lv-name' }, ['初阵', '群雄', '霸王'][i]), i === 1 ? null : h('small', {}, i ? '收入较少，电脑开局即进攻' : '收入较多，电脑190年起进攻'),
     i === 0 ? h('button', { class: `cheat ${cheat && level === 0 ? 'on' : ''}`, 'aria-pressed': cheat && level === 0 ? 'true' : 'false', title: '原版秘技：选君主时按住START输入↑↓←→三次。君主所在城的金、米、人口、土地、后备兵为9999，产业999，防灾、统治、宝为99',
       onclick: (e) => { e.stopPropagation(); setCheat(!(cheat && level === 0)); }, onkeydown: (e) => e.stopPropagation() },
       h('i', {}), '秘技 · 君主城金米9999') : null)));
@@ -1798,7 +1804,7 @@ async function setup() {
   const agelessBtn = h('button', { class: 'cheat opt', 'aria-pressed': 'false',
     title: '原版：武将到史实卒年后一年比一年易病逝，六年后必逝。开启后各势力武将都不会因年老病逝（战死、斩首照旧）。游戏中也可在「☰ 系统」切换。',
     onclick: () => { ageless = !ageless; pressed(agelessBtn, ageless); } },
-    h('i', {}), '武将不老 · 不会因年老病逝');
+    h('i', {}), '武将不老');
   const noDeathBtn = h('button', { class: 'cheat opt', 'aria-pressed': 'false',
     title: '原版：体力归零的武将阵亡　不战死：白兵、单挑、计略及电脑之间的战争中体力归零的武将改为被对方俘获，体力回复至30。君主也会被俘，归俘获方；君主被俘或势力灭亡后，心向该势力的人才不再心向，谁搜到都可招募。斩首照旧。便于收集武将；游戏中也可在「☰ 系统」切换。',
     onclick: () => { noWarDeath = !noWarDeath; pressed(noDeathBtn, noWarDeath); } },
@@ -1814,11 +1820,11 @@ async function setup() {
   const noStudyBtn = h('button', { class: 'cheat opt', 'aria-pressed': 'false',
     title: '原版：智力80以下的武将可在书馆学习，电脑也会让武将学习　不能读书：敌我武将都不能读书提高智力，城市菜单的「书馆」变灰。游戏中也可在「☰ 系统」切换。',
     onclick: () => { noStudy = !noStudy; pressed(noStudyBtn, noStudy); } },
-    h('i', {}), '武将不能读书 · 敌我都不能学习');
+    h('i', {}), '敌我武将不能读书');
   const freeSaveBtn = h('button', { class: 'cheat opt', 'aria-pressed': 'false',
     title: '原版：每次记录消耗一张命令书　免费：记录不消耗命令书。游戏中也可在「☰ 系统」切换。',
     onclick: () => { freeSave = !freeSave; pressed(freeSaveBtn, freeSave); } },
-    h('i', {}), '免费记录 · 存档不消耗命令书');
+    h('i', {}), '记录免耗命令书');
   for (const [b, on] of [[agelessBtn, ageless], [noDeathBtn, noWarDeath], [sanguBtn, sangu], [warlikeBtn, warlike], [noStudyBtn, noStudy], [freeSaveBtn, freeSave]]) { b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); }
   // Phone: a switch's full explanation is its tooltip on a desktop; here a tap on it shows the same text for a while.
   // It drops down from under the row of switches (over the heading and the top of the rulers), so the switches stay in sight.
@@ -1841,6 +1847,7 @@ async function setup() {
   // The original's order, then a pack's houses (7, the unowned, is never one).
   const houses = [4, 2, 3, 1, 6, 5, 0, ...D.factions.slice(8).map((f) => f.id)];
   if (houses.length > 7) rulers.style.setProperty('--n', houses.length <= 10 ? houses.length : Math.ceil(houses.length / 2));
+  if (houses.length > 10) rulers.style.setProperty('--rows', 2); // ui.css: the rulers' height in the setup's column
   const drawRulers = () => rulers.replaceChildren(...houses.map((f) => {
     const fac = D.factions[f], cs = D.cities.filter((c) => c.faction === f), offs = cs.reduce((a, c) => a + c.officers.length, 0);
     const o = D.officers[fac.ruler];
@@ -1903,7 +1910,7 @@ async function begin(state, loaded, resume = null, { keepSuspend = false, notice
     if (notices.length) toast(`<em>${notices.join('；')}</em>`, 6000);
     await fade(false); // a resumed war fades in on its own field (fieldWar)
   }
-  if (!loaded) await message('出征', `${g.year}年，天下大乱。${name(g.factions[g.player].ruler)}于${cityName(g.factions[g.player].city)}起兵，志在一统三十州。<br>每月君主领取<b>命令书</b>，按占城数发放；用尽即结束本月行动。<br>进度<b>不会自动保存</b>：在己方城市选「城 → 记录」，或「☰ 系统 → 记录进度」存档（消耗一张命令书）。`, g.factions[g.player].ruler);
+  if (!loaded) await message('出征', `${g.year}年，天下大乱。${name(g.factions[g.player].ruler)}于${cityName(g.factions[g.player].city)}起兵，志在一统三十州。<br>每月君主领取<b>命令书</b>，按占城数发放；用尽即结束本月行动。<br>进度<b>不会自动保存</b>：在己方城市选「城 → 记录」，或「☰ 系统 → 记录进度」存档（${g.freeSave ? '不耗命令书' : '消耗 1 张命令书'}）。`, g.factions[g.player].ruler);
   if (loaded) g.endTurn = false;
   try { if (resume) await resumeWar(resume); await G.run(g, io); } catch (e) { console.error(e); await message('错误', String(e.stack || e)); }
   await ending();
@@ -2118,7 +2125,10 @@ function setTalentMode(m) {
 }
 function refreshTalentNote() {
   const panel = $('.citypanel'); // refresh in place, so the open 系统 menu stays open
-  if (panel && sel != null && $('.stats', panel)) { $('.talentnote', panel)?.remove(); const n = talentNote(sel); if (n) $('.roster', panel).before(n); }
+  if (!panel || sel == null || !$('.stats', panel)) return;
+  $('.talentnote', panel)?.remove();
+  const note = talentNote(sel);
+  if (note) ($('.searchnote', panel) || $('.facs', panel)).after(note);
 }
 const debutShown = (id) => talentMode === 'all' || (talentMode === 'seen' && g.officers[id].status !== G.UNAPPEARED);
 
@@ -2225,7 +2235,7 @@ async function roster({ city = null } = {}) {
   await modal('人物志', (close) => h('div', { class: 'wiki' },
     h('div', { class: 'wikibar' }, chips, h('span', { style: { flex: 1 } }), q, fsel, csel),
     h('div', { class: 'otable-wrap' }, table),
-    h('div', { class: 'foot' }, total, h('span', { style: { flex: 1 } }), h('span', { class: 'hint' }, '点选武将查看详情　点表头排序'), h('button', { class: 'btn', onclick: () => close() }, '关闭'))), { wide: true });
+    h('div', { class: 'foot' }, total, h('span', { style: { flex: 1 } }), h('button', { class: 'btn', onclick: () => close() }, '关闭'))), { wide: true });
 }
 
 // 武将 and 正规军 (the soldiers his officers lead, 预备兵 apart) close the list (阿拉神丁@qq, 2026-11-19): a city's strength at a
@@ -2244,6 +2254,16 @@ function cityPanel(cid) {
   const c = g.cities[cid], dc = D.cities[cid], own = c.faction === g.player, f = D.cities[cid].facilities;
   const showDetail = cityKnown(cid);
   const ruler = c.faction !== NONE ? g.factions[c.faction].ruler : null;
+  const details = [
+    // A rival's numbers wait for 侦察, on the phone too: the map no longer gives his officer count (citytags.js tagHtml).
+    showDetail ? cityStats(c) : h('p', { class: 'hint', style: { padding: '8px 14px' } }, '需侦察'),
+    // 市集 is the original's 商店 (rice and treasure are traded there); its prices are in the 买米 / 卖米 window, and on the tag's
+    // tooltip for comparing towns without opening it (阿拉神丁@qq, 2026-11-19: the panel's own 米价 line said it twice).
+    h('div', { class: 'facs' }, ...[['weapons', '铁铺'], ['school', '书馆'], ['market', '市集'], ['hospital', '医馆']].filter(([k]) => f[k]).map(([k, t]) =>
+      h('i', k === 'market' && (dc.rice_rate[0] || dc.rice_rate[1]) ? { title: `米价：100金买米${dc.rice_rate[1]}，卖100米得金${dc.rice_rate[0]}` } : {}, t))),
+    own ? searchNote(cid) : null,
+    showDetail ? talentNote(cid) : null,
+  ];
   const panel = h('div', { class: 'panel citypanel' },
     h('header', {}, h('h2', {}, cityName(cid)), G.cityOrigName(cid) ? h('span', { class: 'hint origname', title: '「☰ 系统 → 地名」为考据时，城名旁注原版的名字' }, `原版 ${G.cityOrigName(cid)}`) : null, h('span', { class: 'owner', style: { background: colorOf(c.faction) } }, factionName(c.faction)),
       ruler != null && c.officers.includes(ruler) ? h('span', { class: 'hint' }, '君主所在') : null,
@@ -2251,14 +2271,7 @@ function cityPanel(cid) {
       // On the phone ◂ tucks the panel away to a tab on the left edge (src/phone.js, bili_20035525053@bilibili 2026-11-28).
       PHONE ? h('kbd', { class: 'pad-only city-fold', 'data-glyph': 'y' }) : null, // a short Y folds it open and shut (phoneCityFold)
       PHONE ? h('button', { class: 'citymin', type: 'button', tabindex: '-1', title: '收起到左边', 'aria-label': '收起城市面板' }, '◂') : null),
-    // A rival's numbers wait for 侦察, on the phone too: the map no longer gives his officer count (citytags.js tagHtml).
-    showDetail ? cityStats(c) : h('p', { class: 'hint', style: { padding: '8px 14px' } }, '敌方城市。使用「侦察」可查看详细情报。'),
-    // 市集 is the original's 商店 (rice and treasure are traded there); its prices are in the 买米 / 卖米 window, and on the tag's
-    // tooltip for comparing towns without opening it (阿拉神丁@qq, 2026-11-19: the panel's own 米价 line said it twice).
-    h('div', { class: 'facs' }, ...[['weapons', '铁铺'], ['school', '书馆'], ['market', '市集'], ['hospital', '医馆']].filter(([k]) => f[k]).map(([k, t]) =>
-      h('i', k === 'market' && (dc.rice_rate[0] || dc.rice_rate[1]) ? { title: `米价：100金买米${dc.rice_rate[1]}，卖100米得金${dc.rice_rate[0]}` } : {}, t))),
-    own ? searchNote(cid) : null,
-    showDetail ? talentNote(cid) : null,
+    PHONE ? h('div', { class: 'city-details' }, details) : details,
     // With the pad, the way from the menu to these rows is not to be guessed (feedback D62, 2026-11-14): told above them.
     own && !PHONE && c.officers.length ? h('p', { class: 'roster-tip hint' }, ...padText((k) => `命令分组上推 ← 选武将，${k('a')} 看资料`)) : null,
     h('div', { class: 'roster' }, ...(showDetail ? c.officers : []).map((id, i) => officerRow(g, id, { extra: id === ruler ? '君主' : i === 0 ? '太守' : null, onclick: () => officerCard(id) }))),
@@ -2321,15 +2334,22 @@ const DESC = {
 };
 // The field's village kinds are the ROM's (data/war-maps, field.js); a player reads the 病院 as 医馆, as in the city's menu.
 const VILLAGE_NAME = { 病院: '医馆' };
-// The command list's rows are one line each: a shorter note where DESC does not fit (it stays the row's tooltip in full).
-const NOTE = { 开发: '提高土地、产业或人口', 防灾: '修筑堤防，减轻水旱损失', 征兵: '每100兵20金，进预备兵', 分兵: '把预备兵分给武将', 侦察: '连续查看各城情报', 同盟: '遣使结盟，或废除同盟' };
+// What a command's row says under its name when it can be done (方案: docs/界面说明文字整改清单_2026-11-30.md, 命令栏逐项验收):
+// only what the player needs before choosing it, a price, a threshold, which cities it reaches. The rest show the name alone,
+// and DESC stays the row's tooltip. A reason it cannot be done (blocked) always takes the note's place.
+// 出阵 and 调遣 both reach an empty city next door, so each says which cities it is for; 同盟 says the pact can be undone
+// there, for a player about to march on an ally.
+const NOTE = { 出阵: '相邻敌城／空城', 调遣: '相邻己城／空城', 征兵: '每100兵20金，进预备兵', 侦察: '1 张命令书，可连续查城',
+  运输: '相邻己城 · 金／米／宝', 赏赐: '忠诚低于 90', 卖宝: '每件 100 金', 医馆: '治伤 50 金', 书馆: '智力低于 80', 同盟: '可废除已有同盟' };
 const FREE = new Set(['分兵', '任命']);
 const freeAct = (a) => FREE.has(a) || (a === '记录' && g.freeSave);
-// The switch sits in 系统, which stays open over the dock: only the 记录 row's 免 changes (when the 城 list is open).
+// A command that spends no 命令书: 免令 on the row, read out in full.
+const freeMark = () => h('em', { class: 'free', role: 'img', 'aria-label': '不消耗命令书' }, '免令');
+// The switch sits in 系统, which stays open over the dock: only the 记录 row's 免令 changes (when the 城 list is open).
 function markFreeSave() {
   const b = $$('.dock .acts .cmd').find((x) => x.firstChild?.textContent === zh('记录')); if (!b) return;
   const em = b.querySelector('em.free');
-  if (freeAct('记录') && !em) b.append(h('em', { class: 'free' }, '免'));
+  if (freeAct('记录') && !em) b.append(freeMark());
   else if (!freeAct('记录') && em) em.remove();
 }
 // 武将不能读书 is switched the same way, in 系统 over the dock: the 书馆 row (when its list is open) and the 町
@@ -2338,7 +2358,7 @@ function markNoStudy() {
   const cid = tabCity, b = $$('.dock .acts .cmd').find((x) => x.firstChild?.textContent === zh('书馆'));
   if (cid == null || !g.cities[cid]) return;
   const why = blocked(cid, '书馆');
-  if (b) { b.disabled = !!why; b.title = why ? `${DESC['书馆']}（${why}）` : DESC['书馆']; b.querySelector('small').textContent = why ?? DESC['书馆']; }
+  if (b) { b.disabled = !!why; b.title = why ? `${DESC['书馆']}（${why}）` : DESC['书馆']; b.querySelector('small').textContent = why ?? NOTE['书馆']; }
   $('.dock .tabs .btn[data-tab="町"]')?.classList.toggle('dim', TABS['町'].every((x) => blocked(cid, x)));
 }
 // Why a command cannot run here right now (null when it can), so the dock can grey it out up front.
@@ -2401,12 +2421,13 @@ function commandDock(cid) {
       const b = tabBtn(t), on = tabOpen && tab === t, dim = TABS[t].every((a) => blocked(cid, a));
       b.classList.toggle('on', on); b.classList.toggle('dim', dim); b.setAttribute('aria-expanded', String(on));
     }
-    // Each row: the command, what it does or (greyed) why it cannot be done here, and 免 where it spends no 命令书.
+    // Each row: the command, its note or (greyed) why it cannot be done here, and 免令 where it spends no 命令书. The
+    // <small> stays when empty: markNoStudy writes into it, and it holds the grid's middle column for 免令.
     acts.replaceChildren(...(tabOpen ? TABS[tab] : []).map((a) => {
       const why = blocked(cid, a);
       return h('button', { class: 'cmd', role: 'menuitem', disabled: !!why, title: why ? `${DESC[a]}（${why}）` : DESC[a], onclick: () => runCommand(cid, a),
         onmouseenter: () => show(a), onmouseleave: hide, onfocus: () => show(a), onblur: hide },
-        h('b', {}, a), h('small', {}, why ?? NOTE[a] ?? DESC[a]), freeAct(a) ? h('em', { class: 'free' }, '免') : null);
+        h('b', {}, a), h('small', {}, why ?? NOTE[a] ?? ''), freeAct(a) ? freeMark() : null);
     }), preview);
     acts.hidden = !tabOpen; acts.setAttribute('aria-label', tab);
     hide(); unwatch(); if (tabOpen) addEventListener('pointerdown', outside, true);
@@ -2510,13 +2531,12 @@ let mapPick = null;
 // asks before Esc does, and session.keep is the HUD that stays live (the city panel's officers open their cards).
 function pickOnMap(title, cids, describe = () => '', { from = null, note = '点选地图上发光的城市', required = false, list = true, session = null } = {}) {
   return new Promise((resolve) => {
-    strategy.pickMode(cids, from); strategy.frame(from != null ? [...cids, from] : cids);
     const ui = root(), before = document.activeElement, blockedEvents = ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click', 'dblclick', 'contextmenu'];
     // The HUD remains visible over the map, so it must absorb a click rather than passing it through to a city.
     const blockHud = (e) => { if (session?.keep && e.target.closest?.(session.keep)) return; e.preventDefault(); e.stopPropagation(); };
     const pick = (v) => { if (v != null && session) { session.pick(v, (t) => { noteEl.textContent = t; }); strategy.pickMode(cids, from); dockBy(); return; } done(v); };
     const done = (v) => {
-      mapPick = null; document.body.classList.remove('picking', 'scouting'); removeEventListener('resize', dockBy); strategy.pickMode(null); strategy.highlight(null); panel.remove();
+      mapPick = null; clearInterval(reachT); document.body.classList.remove('picking', 'scouting'); removeEventListener('resize', dockBy); strategy.pickMode(null); strategy.highlight(null); panel.remove();
       removeEventListener('keydown', keys, true); for (const type of blockedEvents) ui.removeEventListener(type, blockHud, true);
       if (before?.isConnected && !before.disabled) before.focus?.({ preventScroll: true }); resolve(v);
     };
@@ -2539,7 +2559,7 @@ function pickOnMap(title, cids, describe = () => '', { from = null, note = '点�
     const noteEl = h('span', { class: 'hint' }, note);
     const panel = h('div', { class: `panel mappick ${list ? '' : 'nolist'}`, role: 'dialog', tabindex: '-1', 'aria-label': title },
       h('div', { class: 'mp-head' }, h('h4', {}, title), noteEl),
-      h('div', { class: 'chips' }, ...cids.map((c) => h('button', { class: 'btn', onclick: () => pick(c), ...point(c) }, cityName(c), describe(c) ? h('small', {}, describe(c)) : null)),
+      h('div', { class: 'chips' }, ...cids.map((c) => h('button', { class: 'btn', 'data-cid': c, onclick: () => pick(c), ...point(c) }, cityName(c), describe(c) ? h('small', {}, describe(c)) : null)),
         // The keys and the pad reach the kept panel's officers from here (the mouse clicks them; hidden for it with the names, ui.css).
         session?.keep ? h('button', { class: 'btn keep-in', 'data-pad': 'y', onclick: () => ($(`${session.keep} .roster [role="button"]`) ?? $(`${session.keep} [role="button"]`))?.focus() }, '看武将', h('kbd', { 'data-glyph': 'y' })) : null,
         required ? null : h('button', { class: `btn ghost ${session?.end ? 'end' : ''}`, onclick: () => done(null) }, session?.end ?? '取消', h('kbd', { 'data-glyph': 'b' }, 'Esc'))));
@@ -2549,6 +2569,26 @@ function pickOnMap(title, cids, describe = () => '', { from = null, note = '点�
     if (session) { document.body.classList.add('scouting'); requestAnimationFrame(dockBy); addEventListener('resize', dockBy); }
     for (const type of blockedEvents) ui.addEventListener(type, blockHud, true);
     layer().append(panel); addEventListener('keydown', keys, true); panel.focus({ preventScroll: true });
+    // Framed once the picker is up: the view keeps the candidates below its foot (strategyHudTop).
+    strategy.pickMode(cids, from); strategy.frame(from != null ? [...cids, from] : cids);
+    // A list: false picker hides the names from the mouse, the glowing cities being the list; but a candidate the view cannot
+    // bring clear (a short window, a wide pick, under the city panel or the dock) would then have no way in at all (杀猪的猪@devblog
+    // #902, D203). Once the view has settled, any candidate whose tag and city a click would not reach gets its name back in the
+    // list (.reach, ui.css), and keeps it for this pick, so the list never flickers.
+    const settled = new Map();
+    const reachT = list ? null : setInterval(() => {
+      if (panel !== layer().lastElementChild || !strategy.screenAtRest || !strategy.tagOf) return;
+      const still = cids.every((c) => { const a = strategy.screenOfCity(c), b = strategy.screenAtRest(c); return Math.hypot(a.x - b.x, a.y - b.y) < 1.5; });
+      const tags = cids.flatMap((c) => { const r = strategy.tagOf(c)?.getBoundingClientRect(); return r ? [r.left, r.top] : [0, 0]; }), was = settled.get('tags');
+      settled.set('tags', tags);
+      if (!still || !was || tags.some((v, i) => Math.abs(v - was[i]) > 1)) return; // the tags stepping out of one another's way too (a pixel of jitter allowed)
+      const hit = (c, x, y) => { if (!(x >= 0 && y >= 0 && x < innerWidth && y < innerHeight)) return false; const e = document.elementFromPoint(x, y); return !!e && (strategy.tagOf(c).contains(e) || (e.tagName === 'CANVAS' && !ui.contains(e))); };
+      for (const c of cids) {
+        const chip = $(`.chips .btn[data-cid="${c}"]`, panel); if (!chip || chip.classList.contains('reach')) continue;
+        const r = strategy.tagOf(c).getBoundingClientRect(), p = strategy.screenOfCity(c);
+        if (!(r.width && hit(c, (r.left + r.right) / 2, (r.top + r.bottom) / 2)) && !(!p.off && hit(c, p.x, p.y))) chip.classList.add('reach');
+      }
+    }, 250);
   });
 }
 const pickCityMap = (title, cids, describe, opts) => pickOnMap(title, cids, describe, { from: sel, ...opts });
@@ -2557,7 +2597,7 @@ const pickCityMap = (title, cids, describe, opts) => pickOnMap(title, cids, desc
 async function scoutCity(cid) {
   const c = g.cities[cid], ruler = c.faction !== NONE ? g.factions[c.faction].ruler : null;
   const next = await modal(`侦察：${cityName(cid)}`, (close) => [
-    h('p', { class: 'hint' }, `${factionName(c.faction)}　·　${c.officers.length}名武将${c.officers.length ? '　·　点击武将查看详情，滚动可查看全部' : ''}`),
+    h('p', { class: 'hint' }, `${factionName(c.faction)}　·　${c.officers.length}名武将`),
     cityStats(c),
     c.officers.length ? h('div', { class: 'otable-wrap scout-roster' }, officerTable(g, c.officers, {
       onPick: (id) => officerCard(id), extra: (id) => (id === ruler ? '君主' : id === c.officers[0] ? '太守' : null),
@@ -2592,7 +2632,7 @@ function pickEnemyOfficer(act, from) {
     }
     const first = tree.querySelector('.tc[open] > summary') ?? [...tree.querySelectorAll('.tc')].find((t) => t.querySelector(':scope > summary em'))?.querySelector(':scope > summary') ?? tree.querySelector('.tc > summary');
     first?.setAttribute('data-pad-first', '');
-    return [h('p', { class: 'hint' }, `${act === '诱纳' ? '劝诱敌将投奔我军' : '散布流言，降低敌将忠诚'}；忠诚越低越容易成功。点城名展开武将。`, h('span', { class: 'sort-hint' }, '点表头可排序。')), tree,
+    return [h('p', { class: 'hint' }, `${act === '诱纳' ? '劝诱敌将投奔我军' : '散布流言，降低敌将忠诚'}；忠诚越低越容易成功。`), tree,
       h('div', { class: 'foot' },
         h('span', { class: 'hint tree-pad-hint' }, ...padText(k => `↑↓ 移动　←→ 收起／展开　${k('a')} 选择　${k('b')} 取消`)),
         h('button', { class: 'btn', onclick: () => close(null) }, '取消'))];
@@ -2787,7 +2827,11 @@ async function command(cid, act) {
       const met = res.joined != null || res.offer != null || res.refused != null, got = B.foundText(run.found);
       const before = !many ? '' : met ? `前 ${run.books - 1} 次${got ? `发现了${got}` : '一无所获'}；第 ${run.books} 次：` : '';
       if (res.offer != null) {
-        await cmdVignette(`${before}${name(res.offer)} 求见`, cid, undefined, undefined, 7, run.books); // up to the talk: whether he joins is still to be asked
+        // The original plays 搜索's phrase before the picture whatever it finds ($A8BB–$A8C5 sets $04D6=$32), so one who names
+        // a price has it too: from the picture's first frame, or at once with pictures off. Paying or not spends no book (noBook
+        // below) and plays nothing more (82游戏电影圈的TONY老师@devblog #959, D208).
+        const cue = () => audio.cue(cueFor('搜索'));
+        if (!(await cmdVignette(`${before}${name(res.offer)} 求见`, cid, undefined, cue, 7, run.books))) cue(); // up to the talk: whether he joins is still to be asked
         g.books -= run.books; strategy.refresh(g); hud();
         if (before) addLog(`${cityName(cid)}：搜索 ${before}${name(res.offer)} 求见`);
         await message('搜索', `${before}发现了一位颇有可取之处的武将——${name(res.offer)}。`, id, 'joy');
@@ -2850,7 +2894,8 @@ async function command(cid, act) {
       const { cap, have, need } = G.conscriptNeed(g, c), want = Math.ceil(need / 100);
       const short = !need ? `城中${c.officers.length}将可带兵 ${cap}，现有 ${have}（含预备兵 ${c.reserve}），兵力已足，无需再征。`
         : `城中${c.officers.length}将可带兵 ${cap}，现有 ${have}（含预备兵 ${c.reserve}），还需征兵 <b>${need}</b>${want > max ? `；本次最多可征 ${max * 100}（${max * 100 + c.reserve >= 10000 ? '预备兵至多10000' : '金不足'}）` : ''}。`;
-      const v = await sliders('征兵', [{ key: 'n', label: '百人', min: 1, max, value: need ? Math.min(max, want) : Math.min(max, 5) }], { note: `${short}<br>每100兵需金20。征得的兵进入预备兵，用「分兵」分配给武将（每将最多1000）。` }); if (!v) return;
+      // The price and where the men go stand by the amount; 每将1000 is told in 分兵, where it applies.
+      const v = await sliders('征兵', [{ key: 'n', label: '百人', min: 1, max, value: need ? Math.min(max, want) : Math.min(max, 5), unit: '每百人 20 金 · 进预备兵' }], { note: short }); if (!v) return;
       await spend(G.conscript(g, cid, v.n), cid); return troopsDialog(cid);
     }
     case '分兵': return troopsDialog(cid);
@@ -2866,8 +2911,8 @@ async function command(cid, act) {
       // (霸王之王@devblog, 2026-11-25: a window repeating the panel's numbers and officers covered the map). The phone keeps its
       // window, its city panel being folded away while a city is picked (phone.css).
       if (!PHONE) {
-        await pickCityMap('侦察中', g.cities.map((x) => x.id), undefined, { list: false, note: '点选城市，左侧显示它的情报',
-          session: { end: '结束侦察', esc: askEnd, keep: '.citypanel', pick: (t, note) => { look(t); note(`${cityName(t)}的情报在左侧，可再点选别的城市`); } } });
+        await pickCityMap('侦察中', g.cities.map((x) => x.id), undefined, { list: false, note: '情报显示在左侧',
+          session: { end: '结束侦察', esc: askEnd, keep: '.citypanel', pick: (t, note) => { look(t); note(`${cityName(t)}的情报在左侧`); } } });
         hud(); return; // the panel without its 侦察中
       }
       while (true) {
@@ -2952,7 +2997,7 @@ async function command(cid, act) {
     case '同盟': {
       const facs = g.factions.filter((x) => x.ruler != null && x.id !== g.player).map((x) => x.id);
       const ally = (x) => g.factions[g.player].alliance[x];
-      const target = await modal('同盟：选择势力', (close) => [h('p', { class: 'hint' }, '选未结盟的势力遣使结盟；选同盟中的势力可废除同盟。'), h('div', { class: 'cities' }, ...facs.map((x) => h('button', { class: 'btn', onclick: () => close(x) }, h('i', { class: 'dot', style: { background: colorOf(x), display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', marginRight: '6px' } }), `${factionName(x)}（${G.citiesOf(g, x).length}城）${ally(x) ? ` 同盟中${ally(x)}月 · 可废除` : ''}`)))]);
+      const target = await modal('同盟：选择势力', (close) => [h('div', { class: 'cities' }, ...facs.map((x) => h('button', { class: 'btn', onclick: () => close(x) }, h('i', { class: 'dot', style: { background: colorOf(x), display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', marginRight: '6px' } }), `${factionName(x)}（${G.citiesOf(g, x).length}城）${ally(x) ? ` 同盟中${ally(x)}月 · 可废除` : ' · 可结盟'}`)))]);
       if (target == null) return;
       // An ally: the original goes straight to the book's 是/否 (bank 28 $CD0A), no envoy.
       if (ally(target)) {
@@ -3031,7 +3076,7 @@ async function expedition(cid) {
   if (to == null) return;
   const t = g.cities[to];
   if (t.faction !== NONE && g.factions[g.player].alliance[t.faction] > 0) return toast('<em>与该势力有同盟</em>　可在「谋 → 同盟」中废除', 4000);
-  const ids = await pickOfficers(g, `出阵${cityName(to)}：选择武将（最多10人）`, c.officers, { max: Math.min(10, c.officers.length), note: '留守城中的武将将继续守城；全部出阵则此城成为空城。',
+  const ids = await pickOfficers(g, `出阵${cityName(to)}：选择武将（最多10人）`, c.officers, { max: Math.min(10, c.officers.length),
     summary: (sel) => { const troops = (ids) => ids.reduce((a, id) => a + g.officers[id].soldiers, 0), stay = c.officers.filter((id) => !sel.includes(id));
       return `出阵兵力 <b>${troops(sel)}</b>　留守 ${stay.length ? `${stay.length}将 ${troops(stay)}兵` : '<em>无（空城）</em>'}`; } });
   if (!ids?.length) return;
@@ -3114,8 +3159,8 @@ async function suspendWar() {
   const why = suspendBlocked(); if (why) return toast(`<em>${why}</em>`, 3000);
   const { w, field } = warCtx, held = peekSuspend();
   const ok = await modal('中断战斗', (close) => [
-    h('p', {}, `保存${cityName(w.city)}之战（第${field.day}日）的进行状态，回到标题画面。之后在标题画面选「继续战斗」，从我军这一回合接着打。`),
-    h('p', { class: 'hint' }, '中断不是记录：不占记录位置、不消耗命令书；继续时取出，只能继续一次。开始新的征程或读取记录会放弃它。'),
+    h('p', {}, `保存${cityName(w.city)}之战（第${field.day}日），回到标题画面。`),
+    h('p', { class: 'hint' }, '从标题「继续战斗」接着打，只能继续一次。中断不占记录格、不耗命令书。开新局或读档会放弃中断。'),
     held ? h('p', { class: 'hint' }, `已有中断的${cityName(held.war.city)}之战（第${held.field.day}日）；中断本场将覆盖它。`) : null,
     h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(false) }, '取消'), h('button', { class: 'btn primary', onclick: () => close(true) }, '中断并回到标题'))]);
   if (!ok) return;
@@ -3190,16 +3235,17 @@ async function fieldWar(w, humanSide, { after = { kind: humanSide === 'att' ? 'a
   res.placement = await settleMenu(w, res, humanSide); res.placementSide = humanSide;
   const out = resolveWar(g, w, res);
   const win = (over.loser === 'att' ? 'def' : 'att') === humanSide;
-  audio.sfx(win ? 'sfx-victory' : 'sfx-horn'); audio.playBgm('bgm-result');
+  if (win) audio.sfx('sfx-victory');
+  audio.playBgm('bgm-result');
   const ledger = (side) => h('div', { class: `ledger ${side === humanSide ? 'me' : 'foe'}` },
     h('h4', {}, h('i', { class: 'dot', style: { background: colorOf(side === 'att' ? w.attacker : w.defender) } }), `${factionName(side === 'att' ? w.attacker : w.defender)}军`, h('small', {}, side === humanSide ? '我军' : '敌军')),
     ...before[side].map((id) => { const [t, cls, dead] = warFate(g, w, res, id), now = dead ? 0 : g.officers[id].soldiers, lost = start[id] - now;
       return h('div', { class: 'lrow' }, avatar(id, side === over.loser ? 'grief' : 'joy'), h('span', { class: 'nm' }, `${id === before[side][0] ? '★' : ''}${name(id)}`),
         h('span', { class: 'tr' }, `${start[id]} → ${now}`, lost > 0 ? h('em', {}, ` −${lost}`) : null), h('span', { class: `fate ${cls}` }, t)); }));
   await modal('', (close) => [
-    h('div', { class: `result ${win ? 'win' : 'lose'}` }, h('h2', {}, win ? '胜　利' : '败　北'), h('p', {}, `${cityName(w.city)}之战　第${field.day}日　${WHY[over.why]}`)),
+    h('div', { class: `result ${win ? 'win' : 'lose'}` }, h('h2', {}, win ? '胜　利' : '败　北'), h('p', {}, `${cityName(w.city)}之战　第${field.day}日　${WHY[over.why]}`),
+      h('p', { class: 'result-owner' }, `${cityName(w.city)}归${factionName(g.cities[w.city].faction)}`)),
     h('div', { class: 'ledgers' }, ledger(humanSide), ledger(humanSide === 'att' ? 'def' : 'att')),
-    h('p', { class: 'hint', style: { textAlign: 'center' } }, `${cityName(w.city)}归属：${factionName(g.cities[w.city].faction)}`),
     h('div', { class: 'foot' }, h('button', { class: 'btn primary', onclick: () => close(true) }, '返回大地图'))], { wide: true, label: win ? '胜利' : '败北' });
   await fade(true);
   warNav?.dispose(); warNav = null; warRoster?.dispose(); warRoster = null; war?.dispose?.(); war = null; document.body.dataset.screen = 'strategy'; setMode(strategy);
@@ -3245,8 +3291,8 @@ async function settleMenu(w, res, side) {
         ...opts.map((c) => h('option', { value: c, selected: pick[id] === c }, `${verb(c)}${g.cities[c].faction === NONE && c !== w.city ? '（空城）' : ''}`)),
         G.isRuler(g, id) ? null : h('option', { value: 'ronin', selected: pick[id] === 'ronin' }, '下野'))));
     draw();
-    const hint = lost ? `${cmd ? `总大将已退往${cityName(cmd.city)}。` : ''}为战场上的武将选择退路，每城最多10人。`
-      : `${cityName(w.city)}最多容纳10人，请为其余武将与俘虏选择去处。`;
+    // The 10-a-city cap reads off each city's N/10 below.
+    const hint = lost ? `${cmd ? `总大将已退往${cityName(cmd.city)}。` : ''}为战场上的武将选择退路。` : '为其余武将与俘虏选择去处。';
     return [h('p', { class: 'hint' }, hint), h('div', { class: 'ledger me' }, ...rows), sum, h('div', { class: 'foot' }, warn, ok)];
   }, { label: '战后安置', forced: true }); // like the original's menu (B does not leave it), only 确定 ends it
 }
@@ -3381,7 +3427,10 @@ function warUi(field) {
       const picking = stage === 'targets' || stage === 'confirm';
       cardBox().prepend(unitCard({ u, o, field, D, mine, village: village, side: 'left', portrait: figure(u.id), name, expText, equipIcon, flash: !!flash, acts,
         hint: deploying ? (pad.active ? padText((k) => `光标移到绿色格按 ${k('a')} 放置此武将`) : '点击绿色格放置此武将')
-          : stage === 'attacks' ? '在左侧选择攻击目标' : stage === 'strike' ? '在左侧确认攻击' : stage === 'strats' ? '在左侧选择计略' : picking && targets ? (stage === 'confirm' ? '在左侧确认施展' : `点紫色格或左侧名单里的武将，施展${targets.name}`) : stage === 'confirm' ? '在左侧确认施展'
+          // 攻击 and 计略 are chosen and confirmed in the panel at the left, which says the step and holds the buttons, so the card does not
+          // repeat it. From the 计略 list through its confirmation the card keeps its hint line, empty but for the step that picks the
+          // target (ui.css .hint.keep holds its height): the 3D panel is sized from the card's top, and 施展 must not move between the steps.
+          : stage === 'targets' && targets ? `点紫色格或左侧名单里的武将，施展${targets.name}` : picking || stage === 'strats' ? '' : stage === 'attacks' || stage === 'strike' ? null
           : village ? `所在：${VILLAGE_NAME[village] ?? village}` : mine && field.turn === human ? (pad.active ? padText((k) => `光标移到金格按 ${k('a')} 移动；对他再按 ${k('a')} 打开命令；对红格敌将按 ${k('a')}，再按 ${k('a')} 开战（2机动力）`) : PHONE ? (ask ? '再点一次该格，或点「确认移动」' : '点金格看路线，再点一次移动；点红格敌将开战') : '金格移动；点红格敌将，在左侧确认后开战（2机动力）') : mine ? '敌军行动中' : '敌将' }));
       // On a short window the 计略 steps fold his card to name, bars and gear, so the panel above it has room for its list.
       if (['strats', 'targets', 'confirm', 'attacks', 'strike'].includes(stage) && innerHeight <= 760) $('.unitpanel:not(.compare)')?.classList.add('brief');
@@ -3447,7 +3496,7 @@ function actPanel(info, was) {
       ...strategies.map((x) => h('button', { class: `btn${PHONE && stratArmed === x.id ? ' on' : ''}${PHONE && !x.usable ? ' off' : ''}`, role: 'menuitem', disabled: !!busy || (!PHONE && !x.usable), 'aria-disabled': PHONE && !x.usable ? 'true' : null, 'data-sid': x.id, title: `${STRAT_INFO[x.id].does}\n条件：${STRAT_INFO[x.id].where}${x.usable ? '' : `\n现在不能用：${x.why || '无法施展'}`}`,
         // (a phone's pad picks at once, as a desktop's: phoneTouch; a 计略 it cannot cast only tells why, its row not being greyed there)
         onclick: (e) => { const taps = phoneTouch(); if ((taps && stratArmed !== x.id) || !x.usable) return arm(x, e); if (taps || fresh2(e)) war.chooseStrategy(x.id); }, onfocus: () => { if (!phoneTouch()) tell(x); }, onkeydown: walk },
-      h('span', {}, x.name, x.last ? h('i', { class: 'lasttag' }) : null), h('small', {}, x.cost), x.usable ? null : h('em', {}, short(x.why)))));
+      h('span', {}, x.name, x.last ? h('i', { class: 'lasttag' }) : null), h('small', {}, `机动力${x.cost}`), x.usable ? null : h('em', {}, short(x.why)))));
     // A greyed button takes no pointer events of its own in every browser, so the list watches the pointer for it.
     tell(PHONE ? strategies.find((x) => x.id === stratArmed) : null);
     if (!PHONE) body.addEventListener('pointermove', (e) => { const b = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.ap-body.strats .btn'); tell(b ? strategies.find((x) => String(x.id) === b.dataset.sid) : null); });
@@ -3463,16 +3512,15 @@ function actPanel(info, was) {
         title: on(r) ? `再按一次攻击${name(r.u.id)}` : `攻击${name(r.u.id)}：兵 ${r.o.soldiers}，白兵地形 ${r.ground}`,
         onclick: (e) => war.clickCell(r.u.x, r.u.y, e), onpointerenter: () => point(r), onfocus: () => reach(r), onkeydown: walk },
       h('span', {}, `${r.commander ? '★' : ''}${name(r.u.id)}`), h('small', {}, `兵${r.o.soldiers}`), h('em', {}, r.ground))));
+    // Who strikes whom is the panel's head and step line (张飞 · 命令 › 攻击 › 文丑); on a phone the two figure lines name them again.
     const sum = strike ? [
-      h('p', { class: 'ap-who' }, name(u.id), h('i', {}, '→'), '攻击', h('i', {}, '→'), name(t.id)),
       // Phone: the foe's card shows his name and bars only (its figures are a hover's on a desktop), so the two are set side by side here.
       ...(PHONE ? [[u, info.o, 'mine'], [t, attacks?.find((r) => r.u === t)?.o, 'foe']].filter(([, o]) => o).map(([x, o, c]) => h('p', { class: `ap-vs ${c}` }, h('b', {}, name(x.id)), `武${o.war} 智${o.int} 等级${o.level} 兵${o.soldiers} 体${o.hp}`)) : []),
-      // Every line but the last hint stays at every size: these are what the cards do not say (the hint only repeats the buttons).
-      h('p', {}, '白兵地形：', h('b', {}, strike.ground), strike.castle ? `；${name(t.id)}在城内，守方用城池阵，你方照常选阵` : ''),
+      // Every line stays at every size: these are what the cards do not say. (What to press is the button's, ⏎ or the pad's A on it.)
+      h('p', {}, '白兵地形：', h('b', {}, strike.ground), strike.castle ? `；${name(t.id)}在城内，守方用城池阵` : ''),
       strike.commander ? h('p', { class: 'ap-key' }, '敌总大将：白兵中斩杀或俘获他即结束战争（他撤出且生还则战争继续）') : null,
       h('p', {}, `消耗 ${strike.cost}，全军余 `, h('b', {}, strike.left), `（还够攻击 ${strike.attacks} 次）`),
       h('p', { class: 'ap-warn' }, '开战后不能撤回'),
-      PHONE ? null : h('p', { class: 'hint' }, entering ? '正在进入战斗…' : pad.active ? padText((k) => `再对${name(t.id)}按 ${k('a')}，或按「进入白兵战」`) : `再点${name(t.id)}或按 Enter 进入白兵战`),
     ] : [h('p', {}, `消耗 2，全军余 `, h('b', {}, pool - 2), `（还够攻击 ${Math.max(0, Math.floor((pool - 2) / 2))} 次）`),
       h('p', { class: 'hint' }, pad.active ? padText((k) => `选好敌将按 ${k('a')}；推右到地图上选`) : '点红格或名单里的敌将')];
     const idle = PHONE && !strike && !busy && !!attacks?.length;
@@ -3491,15 +3539,14 @@ function actPanel(info, was) {
       ...targets.rows.map((r) => h('button', { class: `btn${on(r) ? ' on' : ''}`, disabled: !!busy, 'data-target': r.u.id, 'data-last': r.last ? '' : null, 'aria-pressed': on(r) ? 'true' : 'false',
         title: `${on(r) ? '再按一次施展' : '对'}${name(r.u.id)}${on(r) ? '' : `施展${targets.name}`}：${targets.id === 8 ? `忠诚 ${r.o.loyalty}，` : ''}命中率约 ${r.chance}%`,
         onclick: (e) => war.clickCell(r.u.x, r.u.y, e), onpointerenter: () => point(r), onfocus: () => reach(r), onkeydown: walk },
-      h('span', {}, `${r.commander ? '★' : ''}${name(r.u.id)}`, r.last ? h('i', { class: 'lasttag' }) : null), h('small', {}, `兵${r.o.soldiers}`), h('em', {}, `${r.chance}%`))))
+      h('span', {}, `${r.commander ? '★' : ''}${name(r.u.id)}`, r.last ? h('i', { class: 'lasttag' }) : null), h('small', {}, `兵${r.o.soldiers}`), h('em', {}, `命中${r.chance}%`))))
       : h('div', { class: 'ap-body none' }, h('p', { class: 'hint' }, `${name(u.id)}在此林中设下伏兵，兵 100 留作伏兵，5 日内敌军走进两格内的森林时遭伏击。`));
     const sum = confirm ? [
       h('p', { class: 'ap-who' }, name(u.id), h('i', {}, '→'), confirm.name, ...(t ? [h('i', {}, '→'), name(t.id)] : [])),
       t ? h('p', {}, confirm.loyalty != null ? `${name(t.id)}忠诚 ${confirm.loyalty}，` : '', confirm.n > 1 ? '第一次' : '', `命中率约 `, h('b', {}, `${confirm.chance}%`), confirm.n > 1 ? '（升级会变）' : '') : null,
       confirm.max > 1 ? null : h('p', {}, `消耗 ${confirm.cost}，全军余 `, h('b', {}, confirm.left), `（还够攻击 ${confirm.attacks} 次）`), // with a count, said under it
       confirm.n > 1 && !confirm.until ? h('p', { class: 'ap-runnote' }, '每次命中另算；兵尽或不合条件即停') : null,
-      h('p', { class: 'ap-does' }, `效果：${STRAT_INFO[confirm.id].does}`),
-      h('p', { class: 'hint' }, pad.active ? padText((k) => (t ? `再对${name(t.id)}按 ${k('a')}，或按「施展」` : `按「施展」`)) : t ? `再点${name(t.id)}或按 Enter 施展` : '按 Enter 或「施展」'),
+      h('p', { class: 'ap-does' }, STRAT_INFO[confirm.id].does),
     ] : [h('p', {}, `消耗 ${targets.cost}，全军余 `, h('b', {}, pool - targets.cost), `（还够攻击 ${Math.max(0, Math.floor((pool - targets.cost) / 2))} 次）`),
       h('p', { class: 'hint' }, pad.active ? padText((k) => `选好目标按 ${k('a')}；推右到地图上选`) : '点紫色格或名单里的武将')];
     // 施展 stands in its place from the start, greyed until a target is picked, so the buttons never move between the steps.
@@ -3728,9 +3775,12 @@ async function cutIn(field, a, d, res, terrain) {
   cine.innerHTML = `<div class="bar top"></div><div class="bar bot"></div><div class="vsmark">白兵</div><div class="speed"></div><div class="flash"></div>`;
   cine.className = ''; cine.hidden = false; document.body.classList.add('cine');
   const restoreView = await war.focusPair(a, d);
-  let restored = false; const restore = () => { if (!restored) { restored = true; restoreView(); } };
+  let restored = false, music = false; const restore = () => { if (!restored) { restored = true; restoreView(); } };
   try { // a throw in the cut must not leave the close-up on: it locks Q / E / Tab for the rest of the battle
-    cine.classList.add('enter'); cineFlash(); audio.sfx('sfx-horn');
+    // No phrase of its own: the original stops the war theme and starts the 白兵 one (13×5) six frames later, as the cut
+    // begins. The war-start phrase sfx-horn played here had been the 升级 one (123×4, NSF slot 21) under the original
+    // sounds (D199, TONY老师@devblog #865).
+    cine.classList.add('enter'); cineFlash(); audio.playBgm('bgm-skirmish'); music = true;
     await sleep(600);
     await Promise.all([loadOfficerSprites([battle.side.a.id, battle.side.d.id]), loadTroopLooks(looks, troopLooks)]);
     const where = { month: g.month, city: field.war.city }; tview.setPlace(where); // same season and place as the war map
@@ -3738,14 +3788,14 @@ async function cutIn(field, a, d, res, terrain) {
     // Under the walls when either general is within two cells of the castle: the 单挑 is fought before the gate.
     const [cx, cy] = field.castle(), near = (u) => Math.max(Math.abs(u.x - cx), Math.abs(u.y - cy)) <= 2;
     dview.setPlace({ ...where, siege: near(a) || near(d) ? { color: G.factionColor(field.faction('def')) ?? '#5a5a66', look: look({ side: 'def' }) } : null });
-    const back = mode; setMode(tview); audio.playBgm('bgm-skirmish');
+    const back = mode; setMode(tview);
     // The cut-in's bars stay up while the field just laid compiles its shaders (prewarm).
     const shown = async () => { await prewarm(tview); cine.hidden = true; };
     await runTactical({ battle, hs, looks, troopLooks, view: tview, duel: duelStage(), audio, face, name, D, banner, message, profiles: (list) => battleProfiles(list, { [a.id]: field.faction(a.side), [d.id]: field.faction(d.side) }), warm: shown });
     res.settle();
     cine.hidden = false; cine.className = 'enter'; cineFlash();
-    restore(); setMode(back); await sleep(300); cine.hidden = true; document.body.classList.remove('cine'); audio.playBgm('bgm-battle');
-  } finally { restore(); }
+    restore(); setMode(back); await sleep(300); cine.hidden = true; document.body.classList.remove('cine'); audio.playBgm('bgm-battle'); music = false;
+  } finally { restore(); if (music) audio.playBgm('bgm-battle'); } // a throw goes back to the war's theme as well
 }
 // 单挑 cut: letterbox, white flash and the 单挑 mark, then the duel scene; the reverse on exit.
 function duelStage() {
@@ -3835,16 +3885,23 @@ async function showEvent(e) {
       const say = (i, f, word) => (win ? win.beat(i, paced(beat), ...words(f, word)) : cap.replaceChildren(...words(f, word)));
       if (cap) { document.body.append(cap); requestAnimationFrame(() => cap.classList.add('in')); }
       audio.cue('cue-aiwar');
+      // From the first beat the two cities say which marches and which is struck (D200, TONY老师@devblog #867, 黑色风车@devblog #869):
+      // the original's two city marks change together as its 出陣 begins. They stay through 战斗中; the outcome takes the struck city's.
+      const sortie = w.from != null && w.from !== w.city ? w.from : null;
+      if (sortie != null) strategy.announce(sortie, `${factionName(w.attacker)}军出兵`, colorOf(w.attacker), paced(beat) * 3); // taken down below, not on a timer
+      strategy.announce(w.city, `${factionName(w.defender)}军守城`, colorOf(w.defender), paced(beat) * 3);
+      let told = false; // the outcome had its beat: a skip takes the 守城 badge down with the window
       try {
         say(0, w.attacker, '出阵');
         if (!(await hold(beat, { el }))) break;
         say(1, w.attacker, '战斗中'); show.clash(paced(beat));
         if (!(await hold(beat, { el }))) break;
         say(2, winner, '胜利'); show.end(res.attWins, paced(beat));
+        if (sortie != null) strategy.unannounce(sortie);
         strategy.refresh(g);
         strategy.announce(w.city, res.attWins ? `${factionName(w.attacker)}军攻陷` : `${factionName(w.defender)}军守住`, colorOf(winner), paced(beat));
-        await hold(beat, { el });
-      } finally { show.dispose(); win?.close(); cap?.remove(); strategy.refresh(g); }
+        await hold(beat, { el }); told = true;
+      } finally { show.dispose(); win?.close(); cap?.remove(); if (sortie != null) strategy.unannounce(sortie); if (!told) strategy.unannounce(w.city); strategy.refresh(g); }
       break;
     }
     case 'phantom': {
@@ -3898,9 +3955,9 @@ const io = {
     strategy.refresh(g); strategy.select(w.city); strategy.focusCity(w.city);
     audio.cue('cue-sortie'); // the original plays 出阵's phrase for an AI attack on the player too
     // The struck city's governor brings the news, as the 旱灾 / 洪水 and 暴乱 windows have it (已试玩中@devblog #592:
-    // the attacker's commander used to speak, though the player is the one attacked). He holds the city (w.def.ids[0]).
+    // the attacker's commander used to speak, though the player is the one attacked). He holds the city (w.def.ids[0]) and looks angry, about to meet them.
     const gov = w.def.ids[0] ?? null, troops = w.att.ids.reduce((a, id) => a + (g.officers[id].soldiers || 0), 0);
-    await message('敌军来袭', `大事不好！${factionName(w.attacker)}军${w.att.ids.length}将由${name(w.att.ids[0])}统率，合计兵力 ${troops}，自${cityName(w.from)}来攻${cityName(w.city)}！${gov != null ? `<br>${name(gov)}率军守城。` : ''}`, gov, 'grief');
+    await message('敌军来袭', `大事不好！${factionName(w.attacker)}军${w.att.ids.length}将由${name(w.att.ids[0])}统率，合计兵力 ${troops}，自${cityName(w.from)}来攻${cityName(w.city)}！${gov != null ? `<br>${name(gov)}率军守城。` : ''}`, gov, 'angry');
     await fieldWar(w, 'def', { after: { kind: 'def', faction: budget?.faction ?? w.attacker, pts: budget?.pts ?? 0 } });
   },
   async allianceOffer(f, kind, amount) {
@@ -3913,7 +3970,7 @@ const io = {
     if (why === 'captured') await message('君主被俘', '君主被敌军俘获了。请从部下中选出继承者。');
     else await message('君主驾崩', '君主去世了。请从部下中选出继承者。');
     let id = null;
-    while (id == null) id = (await pickOfficers(g, '选择继承者', cands))?.[0];
+    while (id == null) id = (await pickOfficers(g, '选择继承者', cands, { forced: true }))?.[0];
     return id;
   },
   playerTurn() {

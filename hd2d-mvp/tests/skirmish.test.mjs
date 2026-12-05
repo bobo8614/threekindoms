@@ -296,7 +296,7 @@ test('the next 白兵 plays at the speed its button shows, not the last one\'s',
 });
 
 // The capture gate is on screen (devlog comment #29 of 2026-10-31: "看不见敌对武将血量，抓人容易打死"): both
-// cards and both generals' plaques carry it, under it the bar reads 可擒 / 可能被擒, and the log tells once
+// cards and both generals' plaques carry it, under it the bar reads 可擒 / 可能被擒 (with 第4回合起 before then), and the log tells once
 // that 围 stops the squads striking him. A general of loyalty 100 never surrenders and has no gate.
 test('the 白兵 shows each general\'s 体力 against the capture gate, and says once when he can be taken', async () => {
   const page = await open('a');
@@ -306,12 +306,14 @@ test('the 白兵 shows each general\'s 体力 against the capture gate, and says
   assert.equal(gate, [45, 40, 30][await page.evaluate(() => window.__tq.g.level)]);
   await page.waitForFunction(() => document.querySelector('.tq-feed')?.textContent.includes('可能擒获'), null, { timeout: 60000 });
   const r = await page.evaluate(() => ({
-    foe: document.querySelector('.tq-card.foe .tq-bar.hp').textContent, low: document.querySelector('.tq-card.foe .tq-bar.hp').classList.contains('low'),
+    round: window.__tq.round, foe: document.querySelector('.tq-card.foe .tq-bar.hp').textContent, low: document.querySelector('.tq-card.foe .tq-bar.hp').classList.contains('low'),
     gates: document.querySelectorAll('.tq-card .tq-bar.hp .gate').length, plaques: [...document.querySelectorAll('.tk.gen i')].map((i) => i.dataset.n),
     told: [...document.querySelectorAll('.tq-feed p')].filter((p) => p.textContent.includes('可能擒获')).length,
     loyal: (() => { const b = window.__tq, o = b.side.d.o, l = o.loyalty; o.loyalty = 100; const v = b.captureGate('d'); o.loyalty = l; return v; })(),
   }));
   assert.match(r.foe, /可擒/); assert.ok(r.low, 'the bar turns gold');
+  // no title on a pad or a touch: before round 4 the tag itself says from when
+  assert.match(r.foe, r.round < 4 ? /可擒（第4回合起）/ : /可擒$/, `round ${r.round}: ${r.foe}`);
   assert.equal(r.gates, 2, 'both cards mark the gate');
   assert.ok(r.plaques.every((n) => /^\d+/.test(n)), `plaques show 体力: ${r.plaques}`);
   assert.equal(r.told, 1, 'told once');
@@ -641,6 +643,214 @@ test('a rider who kills with his first action is seen on the cell his second act
     assert.deepEqual(page.errors, []);
     await page.context().close();
   }
+});
+
+// D204 (playtest, 2026-12-01): a rider's two actions on the foe's general, paused with the real Space key, ordered with the real 包围
+// button. The rules settle a blow when it is chosen, but the bar shows it when it lands: a pause pressed in between is
+// remembered and taken once the blow has landed and the field has stopped, and the button takes the press at once (a
+// killing blow ends the fight, so the button is all the player sees of it). The original, from the same frame: pressed
+// before the second action the order still changes it; pressed later the second blow lands first (docs/白兵骑兵连击暂停_交接_2026-12-01.md).
+// press: 'early' (as the first blow lands), 'late' (as the second is struck), 'toggle' (paused and taken back as the first lands,
+// then pressed as the second is struck: Codex R1), 'profile' (the foe's portrait as the second is struck, then ▶ 继续 before
+// the sheet is up: R3). The log's 'resume' is the resuming press itself, noted before it is sent (R4).
+async function d204(page, { hp, press, speed = 1 }) {
+  await page.waitForSelector('.tq-start button:not(.arming)');
+  return page.evaluate(async ({ hp, press, speed }) => {
+    const b = window.__tq, v = window.__game.tview, sleep = (ms) => new Promise((r) => setTimeout(r, ms)), t0 = performance.now(), log = [];
+    const bar = () => +document.querySelector('.tq-card.foe .tq-bar.hp span').firstChild.textContent.match(/体 (-?\d+)/)[1];
+    const btn = () => document.querySelector('.tq-ctrl > .tq-btn');
+    const sheet = () => !!document.querySelector('.shade .ocard-pair');
+    const state = () => ({ hp: b.side.d.hp, bar: bar(), paused: document.body.classList.contains('tq-detail'), btn: btn().textContent, pending: btn().classList.contains('pending'), sheet: sheet() });
+    const note = (tag, x = {}) => log.push({ tag, ms: Math.round(performance.now() - t0), ...state(), ...x });
+    const space = (tag = 'space') => { note(tag); dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true })); note(`${tag}:after`); };
+    b.map = Array.from({ length: 10 }, () => Array(16).fill(0)); b.r = () => 0;
+    for (const s of ['a', 'd']) b.side[s].o.army = '平';
+    b.side.a.F = 50; b.side.d.eq = { ...b.side.d.eq, def: 5 }; b.side.d.hp = hp;
+    for (const k of Object.keys(b.side.a.cmd)) b.side.a.cmd[k] = 'advance';
+    for (const k of Object.keys(b.side.d.cmd)) b.side.d.cmd[k] = 'wait';
+    const cav = { side: 'a', kind: 'cav', idx: 1, x: 7, y: 5, hp: 100 };
+    b.units = [{ side: 'a', kind: 'gen', idx: 0, x: 1, y: 2, hp: b.side.a.hp }, { side: 'd', kind: 'gen', idx: 0, x: 8, y: 5, hp }, cav];
+    b.buildQueue(); b.queue = b.queue.slice(b.queue.indexOf(cav));
+    v.build(b, { a: 'attacker', d: 'defender' });
+    if (speed !== 1) [...document.querySelectorAll('.tq-speed .tq-btn')].find((e) => e.textContent === `${speed}×`).click();
+    const field = new Set(v.scene.children); // what stands on the field; anything added to the scene after it is a blow's effect
+    // What a still field means here (R2): where the two squads and every man in them stand in the world (a man's offset in his
+    // squad may take up the squad's last step a frame late, which does not move him), and the blows' effects: the damage
+    // numbers, sparks, slash and dust, each with its place, size, opacity and particles (Codex round 2: 2× and 4×).
+    const groups = []; v.scene.traverse((o) => { if (o.isCSS2DObject && o.element.matches('.tk.attacker.cav, .tk.defender.gen')) groups.push(o.parent); });
+    const at = () => {
+      const p = []; groups.forEach((g, i) => { let j = 0; g.traverse((o) => p.push(`${i}.${j++}.${o.type} ${o.getWorldPosition(new o.position.constructor()).toArray().map((x) => x.toFixed(4))}`)); });
+      for (const fx of v.scene.children.filter((o) => !field.has(o))) fx.traverse((o) => {
+        const pos = o.geometry?.attributes?.position, sum = pos ? pos.array.reduce((a, x) => a + x, 0).toFixed(3) : '';
+        p.push(`fx ${o.type}${o.isCSS2DObject ? `.${o.element.className}` : ''} ${o.getWorldPosition(new o.position.constructor()).toArray().map((x) => x.toFixed(4))} ${o.scale.toArray().map((x) => x.toFixed(3))} ${o.material?.opacity?.toFixed?.(3) ?? ''}${o.isCSS2DObject ? o.element.style.opacity : ''} ${sum}`);
+      });
+      return p;
+    };
+    const step = b.step.bind(b), play = v.play.bind(v);
+    let n = 0, firstLanded = null;
+    b.step = () => { const ev = step(); if (ev) note('step', { type: ev.type, who: ev.u?.kind, dmg: ev.dmg, cmd: b.side.a.cmd.cav }); return ev; };
+    v.play = async (ev, hooks) => {
+      const cavBlow = ev?.type === 'attack' && ev.u === cav ? ++n : 0;
+      if (cavBlow === 2 && (press === 'late' || press === 'toggle')) space(); // the second blow chosen, its stroke not yet landed
+      if (cavBlow === 2 && press === 'profile') {
+        document.querySelector('.tq-card.foe .tq-face').click(); note('portrait');
+        await sleep(150); btn().click(); note('continue'); // ▶ 继续 while the sheet waits for the blow
+      }
+      await play(ev, { ...hooks, update: () => { hooks.update?.(); if (cavBlow) note('land', { blow: cavBlow }); } });
+      if (cavBlow === 1) firstLanded?.();
+      if (cavBlow === 2 && press === 'duel') { // R5: the blow's damage number still up as the generals go into a 单挑
+        let marked = 0; v.scene.traverse((o) => { if (o.isCSS2DObject && o.element.classList.contains('dmg')) { o.element.dataset.d204 = 'old'; marked++; } });
+        note('marked', { marked }); b.startDuel('a');
+      }
+    };
+    new MutationObserver(() => note(document.body.classList.contains('tq-detail') ? 'paused' : 'unpaused')).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    const landed = new Promise((r) => (firstLanded = r));
+    document.querySelector('.tq-start button').click();
+    const until = async (f, ms = 8000) => { const end = performance.now() + ms; while (!f() && performance.now() < end) await sleep(20); return f(); };
+    if (!(await Promise.race([landed.then(() => true), sleep(15000)]))) return { log, over: b.over, result: 'the first blow never landed' };
+    await sleep(50); // the loop is past the blow's play, the rider still falling back to his cell
+    if (press === 'early') space();
+    if (press === 'toggle') { space(); await sleep(60); space('cancel'); }
+    if (press === 'duel') {
+      // Each wait must be met, or the run says which was not (Codex R6): the field is back only once the 单挑's pull back and cut
+      // are over, its squads' tags in the page again and the cut-in's mask down, not when the HUD drops .dueling.
+      const fail = (why) => { b.step = step; v.play = play; return { log, over: b.over, result: why }; };
+      const tags = () => document.querySelectorAll('.tk').length;
+      if (!(await until(() => document.querySelector('.tq-duel-acts .dcmd'), 30000))) return fail('no 单挑 menu');
+      note('duel', { tags: tags() });
+      const old = () => { let n = 0; v.scene.traverse((o) => { if (o.isCSS2DObject && o.element.dataset.d204) n++; }); return n + document.querySelectorAll('[data-d204]').length; };
+      note('in-duel', { old: old() });
+      if (!(await until(() => { if (!b.duel) return true; [...document.querySelectorAll('.tq-duel-acts .dcmd')].find((e) => e.textContent.includes('退却') && !e.disabled)?.click(); return false; }, 40000))) return fail('the 退却 never ended the 单挑');
+      note('retreated', { tags: tags() });
+      if (!(await until(() => document.getElementById('cine')?.hidden && tags() >= 3, 20000))) return fail('the field never came back');
+      for (const ms of [0, 300, 700]) { await sleep(ms); note('back', { old: old(), tags: tags(), mask: !document.getElementById('cine')?.hidden }); }
+      b.step = step; v.play = play;
+      return { log, over: b.over, result: null };
+    }
+    if (press === 'profile') {
+      await until(sheet);
+      const open = log.length; await sleep(1500); note('sheet-held', { from: open });
+      dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); note('closed');
+      await until(() => log.filter((e) => e.tag === 'step').length >= 3, 6000); await sleep(300); note('after');
+    } else {
+      await until(() => state().paused || document.querySelector('.tq-result'));
+      if (state().paused) {
+        const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); // as drawn, not between a tween's step and update()
+        await frame(); const still = at(); await sleep(600); await frame();
+        const now = at(); note('held', { moved: now.join() !== still.join(), what: now.map((x, i) => x !== still[i] ? `${still[i]} → ${x}` : null).filter(Boolean).slice(0, 4), n: now.filter((x, i) => x !== still[i]).length, of: now.length, fx: now.filter((x) => x.startsWith('fx')).length, fxBefore: still.filter((x) => x.startsWith('fx')).length });
+        document.querySelector('.tq-row[data-kind="cav"] .tq-cmd[aria-label="包围"]').click(); note('order', { cmd: b.side.a.cmd.cav });
+        await sleep(300); space('resume');
+        await until(() => log.filter((e) => e.tag === 'step').length >= 3 || b.over, 6000);
+        await sleep(400); note('after');
+      } else await sleep(300);
+    }
+    b.step = step; v.play = play;
+    return { log, over: b.over, result: document.querySelector('.tq-result h2')?.textContent ?? null };
+  }, { hp, press, speed });
+}
+// The log's entries, by tag; at(tag) is the first one's index, which must be there.
+const steps = (r) => r.log.filter((e) => e.tag === 'step');
+const where = (r) => (tag, f = () => true) => { const i = r.log.findIndex((e) => e.tag === tag && f(e)); assert.ok(i >= 0, `no ${tag} in ${JSON.stringify(r.log)}`); return i; };
+// Between the pause and the resuming press no action is taken; after it, the next squad (our general) moves (R4).
+function heldUntilResumed(r, from) {
+  const at = where(r), paused = at('paused', (e) => r.log.indexOf(e) > from), resume = at('resume');
+  const between = r.log.slice(from + 1, resume).filter((e) => e.tag === 'step');
+  assert.deepEqual(between, [], `no action from the blow under way to the resuming press: ${JSON.stringify(r.log)}`);
+  const next = r.log.slice(resume).find((e) => e.tag === 'step');
+  assert.ok(next && next.who === 'gen' && next.type === 'move', `after the resume our general goes next: ${JSON.stringify(next)}`);
+  return { paused: r.log[paused], held: r.log[at('held')] };
+}
+
+test('D204: a pause pressed between a rider\'s two actions lets 包围 change his second one', async (t) => {
+  const page = await open('a');
+  const r = await d204(page, { hp: 35, press: 'early' });
+  t.diagnostic(JSON.stringify(r));
+  const s = steps(r), at = where(r);
+  assert.equal(s[0].type, 'attack'); assert.equal(s[0].dmg, 20, `the fixture's blow: ${JSON.stringify(r.log)}`);
+  // pressed as the first blow lands, while he falls back to his cell: the pause comes before his second action
+  const sp = r.log[at('space:after')], pause = at('paused', (e) => e.ms > sp.ms), second = at('step', (e) => e.ms > s[0].ms);
+  assert.ok(sp.bar === 15 && sp.btn.includes('继续'), `the press shows at once, the bar showing the first blow: ${JSON.stringify(sp)}`);
+  assert.ok(r.log[pause].bar === 15 && pause < at('resume') && at('resume') < second, `paused before the second action, which waits for the resume: ${JSON.stringify(r.log)}`);
+  assert.equal(r.log[at('held')].moved, false, `the field is still once paused: ${JSON.stringify(r.log)}`);
+  assert.equal(r.log[second].cmd, 'surround'); assert.equal(r.log[second].type, 'move', `his second action follows the new order: ${JSON.stringify(s)}`);
+  assert.equal(r.log.at(-1).bar, 15); assert.equal(r.over, null);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+for (const [press, speed] of [['late', 1], ['toggle', 1], ['late', 2], ['late', 4]]) {
+  test(`D204: a pause pressed as the rider's second blow is struck holds once it has landed, and nothing moves until resumed${press === 'toggle' ? ' (after one paused and taken back as the first landed)' : ''}${speed !== 1 ? ` (${speed}×)` : ''}`, async (t) => {
+    const page = await open('a');
+    const r = await d204(page, { hp: 80, press, speed });
+    t.diagnostic(JSON.stringify(r));
+    const at = where(r), blow2 = at('step', (e) => e.type === 'attack' && e.hp === 40), sp = r.log[at('space:after', (e) => e.ms >= r.log[blow2].ms)];
+    assert.deepEqual(steps(r).slice(0, 2).map((e) => e.type), ['attack', 'attack'], JSON.stringify(r.log));
+    if (press === 'toggle') assert.ok(at('cancel:after') < blow2 && !r.log[at('cancel:after')].btn.includes('继续'), `the first pause was taken back before the second blow: ${JSON.stringify(r.log)}`);
+    assert.ok(sp.pending && sp.btn.includes('继续') && !sp.paused, `the button takes the press at once, the blow still in flight: ${JSON.stringify(sp)}`);
+    const land2 = at('land', (e) => e.blow === 2), { paused, held } = heldUntilResumed(r, blow2);
+    assert.ok(land2 < r.log.indexOf(paused), `the blow landed before the pause: ${JSON.stringify(r.log)}`);
+    assert.equal(paused.bar, 40); assert.equal(paused.hp, 40);
+    assert.ok(!paused.pending, 'the remembered press is spent');
+    assert.equal(held.moved, false, `the field is still once paused: ${JSON.stringify(held)}`);
+    assert.ok(held.fx > 0 && held.fx === held.fxBefore, `the blow's effects are still up, held where they were: ${JSON.stringify(held)}`);
+    assert.equal(held.bar, 40);
+    assert.equal(r.log[at('order')].cmd, 'surround');
+    assert.equal(steps(r).filter((e) => e.who === 'cav' && e.type === 'attack').length, 2, 'the blow under way is struck once');
+    assert.equal(r.log.at(-1).hp, 40, '包围 strikes no more');
+    assert.deepEqual(page.errors, []);
+    await page.context().close();
+  });
+}
+
+test('D204: a pause pressed as a killing blow is struck is taken by the button, and the bar empties before 将领阵亡', async (t) => {
+  const page = await open('a');
+  const r = await d204(page, { hp: 35, press: 'late' });
+  t.diagnostic(JSON.stringify(r));
+  const s = steps(r), at = where(r), sp = r.log[at('space:after')], land2 = r.log[at('land', (e) => e.blow === 2)];
+  assert.deepEqual(s.map((e) => e.type), ['attack', 'attack'], JSON.stringify(r.log));
+  assert.ok(sp.bar === 15 && sp.hp === 0, `pressed while the bar still shows him standing: ${JSON.stringify(sp)}`);
+  assert.ok(sp.pending && sp.btn.includes('继续'), `the press is taken, not dropped: ${JSON.stringify(sp)}`);
+  assert.equal(land2.bar, 0);
+  assert.equal(r.over?.why, 'dead'); assert.equal(r.result, '将领阵亡');
+  assert.ok(!r.log.some((e) => e.tag === 'paused'), 'no pause with the fight over');
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+// R5 (Codex round 2): a blow's damage number still up when the generals go into a 单挑 is played out there; it does not come back
+// on the field after the 单挑 (退却), where the effects' own clock had kept it while the duel scene was up.
+test('D204: a damage number up when a 单挑 begins is gone for good when it ends', async (t) => {
+  const page = await open('a');
+  const r = await d204(page, { hp: 80, press: 'duel' });
+  t.diagnostic(JSON.stringify(r));
+  const at = where(r);
+  assert.ok(r.log[at('marked')].marked >= 1, `the blow's damage number was up: ${JSON.stringify(r.log)}`);
+  assert.equal(r.result, null, `the run went through: ${r.result}`);
+  assert.equal(r.log[at('duel')].tags, 0, 'the 单挑 scene is up, the field\'s tags gone');
+  at('retreated');
+  const back = r.log.filter((e) => e.tag === 'back');
+  assert.ok(back.length === 3 && back.every((e) => e.tags >= 3 && !e.mask), `each look is on the field, the mask down: ${JSON.stringify(back)}`);
+  assert.deepEqual(back.map((e) => e.old), [0, 0, 0], `back on the field, the old damage number is not: ${JSON.stringify(r.log)}`);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
+});
+
+// R3: the portrait clicked as the second blow is struck, ▶ 继续 pressed before the sheet is up: the sheet opens once the blow has
+// landed, showing the bar's 体力, and the battle holds for as long as it is open; closed, it goes on as it was (running).
+test('D204: 资料 opened as a blow is struck holds the battle while it is open, even with ▶ 继续 pressed before it was up', async (t) => {
+  const page = await open('a');
+  const r = await d204(page, { hp: 80, press: 'profile' });
+  t.diagnostic(JSON.stringify(r));
+  const at = where(r), blow2 = at('step', (e) => e.type === 'attack' && e.hp === 40), cont = at('continue'), held = r.log[at('sheet-held')], closed = at('closed');
+  assert.ok(blow2 < cont && r.log[cont].bar === 60 && !r.log[cont].sheet, `▶ 继续 pressed while the sheet waits for the blow: ${JSON.stringify(r.log)}`);
+  const up = r.log.findIndex((e) => e.sheet);
+  assert.ok(up > at('land', (e) => e.blow === 2) && r.log[up].bar === 40, `the sheet came up after the blow landed: ${JSON.stringify(r.log)}`);
+  assert.ok(held.sheet && held.paused, `the battle is held under the sheet: ${JSON.stringify(held)}`);
+  assert.deepEqual(r.log.slice(blow2 + 1, closed).filter((e) => e.tag === 'step'), [], `no action while the sheet was waited for or open: ${JSON.stringify(r.log)}`);
+  assert.ok(r.log.slice(closed).some((e) => e.tag === 'step'), `closed, the battle goes on: ${JSON.stringify(r.log)}`);
+  assert.equal(r.log.at(-1).paused, false);
+  assert.deepEqual(page.errors, []);
+  await page.context().close();
 });
 
 // 全军待机 / 全军包围 (2026-11-14): one press orders all four troop types, the segments light to match, and the

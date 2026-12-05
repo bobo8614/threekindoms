@@ -25,6 +25,8 @@ test('开发 again starts on the field and the officer of last time, and a run o
   assert.equal(await page.locator('.modal .lasttag').count(), 0, 'nothing is marked 上次 before anything was developed');
   await page.locator('.modal [data-k="industry"]').click();
   const who = await page.locator('.modal tr[data-id]').nth(1).getAttribute('data-id');
+  // One to pick: a 取消 in the foot (a phone has no Esc), no 「Esc 取消」 line
+  assert.deepEqual(await page.evaluate(() => { const m = [...document.querySelectorAll('.modal')].at(-1); return [[...m.querySelectorAll('.foot .btn')].map((b) => b.textContent), m.querySelectorAll('.hint kbd').length]; }), [['取消'], 0]);
   await page.locator('.modal tr[data-id]').nth(1).click();
   assert.match(await page.locator('.modal p').first().textContent(), /开发产业，需要金 \d+。/);
   assert.equal(await page.locator('.modal .runtimes b').textContent(), '1', 'the count starts at one');
@@ -322,6 +324,27 @@ test('连续 N 次: 1 to pool ÷ cost, a run of 3 is three casts in one window, 
   assert.equal(r.n, 3, '← twice from 5');
   assert.match(r.sum, /共耗 18，全军余 12（还够攻击 6 次）/);
   assert.match(r.sum, /第一次命中率约/);
+  // A short window (1024×600) keeps the line on when the run stops (it was hidden there before). It comes in at the second cast;
+  // ＋ and 施展 under it stay where they were, so a quick second tap lands on what the first one hit (the step is redrawn at
+  // the new size first: the card folds to its brief form only when drawn in a short window).
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 1024, height: 600 }); await page.waitForTimeout(300);
+  const at = () => page.evaluate(() => {
+    const p = document.querySelector('.actpanel.confirm'), note = p.querySelector('.ap-runnote');
+    const y = (sel) => Math.round(p.querySelector(sel).getBoundingClientRect().top);
+    return { note: !!note && getComputedStyle(note).display !== 'none', text: note?.textContent ?? '', more: y('[data-run="more"]'), go: y('.ap-go'),
+      in: p.querySelector('.ap-go').getBoundingClientRect().bottom <= p.getBoundingClientRect().bottom };
+  });
+  await page.keyboard.press('ArrowLeft'); await page.keyboard.press('ArrowLeft');
+  const one = await at();
+  await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+  const three = await at();
+  await page.setViewportSize(size); await page.waitForTimeout(300);
+  assert.ok(three.note && /兵尽或不合条件即停/.test(three.text), `short window, 3 times: the stop line shows: ${JSON.stringify(three)}`);
+  assert.ok(!one.note, 'once: no stop line');
+  assert.ok(one.in && three.in, `施展 inside the panel: ${JSON.stringify({ one, three })}`);
+  assert.deepEqual([three.more, three.go], [one.more, one.go], `＋ and 施展 hold still as the line comes in: ${JSON.stringify({ one, three })}`);
+  assert.equal((await run(page)).n, 3, 'back to 3');
   assert.equal(await page.evaluate(() => document.activeElement?.dataset?.target), first, 'the keys stay on the target');
   await still(page);
   const framed = await view(page);

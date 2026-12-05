@@ -47,7 +47,8 @@ test('switched on, a record costs nothing and the dock says so', async () => {
   const { books, free } = await state();
   assert.equal(free, true);
   await openCmds(page, '城');
-  assert.ok(await cmdRow(page, '记录').locator('em.free').count(), '记录 marked 免');
+  assert.equal(await cmdRow(page, '记录').locator('em.free').textContent(), '免令', '记录 marked 免令');
+  assert.equal(await page.getByRole('menuitem', { name: /^记录.*不消耗命令书/ }).count(), 1, 'and named so');
   await save('二'); await page.waitForTimeout(800);
   assert.equal((await state()).books, books);
   assert.equal(await record(2), books);
@@ -79,7 +80,7 @@ test('the opening offers it, off until chosen, and the new game starts with it',
   try {
     await skipIntro(p);
     await p.getByText('新的征程').click(); await p.waitForTimeout(800);
-    const opt = p.locator('.setup-opts .opt', { hasText: '免费记录' });
+    const opt = p.locator('.setup-opts .opt', { hasText: '记录免耗命令书' });
     assert.equal(await opt.getAttribute('aria-pressed'), 'false');
     await opt.click();
     assert.equal(await opt.getAttribute('aria-pressed'), 'true');
