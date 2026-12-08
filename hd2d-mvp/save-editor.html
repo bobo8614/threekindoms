@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>记录编辑</title>
+<title data-i18n="editor.title"></title>
 <link rel="stylesheet" href="vendor/fonts/fonts.css">
 <link rel="stylesheet" href="src/ui.css">
 <style>
@@ -315,40 +315,53 @@ body[data-input=pad] .ed-pad-help { display: inline; color: var(--dim); }
 body[data-input=pad] .ed :focus, body[data-input=pad] #dock :focus { outline: 2px solid var(--gold); outline-offset: -2px; }
 body[data-input=pad] .stat:focus-within { box-shadow: inset 0 0 0 2px var(--gold); }
 @media (max-width: 800px) { body[data-input=pad] .ed-pad-help { font-size: 11px; } }
+/* English (lang.js sets <html lang="en">): a stat's name is a word, wider than the two or three characters its column was cut for;
+   the gear rows' names likewise; a row's four figures (War 87 Int 47 …) take two lines where the list is narrow (phones). */
+:lang(en) .stat { grid-template-columns: 4.6em minmax(0, 1fr) auto; }
+:lang(en) .stat > label { letter-spacing: 0; }
+:lang(en) .se-gear-row .k { width: 3.6em; }
+:lang(en) .se-gear-now { margin-left: 3.6em; }
+:lang(en) .row .sub { flex-wrap: wrap; column-gap: 6px; }
 </style>
 </head>
 <body>
 <main class="ed">
   <header class="ed-head">
-    <h1>记录编辑</h1>
-    <p>按「写回记录」才会存进游戏；超出范围的数值会截断。</p>
-    <button class="btn back" id="back">返回游戏</button>
+    <h1 data-i18n="editor.title"></h1>
+    <p data-i18n="editor.head_note"></p>
+    <button class="btn back" id="back" data-i18n="editor.back"></button>
   </header>
-  <nav class="panel ed-box slots-rail" id="slots" aria-label="记录槽"></nav>
+  <nav class="panel ed-box slots-rail" id="slots" data-i18n-label="editor.slots_label"></nav>
   <div class="ed-tabs" id="tabs"></div>
   <section id="body"></section>
 </main>
 <div class="panel dock-ed" id="dock">
-  <small class="ed-pad-help">↑↓ 移动　←→ 调值　<kbd class="pg" data-glyph="start"></kbd> 写回　<kbd class="pg" data-glyph="b"></kbd> 返回</small>
+  <small class="ed-pad-help" data-i18n="editor.pad_help"></small>
   <span class="count" id="count"></span>
-  <button class="btn" id="revert">放弃改动</button>
-  <button class="btn primary" id="write">写回记录</button>
+  <button class="btn" id="revert" data-i18n="editor.revert"></button>
+  <button class="btn primary" id="write" data-i18n="editor.write"></button>
   <span class="sep"></span>
-  <button class="btn" id="export">导出</button>
-  <button class="btn" id="import">导入…</button>
+  <button class="btn" id="export" data-i18n="editor.export"></button>
+  <button class="btn" id="import" data-i18n="editor.import"></button>
   <span class="sep" id="sep-rail"></span>
-  <button class="btn" id="back-rail">返回游戏</button>
+  <button class="btn" id="back-rail" data-i18n="editor.back_rail"></button>
   <input type="file" id="file" accept=".json,application/json" hidden>
 </div>
 <div id="ui-top"></div>
 <script type="module">
 import { toHans } from './src/lang.js'; // first: 繁體 converts this page's text as the game does (系统 → 文字)
+import { t, tn } from './src/core/i18n.js';
 import { createPad, firstIn, walk, sendKey, shown } from './src/pad.js';
 import * as G from './src/core/game.js';
 import { h, modal, toast, avatar, figure } from './src/ui.js';
 import { loadArt, nativeApp } from './src/artset.js';
 import { OFFICER_FIELDS, officerFields, CITY_FIELDS, ALLIANCE_MAX, hpText, setOfficer, setCity, setAlliance, checkRecord, setBug, setPhantomOwner } from './src/core/saveedit.js';
 import { PHANTOM_ROADS } from './src/core/ahuinan.js';
+
+// The page's own markup holds no text: each [data-i18n] element gets its message (as HTML: the pad help holds key glyphs)
+// and each [data-i18n-label] its aria-label, in the language lang.js chose; 繁體 converts them as they are set.
+for (const el of document.querySelectorAll('[data-i18n]')) el.innerHTML = t(el.dataset.i18n);
+for (const el of document.querySelectorAll('[data-i18n-label]')) el.setAttribute('aria-label', t(el.dataset.i18nLabel));
 
 // The editor works on the data the game plays (?pack= is passed on from the game's menu); a record of another pack is refused by checkRecord.
 await G.loadWithPack();
@@ -357,9 +370,11 @@ const D = G.data();
 await loadArt({ desk: !!window.desktop || nativeApp() });
 
 const $ = (id) => document.getElementById(id);
-const SLOT_NAMES = '一二三四五六七八九十';
-const slotName = (n) => n === 'quick' ? '快捷存档' : `记录${SLOT_NAMES[n - 1]}`;
-const STATUS = { [G.SERVING]: '仕官', [G.RONIN]: '在野', [G.UNAPPEARED]: '未登场', [G.DEAD]: '已故' };
+// Record n (1–8) or the quick record, as the game names them.
+const slotName = (n) => (n === 'quick' ? t('editor.slot_quick') : t(`editor.slot_${n}`));
+const STATUS = { [G.SERVING]: 'editor.status_serving', [G.RONIN]: 'editor.status_ronin', [G.UNAPPEARED]: 'editor.status_unappeared', [G.DEAD]: 'editor.status_dead' };
+const statusName = (s) => t(STATUS[s]);
+const dateOf = (r) => t('editor.date', { y: r.year, m: r.month + 1 });
 const STATUS_ORDER = [G.SERVING, G.RONIN, G.UNAPPEARED, G.DEAD];
 const WEAPONS = D.equipment.filter((e) => e.kind === 'weapon'), ARMORS = D.equipment.filter((e) => e.kind === 'armor');
 const icon = (id) => `assets/ai/icon/equip/${id}.webp`;
@@ -368,12 +383,14 @@ const hiOf = (key) => STATS.find(([k]) => k === key)[3];
 const color = (f) => (f == null || f === G.NONE ? '#5a5a66' : G.FACTION_COLORS[f]);
 const dot = (f) => h('i', { class: 'dot', style: { background: color(f) } });
 const clone = (x) => JSON.parse(JSON.stringify(x));
+// Text that goes into HTML (toasts, the equipment line, the tab bar's meta): names and file names escaped.
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 let slot = null, base = null, g = null, quickOpened = null, tab = 'officers', pick = { officers: null, cities: null };
 // On a narrow phone the list and the detail show one at a time (the CSS below 780 px); paneDetail: the detail is up.
 let paneDetail = false, listTop = 0;
 const showList = () => { paneDetail = false; render(); };
-const backBtn = () => h('button', { class: 'btn se-back', onclick: showList }, '‹ 列表');
+const backBtn = () => h('button', { class: 'btn se-back', onclick: showList }, t('editor.back_list'));
 const filt = { q: '', faction: 'all', status: G.SERVING, cityFaction: 'all' };
 
 // ---------- Changes against the record as loaded ----------
@@ -382,38 +399,38 @@ function changes() {
   const out = [];
   for (const o of g.officers) for (const [k, label] of OFFICER_FIELDS) {
     const a = k === 'hp' ? hpText(base.officers[o.id]) : base.officers[o.id][k], b = k === 'hp' ? hpText(o) : o[k];
-    if (a !== b) out.push({ kind: 'officers', id: o.id, text: `${G.name(o.id)} ${label}`, a: show(k, a), b: show(k, b) });
+    if (a !== b) out.push({ kind: 'officers', id: o.id, text: t('editor.change_item', { who: G.name(o.id), field: t(label) }), a: show(k, a), b: show(k, b) });
   }
   for (const c of g.cities) for (const [k, label] of CITY_FIELDS) {
     const a = base.cities[c.id][k], b = c[k];
-    if (a !== b) out.push({ kind: 'cities', id: c.id, text: `${G.cityName(c.id)} ${label}`, a, b });
+    if (a !== b) out.push({ kind: 'cities', id: c.id, text: t('editor.change_item', { who: G.cityName(c.id), field: t(label) }), a, b });
   }
   for (const x of g.factions) for (const y of g.factions) if (x.id < y.id && base.factions[x.id].alliance[y.id] !== x.alliance[y.id])
-    out.push({ kind: 'alliance', text: `${G.factionName(g, x.id)}—${G.factionName(g, y.id)} 同盟`, a: `${base.factions[x.id].alliance[y.id]}月`, b: `${x.alliance[y.id]}月` });
-  const onOff = (v) => (v ? '开' : '关');
-  if (!!base.bugs?.ahuinan !== !!g.bugs?.ahuinan) out.push({ kind: 'bugs', text: '原版漏洞 阿会喃复制', a: onOff(base.bugs?.ahuinan), b: onOff(g.bugs?.ahuinan) });
-  if ((base.phantom?.owner ?? 0) !== (g.phantom?.owner ?? 0)) out.push({ kind: 'bugs', text: '王莆之主', a: G.factionName(base, base.phantom?.owner ?? 0), b: G.factionName(g, g.phantom?.owner ?? 0) });
+    out.push({ kind: 'alliance', text: t('editor.change_alliance', { a: G.factionName(g, x.id), b: G.factionName(g, y.id) }), a: tn('editor.months', base.factions[x.id].alliance[y.id]), b: tn('editor.months', x.alliance[y.id]) });
+  const onOff = (v) => t(v ? 'editor.on' : 'editor.off');
+  if (!!base.bugs?.ahuinan !== !!g.bugs?.ahuinan) out.push({ kind: 'bugs', text: t('editor.change_bug'), a: onOff(base.bugs?.ahuinan), b: onOff(g.bugs?.ahuinan) });
+  if ((base.phantom?.owner ?? 0) !== (g.phantom?.owner ?? 0)) out.push({ kind: 'bugs', text: t('editor.phantom_owner'), a: G.factionName(base, base.phantom?.owner ?? 0), b: G.factionName(g, g.phantom?.owner ?? 0) });
   return out;
 }
-const show = (k, v) => (k === 'weapon' ? D.equipment[v]?.name : k === 'armor' ? D.equipment[24 + v]?.name : v);
+const show = (k, v) => (k === 'weapon' ? G.equipName(v) : k === 'armor' ? G.equipName(24 + v) : k === 'army' ? G.armyName(v) : v);
 const officerEdited = (id) => OFFICER_FIELDS.some(([k]) => (k === 'hp' ? hpText(base.officers[id]) !== hpText(g.officers[id]) : base.officers[id][k] !== g.officers[id][k]));
 const cityEdited = (id) => CITY_FIELDS.some(([k]) => base.cities[id][k] !== g.cities[id][k]);
 function refreshDock() {
   const n = changes().length;
-  $('count').replaceChildren(...(g ? n ? ['已改', h('b', {}, n), '项'] : ['尚无改动'] : ['未打开记录']));
+  $('count').innerHTML = g ? n ? tn('editor.count', n) : t('editor.no_changes') : t('editor.no_record');
   $('write').disabled = $('revert').disabled = !n; $('export').disabled = !g;
-  document.title = n ? `记录编辑 · 已改 ${n} 项` : '记录编辑';
+  document.title = n ? tn('editor.title_count', n) : t('editor.title');
 }
 
 // ---------- Slots ----------
 const slotRows = () => [{ s: G.loadQuick(), n: 'quick' }, ...G.saves().map((s, i) => ({ s, n: i + 1 }))];
 function slotCard({ s, n }, onPick) {
   const cls = `slotc${n === 'quick' ? ' quick' : ''}`;
-  if (!s) return h('button', { class: cls, disabled: true }, h('span', { class: 'blank' }), h('span', { class: 'no' }, slotName(n)), h('span', { class: 'when' }, n === 'quick' && G.hasQuick() ? '无法读取' : '空'));
+  if (!s) return h('button', { class: cls, disabled: true }, h('span', { class: 'blank' }), h('span', { class: 'no' }, slotName(n)), h('span', { class: 'when' }, n === 'quick' && G.hasQuick() ? t('editor.slot_unreadable') : t('editor.slot_empty')));
   const ruler = s.factions[s.player].ruler;
-  return h('button', { class: `${cls} ${n === slot ? 'on' : ''}`, onclick: () => onPick(n), 'data-slot': n, title: `${G.factionName(s, s.player)} · ${s.year}年${s.month + 1}月` },
-    avatar(ruler), h('span', { class: 'no' }, slotName(n), s.edited ? h('i', {}, '已编辑') : null),
-    h('span', { class: 'when' }, `${s.year}年${s.month + 1}月 · ${G.name(ruler)}`));
+  return h('button', { class: `${cls} ${n === slot ? 'on' : ''}`, onclick: () => onPick(n), 'data-slot': n, title: `${G.factionName(s, s.player)} · ${dateOf(s)}` },
+    avatar(ruler), h('span', { class: 'no' }, slotName(n), s.edited ? h('i', {}, t('editor.slot_edited')) : null),
+    h('span', { class: 'when' }, `${dateOf(s)} · ${G.name(ruler)}`));
 }
 function renderSlots() {
   const rows = slotRows();
@@ -422,14 +439,14 @@ function renderSlots() {
 }
 // The phone's 记录 button (the slot rail is folded away on short screens): the same cards in a dialog.
 async function pickSlot() {
-  const n = await modal('选择记录', (close) => [
+  const n = await modal(t('editor.pick_slot'), (close) => [
     h('div', { class: 'slots-rail', style: { gridTemplateColumns: 'repeat(4, minmax(0,1fr))', padding: 0 } }, slotRows().map((r) => slotCard(r, close))),
-    h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, '取消'))], { wide: true });
+    h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, t('editor.cancel')))], { wide: true });
   if (n != null && await switchTo(n) && editorPad.active) selectedRow()?.focus();
 }
 async function switchTo(n) {
   if (n === slot) return true;
-  if (changes().length && !(await ask('切换记录', h('p', {}, '当前记录还有未写回的改动，切换会丢弃它们。'), '丢弃并切换'))) return;
+  if (changes().length && !(await ask(t('editor.switch_title'), h('p', {}, t('editor.switch_body')), t('editor.switch_ok')))) return;
   open(n);
   return true;
 }
@@ -450,17 +467,17 @@ function keypad(label, lo, hi, v0) {
   return modal(label, (close) => {
     let s = String(v0), fresh = true;
     const out = h('output', { class: 'kp-val' });
-    const ok = h('button', { class: 'btn primary', onclick: () => close(Math.min(hi, Math.max(lo, Number(s)))) }, '确定');
+    const ok = h('button', { class: 'btn primary', onclick: () => close(Math.min(hi, Math.max(lo, Number(s)))) }, t('editor.ok'));
     const paint = () => { out.textContent = s === '' ? '—' : s; ok.disabled = s === ''; };
     const key = (d) => { if (fresh) { s = ''; fresh = false; } if (s.length < String(hi).length) s = (s + d).replace(/^0+(?=\d)/, ''); paint(); };
     const btn = (text, fn, label2) => h('button', { class: 'btn', onclick: fn, 'aria-label': label2 ?? text }, text);
     paint();
     return [h('div', { class: 'kp-wrap' },
-      h('div', { class: 'kp-side' }, out, h('small', {}, `范围 ${lo}–${hi}`),
-        h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, '取消'), ok)),
+      h('div', { class: 'kp-side' }, out, h('small', {}, t('editor.range', { lo, hi })),
+        h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, t('editor.cancel')), ok)),
       h('div', { class: 'kp' }, [...'789456123'].map((d) => btn(d, () => key(d))),
-        btn('⌫', () => { fresh = false; s = s.slice(0, -1); paint(); }, '退格'), btn('0', () => key('0')),
-        btn('最大', () => { s = String(hi); fresh = true; paint(); })))];
+        btn('⌫', () => { fresh = false; s = s.slice(0, -1); paint(); }, t('editor.backspace')), btn('0', () => key('0')),
+        btn(t('editor.max'), () => { s = String(hi); fresh = true; paint(); })))];
   });
 }
 // A button that acts at once when pressed and repeats while held (n: how many times so far); a key press acts once.
@@ -477,11 +494,11 @@ function stepper(label, text, step) {
 // One stat row: label, a gold meter (white tick at the loaded value), the number and the change against it.
 function statRow(label, lo, hi, get, getBase, set, { disabled = false } = {}) {
   const range = h('input', { type: 'range', min: lo, max: hi, step: 1, 'aria-label': label });
-  const num = h('input', { type: 'number', min: lo, max: hi, inputmode: 'numeric', 'aria-label': `${label}数值` });
+  const num = h('input', { type: 'number', min: lo, max: hi, inputmode: 'numeric', 'aria-label': t('editor.value_label', { label }) });
   const was = h('i', { class: 'was' }), delta = h('span', { class: 'se-delta' });
   // − and + (shown on phones): held, they repeat, and after a while move in bigger steps (金 runs to 9999).
   const span = hi - lo, by = (n) => (n < 12 ? 1 : Math.max(1, Math.round(span / (n < 30 ? 200 : 50))));
-  const minus = stepper(`${label}减`, '−', (n) => commit(get() - by(n))), plus = stepper(`${label}加`, '+', (n) => commit(get() + by(n)));
+  const minus = stepper(t('editor.minus_label', { label }), '−', (n) => commit(get() - by(n))), plus = stepper(t('editor.plus_label', { label }), '+', (n) => commit(get() + by(n)));
   const row = h('div', { class: `stat ${disabled ? 'locked' : ''}` }, h('label', {}, label), h('div', { class: 'se-meter' }, range, was), h('div', { class: 'val' }, minus, num, plus, delta));
   const pct = (v) => `${((v - lo) / (hi - lo)) * 100}%`;
   const paint = () => {
@@ -508,7 +525,7 @@ function gearPicker(o) {
   const now = h('div', { class: 'se-gear-now' });
   const line = (k, label, list, off) => {
     const btns = list.map((e) => {
-      const b = h('button', { class: 'eq', title: `${e.name}  ${e.kind === 'weapon' ? `攻${e.atk}` : `防${e.dfn}`}  重${e.weight}`, 'aria-label': e.name },
+      const b = h('button', { class: 'eq', title: e.kind === 'weapon' ? t('editor.gear_tip_weapon', { name: G.equipName(e.id), atk: e.atk, weight: e.weight }) : t('editor.gear_tip_armor', { name: G.equipName(e.id), dfn: e.dfn, weight: e.weight }), 'aria-label': G.equipName(e.id) },
         h('img', { src: icon(e.id), alt: '' }));
       b.onclick = () => { setOfficer(g, o.id, k, e.id - off); paint(); onEdit(); };
       b.dataset.v = e.id - off; return b;
@@ -516,12 +533,13 @@ function gearPicker(o) {
     return { k, btns, el: h('div', { class: 'se-gear-row' }, h('span', { class: 'k' }, label), btns) };
   };
   // Weapons in the original's three groups of eight (wgrp = id / 8: 剑, 刀, 长兵), then armour.
-  const lines = [line('weapon', '剑', WEAPONS.slice(0, 8), 0), line('weapon', '刀', WEAPONS.slice(8, 16), 0), line('weapon', '长兵', WEAPONS.slice(16), 0), line('armor', '防具', ARMORS, 24)];
+  const lines = [line('weapon', t('editor.gear_sword'), WEAPONS.slice(0, 8), 0), line('weapon', t('editor.gear_blade'), WEAPONS.slice(8, 16), 0), line('weapon', t('editor.gear_spear'), WEAPONS.slice(16), 0), line('armor', t('editor.gear_armor'), ARMORS, 24)];
   const paint = () => {
     for (const { k, btns } of lines) for (const b of btns) { b.classList.toggle('on', Number(b.dataset.v) === o[k]); b.classList.toggle('was', Number(b.dataset.v) === base.officers[o.id][k] && o[k] !== base.officers[o.id][k]); }
     const w = D.equipment[o.weapon], a = D.equipment[24 + o.armor];
     const cw = o.weapon !== base.officers[o.id].weapon, ca = o.armor !== base.officers[o.id].armor;
-    now.replaceChildren('现装备 ', h('b', { class: cw ? 'changed' : '' }, w?.name ?? '—'), ` 攻${w?.atk ?? 0} 重${w?.weight ?? 0}　`, h('b', { class: ca ? 'changed' : '' }, a?.name ?? '—'), ` 防${a?.dfn ?? 0} 重${a?.weight ?? 0}`);
+    const bold = (changed, text) => `<b class="${changed ? 'changed' : ''}">${esc(text)}</b>`;
+    now.innerHTML = t('editor.gear_now', { weapon: bold(cw, w ? G.equipName(w.id) : '—'), atk: w?.atk ?? 0, wwt: w?.weight ?? 0, armor: bold(ca, a ? G.equipName(a.id) : '—'), dfn: a?.dfn ?? 0, awt: a?.weight ?? 0 });
   };
   paint();
   const el = h('div', { class: 'se-gear' }, lines.map((l) => l.el), now);
@@ -533,7 +551,7 @@ const placeOf = (o) => (o.status === G.SERVING ? G.officerCity(g, o.id)?.id ?? n
 const rankOf = (o) => { const f = G.factionOf(g, o.id); return (o.status === G.SERVING ? (f === g.player ? 0 : 1 + f) - (G.isRuler(g, o.id) ? 0.5 : 0) : o.status === G.RONIN ? 10 : o.status === G.UNAPPEARED ? 20 : 30); };
 function officerRows() {
   const q = toHans(filt.q.trim()); // 繁體 typed meets the 简体 names
-  return g.officers.filter((o) => (!q || G.name(o.id).includes(q) || String(o.id) === q)
+  return g.officers.filter((o) => (!q || G.nameMatches(o.id, q) || String(o.id) === q)
     && (filt.status === 'all' || o.status === filt.status)
     && (filt.faction === 'all' || G.factionOf(g, o.id) === filt.faction))
     .sort((a, b) => rankOf(a) - rankOf(b) || b.war - a.war);
@@ -543,61 +561,61 @@ function officerRow(o) {
   const cls = `row ${pick.officers === o.id ? 'on' : ''} ${o.status === G.DEAD ? 'dead' : o.status === G.UNAPPEARED ? 'yet' : ''}`;
   return h('button', { class: cls, 'data-id': o.id, onclick: () => { pick.officers = o.id; paneDetail = true; renderOfficers(true); } },
     avatar(o.id),
-    h('div', {}, h('div', { class: 'nm' }, h('span', {}, G.name(o.id)), G.isRuler(g, o.id) ? h('em', {}, '君主') : null),
-      h('div', { class: 'sub' }, h('span', {}, '武', h('b', {}, o.war)), h('span', {}, '智', h('b', {}, o.int)), h('span', {}, '德', h('b', {}, o.virtue)), h('span', {}, '兵', h('b', {}, o.soldiers)))),
-    h('div', { class: 'tr' }, h('span', { class: 'fac' }, o.status === G.SERVING ? dot(f) : null, o.status === G.SERVING ? G.factionName(g, f) : STATUS[o.status]),
-      h('span', {}, at == null ? '' : G.cityName(at)), officerEdited(o.id) ? h('i', { class: 'edited', title: '已改动' }) : null));
+    h('div', {}, h('div', { class: 'nm' }, h('span', {}, G.name(o.id)), G.isRuler(g, o.id) ? h('em', {}, t('editor.ruler')) : null),
+      h('div', { class: 'sub' }, h('span', { html: t('editor.sub_war', { n: o.war }) }), h('span', { html: t('editor.sub_int', { n: o.int }) }), h('span', { html: t('editor.sub_virtue', { n: o.virtue }) }), h('span', { html: t('editor.sub_troops', { n: o.soldiers }) }))),
+    h('div', { class: 'tr' }, h('span', { class: 'fac' }, o.status === G.SERVING ? dot(f) : null, o.status === G.SERVING ? G.factionName(g, f) : statusName(o.status)),
+      h('span', {}, at == null ? '' : G.cityName(at)), officerEdited(o.id) ? h('i', { class: 'edited', title: t('editor.edited') }) : null));
 }
 function officerDetail(id) {
   const o = g.officers[id], d = D.officers[id], f = G.factionOf(g, id), at = placeOf(o), dead = o.status === G.DEAD;
   // Editing 体力 sets 体力上限 to the same value (core/saveedit.js); the tag shows the cap as it stands.
-  const capTag = h('span', { class: 'se-tag' }), paintCap = () => { capTag.textContent = `体力上限 ${G.maxHp(o)}`; capTag.classList.toggle('gold', G.maxHp(o) !== G.maxHp(base.officers[id])); };
+  const capTag = h('span', { class: 'se-tag' }), paintCap = () => { capTag.textContent = t('editor.hp_cap', { n: G.maxHp(o) }); capTag.classList.toggle('gold', G.maxHp(o) !== G.maxHp(base.officers[id])); };
   const set = (k) => (v) => { const r = setOfficer(g, id, k, v); paintCap(); return r; };
-  const rows = STATS.map(([k, label, lo, hi]) => statRow(label, lo, hi, () => o[k], () => base.officers[id][k], set(k), { disabled: dead && k === 'hp' }));
+  const rows = STATS.map(([k, label, lo, hi]) => statRow(t(label), lo, hi, () => o[k], () => base.officers[id][k], set(k), { disabled: dead && k === 'hp' }));
   paintCap();
   const gear = gearPicker(o);
   const repaint = () => { rows.forEach((r) => r.paint()); gear.paint(); paintCap(); onEdit(); };
   const fig = figure(id, 'fig');
   return h('div', { class: 'panel ed-box detail' },
     h('div', { class: 'se-who' }, fig,
-      h('div', {}, h('h2', {}, G.name(id), h('small', {}, `No.${id} · ${d.army}军`)),
+      h('div', {}, h('h2', {}, G.name(id), h('small', {}, t('editor.officer_sub', { id, army: G.armyName(d.army) }))),
         h('div', { class: 'tags' },
-          h('span', { class: 'se-tag' }, o.status === G.SERVING ? dot(f) : null, o.status === G.SERVING ? G.factionName(g, f) : STATUS[o.status]),
+          h('span', { class: 'se-tag' }, o.status === G.SERVING ? dot(f) : null, o.status === G.SERVING ? G.factionName(g, f) : statusName(o.status)),
           at != null ? h('span', { class: 'se-tag' }, G.cityName(at)) : null,
-          G.isRuler(g, id) ? h('span', { class: 'se-tag gold' }, '君主') : null,
-          capTag, h('span', { class: 'se-tag' }, `${d.year}年登场`))),
+          G.isRuler(g, id) ? h('span', { class: 'se-tag gold' }, t('editor.ruler')) : null,
+          capTag, h('span', { class: 'se-tag' }, t('editor.appears', { y: d.year })))),
       h('div', { class: 'se-acts' }, backBtn(),
-        h('button', { class: 'btn', disabled: dead, title: `武力、智力、人德、体力（连同上限）${hiOf('war')}，忠诚 100，兵 1000`, onclick: () => {
+        h('button', { class: 'btn', disabled: dead, title: t('editor.max_stats_tip', { hi: hiOf('war') }), onclick: () => {
           for (const k of ['war', 'int', 'virtue', 'hp', 'loyalty', 'soldiers']) setOfficer(g, id, k, hiOf(k));
-          repaint(); } }, '能力拉满'),
+          repaint(); } }, t('editor.max_stats')),
         // 还原此人 copies the record as loaded, not through the ranges, so a legal value is never lowered (D172)
-        h('button', { class: 'btn', onclick: () => { const b = base.officers[id]; for (const [k] of OFFICER_FIELDS) o[k] = b[k]; if (b.maxHp == null) delete o.maxHp; else o.maxHp = b.maxHp; g.edited = true; repaint(); } }, '还原此人'))),
-    h('div', { class: 'sec' }, h('h4', {}, '能力'), h('div', { class: 'stats-ed' }, rows)),
-    h('div', { class: 'sec' }, h('h4', {}, '装备'), gear));
+        h('button', { class: 'btn', onclick: () => { const b = base.officers[id]; for (const [k] of OFFICER_FIELDS) o[k] = b[k]; if (b.maxHp == null) delete o.maxHp; else o.maxHp = b.maxHp; g.edited = true; repaint(); } }, t('editor.restore_officer')))),
+    h('div', { class: 'sec' }, h('h4', {}, t('editor.sec_stats')), h('div', { class: 'stats-ed' }, rows)),
+    h('div', { class: 'sec' }, h('h4', {}, t('editor.sec_gear')), gear));
 }
 // The list's scroll is remembered (listTop), not read back: on a narrow phone the list is hidden while the detail is up.
 const rowsBox = (attrs, kids) => { const el = h('div', { class: 'rows', ...attrs }, kids); el.addEventListener('scroll', () => { listTop = el.scrollTop; }, { passive: true }); return el; };
 function renderOfficers(keepScroll = false) {
   if (!keepScroll) listTop = 0;
   const all = g.officers, counts = Object.fromEntries(STATUS_ORDER.map((s) => [s, all.filter((o) => o.status === s).length]));
-  const qi = h('input', { type: 'search', placeholder: '搜索武将名或编号', value: filt.q, 'aria-label': '搜索武将' });
+  const qi = h('input', { type: 'search', placeholder: t('editor.search_placeholder'), value: filt.q, 'aria-label': t('editor.search_label') });
   qi.addEventListener('input', () => { filt.q = qi.value; fillRows(); });
-  const fs = h('select', { 'aria-label': '势力' }, h('option', { value: 'all' }, '全部势力'),
-    g.factions.filter((x) => x.ruler != null).map((x) => h('option', { value: x.id }, G.factionName(g, x.id))), h('option', { value: G.NONE }, '无主'));
+  const fs = h('select', { 'aria-label': t('editor.house_label') }, h('option', { value: 'all' }, t('editor.all_houses')),
+    g.factions.filter((x) => x.ruler != null).map((x) => h('option', { value: x.id }, G.factionName(g, x.id))), h('option', { value: G.NONE }, t('editor.no_house')));
   fs.value = filt.faction; fs.onchange = () => { filt.faction = fs.value === 'all' ? 'all' : Number(fs.value); fillRows(); };
   const chip = (v, label, n) => h('button', { class: `se-chip ${filt.status === v ? 'on' : ''}`, onclick: () => { filt.status = v; renderOfficers(); } }, label, n != null ? h('small', {}, n) : null);
-  const rowsEl = rowsBox({ role: 'listbox', 'aria-label': '武将' });
+  const rowsEl = rowsBox({ role: 'listbox', 'aria-label': t('editor.tab_officers') });
   function fillRows() {
     const list = officerRows();
-    rowsEl.replaceChildren(...(list.length ? list.map(officerRow) : [h('div', { class: 'se-none' }, '没有符合条件的武将')]));
+    rowsEl.replaceChildren(...(list.length ? list.map(officerRow) : [h('div', { class: 'se-none' }, t('editor.no_officers'))]));
   }
   fillRows();
   const id = pick.officers;
   $('body').replaceChildren(h('div', { class: `md ${paneDetail ? 'pane-detail' : ''}` },
     h('div', { class: 'panel ed-box list' },
-      h('div', { class: 'list-bar' }, qi, fs, h('div', { class: 'se-chips' }, chip('all', '全部', all.length), STATUS_ORDER.map((s) => chip(s, STATUS[s], counts[s])))),
+      h('div', { class: 'list-bar' }, qi, fs, h('div', { class: 'se-chips' }, chip('all', t('editor.all'), all.length), STATUS_ORDER.map((s) => chip(s, statusName(s), counts[s])))),
       rowsEl),
-    id == null ? h('div', { class: 'panel ed-box detail' }, h('div', { class: 'se-none' }, '从左侧选一位武将')) : officerDetail(id)));
+    id == null ? h('div', { class: 'panel ed-box detail' }, h('div', { class: 'se-none' }, t('editor.pick_officer'))) : officerDetail(id)));
   if (keepScroll) rowsEl.scrollTop = listTop;
   if (document.activeElement === document.body && filt.q) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); }
 }
@@ -607,49 +625,49 @@ function cityRow(c) {
   return h('button', { class: `row ${pick.cities === c.id ? 'on' : ''}`, onclick: () => { pick.cities = c.id; paneDetail = true; renderCities(true); } },
     c.officers.length ? avatar(c.officers[0]) : h('span', { class: 'blank' }),
     h('div', {}, h('div', { class: 'nm' }, h('span', {}, G.cityName(c.id))),
-      h('div', { class: 'sub' }, h('span', {}, '金', h('b', {}, c.gold)), h('span', {}, '米', h('b', {}, c.rice)), h('span', {}, '将', h('b', {}, c.officers.length)))),
-    h('div', { class: 'tr' }, h('span', { class: 'fac' }, dot(c.faction), G.factionName(g, c.faction)), cityEdited(c.id) ? h('i', { class: 'edited', title: '已改动' }) : null));
+      h('div', { class: 'sub' }, h('span', { html: t('editor.sub_gold', { n: c.gold }) }), h('span', { html: t('editor.sub_rice', { n: c.rice }) }), h('span', { html: t('editor.sub_officers', { n: c.officers.length }) }))),
+    h('div', { class: 'tr' }, h('span', { class: 'fac' }, dot(c.faction), G.factionName(g, c.faction)), cityEdited(c.id) ? h('i', { class: 'edited', title: t('editor.edited') }) : null));
 }
 function cityDetail(cid) {
   const c = g.cities[cid], fac = D.cities[cid].facilities;
-  const rows = CITY_FIELDS.map(([k, label, lo, hi]) => statRow(label, lo, hi, () => c[k], () => base.cities[cid][k], (v) => setCity(g, cid, k, v)));
+  const rows = CITY_FIELDS.map(([k, label, lo, hi]) => statRow(t(label), lo, hi, () => c[k], () => base.cities[cid][k], (v) => setCity(g, cid, k, v)));
   const repaint = () => { rows.forEach((r) => r.paint()); onEdit(); };
-  const has = [['market', '市场'], ['hospital', '病院'], ['school', '学问所'], ['weapons', '武器屋']].filter(([k]) => fac[k]).map(([, n]) => n);
+  const has = [['market', 'editor.fac_market'], ['hospital', 'editor.fac_hospital'], ['school', 'editor.fac_school'], ['weapons', 'editor.fac_weapons']].filter(([k]) => fac[k]).map(([, n]) => t(n));
   return h('div', { class: 'panel ed-box detail' },
     h('div', { class: 'se-who city' },
       h('div', {}, h('h2', {}, G.cityName(cid), h('small', {}, `No.${cid}`)),
         h('div', { class: 'tags' }, h('span', { class: 'se-tag' }, dot(c.faction), G.factionName(g, c.faction)), has.map((n) => h('span', { class: 'se-tag' }, n))),
         c.officers.length ? h('div', { class: 'gov' }, c.officers.map((id) => h('span', { title: G.name(id) }, avatar(id)))) : null),
       h('div', { class: 'se-acts' }, backBtn(),
-        h('button', { class: 'btn', title: '金、米 9999', onclick: () => { setCity(g, cid, 'gold', 9999); setCity(g, cid, 'rice', 9999); repaint(); } }, '金米充足'),
-        h('button', { class: 'btn', title: '全部项目拉到上限', onclick: () => { for (const [k, , , hi] of CITY_FIELDS) setCity(g, cid, k, hi); repaint(); } }, '全部拉满'),
-        h('button', { class: 'btn', onclick: () => { for (const [k] of CITY_FIELDS) setCity(g, cid, k, base.cities[cid][k]); repaint(); } }, '还原此城'))),
-    h('div', { class: 'sec' }, h('h4', {}, '资源'), h('div', { class: 'stats-ed' }, rows.slice(0, 4))),
-    h('div', { class: 'sec' }, h('h4', {}, '内政'), h('div', { class: 'stats-ed' }, rows.slice(4))));
+        h('button', { class: 'btn', title: t('editor.fill_tip'), onclick: () => { setCity(g, cid, 'gold', 9999); setCity(g, cid, 'rice', 9999); repaint(); } }, t('editor.fill')),
+        h('button', { class: 'btn', title: t('editor.max_city_tip'), onclick: () => { for (const [k, , , hi] of CITY_FIELDS) setCity(g, cid, k, hi); repaint(); } }, t('editor.max_city')),
+        h('button', { class: 'btn', onclick: () => { for (const [k] of CITY_FIELDS) setCity(g, cid, k, base.cities[cid][k]); repaint(); } }, t('editor.restore_city')))),
+    h('div', { class: 'sec' }, h('h4', {}, t('editor.sec_resources')), h('div', { class: 'stats-ed' }, rows.slice(0, 4))),
+    h('div', { class: 'sec' }, h('h4', {}, t('editor.sec_domestic')), h('div', { class: 'stats-ed' }, rows.slice(4))));
 }
 function renderCities(keepScroll = false) {
   if (!keepScroll) listTop = 0;
   const live = g.factions.filter((x) => x.ruler != null);
   const chip = (v, label) => h('button', { class: `se-chip ${filt.cityFaction === v ? 'on' : ''}`, onclick: () => { filt.cityFaction = v; renderCities(); } }, v === 'all' ? null : dot(v), label);
   const list = g.cities.filter((c) => filt.cityFaction === 'all' || c.faction === filt.cityFaction);
-  const rowsEl = rowsBox({}, list.length ? list.map(cityRow) : h('div', { class: 'se-none' }, '该势力没有城市'));
+  const rowsEl = rowsBox({}, list.length ? list.map(cityRow) : h('div', { class: 'se-none' }, t('editor.no_cities')));
   $('body').replaceChildren(h('div', { class: `md ${paneDetail ? 'pane-detail' : ''}` },
-    h('div', { class: 'panel ed-box list' }, h('div', { class: 'list-bar' }, h('div', { class: 'se-chips' }, chip('all', '全部'), live.map((x) => chip(x.id, G.factionName(g, x.id))), chip(G.NONE, '无主'))), rowsEl),
-    pick.cities == null ? h('div', { class: 'panel ed-box detail' }, h('div', { class: 'se-none' }, '从左侧选一座城')) : cityDetail(pick.cities)));
+    h('div', { class: 'panel ed-box list' }, h('div', { class: 'list-bar' }, h('div', { class: 'se-chips' }, chip('all', t('editor.all')), live.map((x) => chip(x.id, G.factionName(g, x.id))), chip(G.NONE, t('editor.no_house')))), rowsEl),
+    pick.cities == null ? h('div', { class: 'panel ed-box detail' }, h('div', { class: 'se-none' }, t('editor.pick_city'))) : cityDetail(pick.cities)));
   if (keepScroll) rowsEl.scrollTop = listTop;
 }
 
 // ---------- Alliances ----------
 function renderAlliance() {
   const live = g.factions.filter((x) => x.ruler != null);
-  const lead = (x) => h('div', { class: 'lead' }, avatar(x.ruler), h('span', { class: 'fac' }, dot(x.id), G.factionName(g, x.id), x.id === g.player ? h('small', { style: { color: 'var(--gold)' } }, '玩家') : null));
+  const lead = (x) => h('div', { class: 'lead' }, avatar(x.ruler), h('span', { class: 'fac' }, dot(x.id), G.factionName(g, x.id), x.id === g.player ? h('small', { style: { color: 'var(--gold)' } }, t('editor.player')) : null));
   const cell = (a, b) => {
     if (a.id === b.id) return h('td', { class: 'self' });
     const td = h('td', { 'data-a': a.id, 'data-b': b.id });
-    const out = h('output'), unit = h('small'), minus = h('button', { 'aria-label': '减一个月' }, '−'), plus = h('button', { 'aria-label': '加一个月' }, '+');
+    const out = h('output'), unit = h('small'), minus = h('button', { 'aria-label': t('editor.month_minus') }, '−'), plus = h('button', { 'aria-label': t('editor.month_plus') }, '+');
     const paint = () => {
       const v = a.alliance[b.id];
-      out.textContent = v || '—'; unit.textContent = v ? '个月' : '未结盟'; minus.disabled = v <= 0; plus.disabled = v >= ALLIANCE_MAX;
+      out.textContent = v || '—'; unit.textContent = v ? tn('editor.months_unit', v) : t('editor.not_allied'); minus.disabled = v <= 0; plus.disabled = v >= ALLIANCE_MAX;
       td.classList.toggle('on', v > 0); td.classList.toggle('changed', v !== base.factions[a.id].alliance[b.id]);
     };
     const step = (dv) => { setAlliance(g, a.id, b.id, a.alliance[b.id] + dv); document.querySelectorAll(`.al td[data-a="${b.id}"][data-b="${a.id}"], .al td[data-a="${a.id}"][data-b="${b.id}"]`).forEach((t) => t.paint()); onEdit(); };
@@ -662,7 +680,7 @@ function renderAlliance() {
     paint(); return td;
   };
   $('body').replaceChildren(h('div', { class: 'panel ed-box al' },
-    h('p', {}, '同盟剩余月数，0 为未结盟，最长 12 个月。双方总是一起改动。'),
+    h('p', {}, t('editor.alliance_help', { max: ALLIANCE_MAX })),
     h('div', { class: 'al-wrap' }, h('table', {},
       h('thead', {}, h('tr', {}, h('th'), live.map((x) => h('th', {}, lead(x))))),
       h('tbody', {}, live.map((a) => h('tr', {}, h('th', {}, lead(a)), live.map((b) => cell(a, b)))))))));
@@ -674,34 +692,34 @@ function renderBugs() {
   const on = !!g.bugs?.ahuinan, owner = g.phantom?.owner ?? 0, a0 = g.officers[0];
   const copies = (g.clones ?? []).filter((id) => g.officers[id] && g.officers[id].status !== G.DEAD);
   const sw = h('button', { class: `se-switch ${on ? 'on' : ''}`, role: 'switch', 'aria-checked': String(on), onclick: () => { setBug(g, 'ahuinan', !on); onEdit(); renderBugs(); } },
-    h('i'), h('span', {}, on ? '已开启' : '已关闭'));
+    h('i'), h('span', {}, t(on ? 'editor.switch_on' : 'editor.switch_off')));
   const live = g.factions.filter((x) => x.ruler != null);
   const owners = h('div', { class: 'se-owners' }, live.map((x) => h('button', { class: `se-owner ${x.id === owner ? 'on' : ''}`, onclick: () => { setPhantomOwner(g, x.id); onEdit(); renderBugs(); } },
-    avatar(x.ruler), h('span', { class: 'fac' }, dot(x.id), G.factionName(g, x.id)), x.id === g.player ? h('small', {}, '玩家') : null)));
-  const where = (id) => { const o = g.officers[id], c = G.officerCity(g, id); return o.status === G.RONIN ? `在野·${G.cityName(o.loc)}` : c ? G.cityName(c.id) : '—'; };
+    avatar(x.ruler), h('span', { class: 'fac' }, dot(x.id), G.factionName(g, x.id)), x.id === g.player ? h('small', {}, t('editor.player')) : null)));
+  const where = (id) => { const o = g.officers[id], c = G.officerCity(g, id); return o.status === G.RONIN ? t('editor.ronin_at', { city: G.cityName(o.loc) }) : c ? G.cityName(c.id) : '—'; };
   $('body').replaceChildren(h('div', { class: 'panel ed-box bug' },
     h('div', { class: 'bug-hero' }, figure(0, 'fig'),
-      h('div', {}, h('h2', {}, '阿会喃复制', h('small', {}, 'FC 原版的「王莆」漏洞')), sw,
-        h('p', {}, '开启后，这份记录里的 AI 势力一旦找不到可以进攻的敌城（四周的敌国都与它同盟，或周围只有空城），就会像原版一样向地图上不存在的「王莆」出兵。王莆的守军和来犯者全是阿会喃，战斗自动结算。'))),
+      h('div', {}, h('h2', {}, t('editor.bug_title'), h('small', {}, t('editor.bug_subtitle'))), sw,
+        h('p', {}, t('editor.bug_text')))),
     h('ol', { class: 'bug-steps' },
-      h('li', {}, h('b', {}, '触发'), '让某个 AI 势力的所有敌对邻国都与它结盟（「同盟」页可以直接改），并给它的城市足够的金米——出兵要花真金白银。'),
-      h('li', {}, h('b', {}, '流落'), `打输且不肯投降的阿会喃会去王莆之主在${PHANTOM_ROADS.map(G.cityName).join('、')}中的城；那里没有它的城就占一座空城，再不行就在这四城附近成为在野武将，可以去搜索招募。`),
-      h('li', {}, h('b', {}, '数值'), `复制体的能力取自出兵那一刻阿会喃本人的数值（现为 武${a0.war} 知${a0.int} 德${a0.virtue}）。在「武将」页把阿会喃调高，之后出现的每个复制体都一样强。`,
-        h('button', { class: 'btn', onclick: () => { tab = 'officers'; pick.officers = 0; filt.status = 'all'; filt.q = ''; paneDetail = true; render(); } }, '去调整阿会喃'))),
-    h('div', { class: 'sec' }, h('h4', {}, '王莆之主'), h('p', { class: 'hint' }, '守王莆的一方；来犯者打赢后王莆归它所有。原版开局是董卓。'), owners),
-    h('div', { class: 'sec' }, h('h4', {}, `现有复制体 ${copies.length}`),
+      h('li', {}, h('b', {}, t('editor.bug_trigger')), t('editor.bug_trigger_text')),
+      h('li', {}, h('b', {}, t('editor.bug_drift')), t('editor.bug_drift_text', { cities: PHANTOM_ROADS.map(G.cityName).join(t('editor.list_sep')) })),
+      h('li', {}, h('b', {}, t('editor.bug_stats')), t('editor.bug_stats_text', { war: a0.war, int: a0.int, virtue: a0.virtue }),
+        h('button', { class: 'btn', onclick: () => { tab = 'officers'; pick.officers = 0; filt.status = 'all'; filt.q = ''; paneDetail = true; render(); } }, t('editor.bug_tune')))),
+    h('div', { class: 'sec' }, h('h4', {}, t('editor.phantom_owner')), h('p', { class: 'hint' }, t('editor.phantom_owner_hint')), owners),
+    h('div', { class: 'sec' }, h('h4', {}, t('editor.copies', { n: copies.length })),
       copies.length ? h('div', { class: 'copies' }, copies.map((id) => h('button', { class: 'copy', title: `No.${id}`, onclick: () => { tab = 'officers'; pick.officers = id; filt.status = 'all'; filt.q = ''; paneDetail = true; render(); } },
-        avatar(id), h('span', {}, where(id)), h('small', {}, `武${g.officers[id].war}`))))
-        : h('p', { class: 'hint' }, on ? '还没有阿会喃流落出来。' : '开启后，流落出来的阿会喃会列在这里。'))));
+        avatar(id), h('span', {}, where(id)), h('small', {}, t('editor.copy_war', { n: g.officers[id].war })))))
+        : h('p', { class: 'hint' }, t(on ? 'editor.no_copies_on' : 'editor.no_copies_off')))));
 }
 
 // ---------- Frame ----------
 function renderTabs() {
   const n = changes(), by = (k) => n.filter((c) => c.kind === k).length;
-  const tabBtn = (k, label) => h('button', { class: `btn ${tab === k ? 'on' : ''}`, onclick: () => { tab = k; paneDetail = false; render(); } }, label, by(k) ? h('small', {}, `改${by(k)}`) : null);
-  $('tabs').replaceChildren(h('button', { class: 'btn slotpick', 'aria-label': '选择记录', onclick: pickSlot }, slotName(slot), h('small', {}, `${g.year}年${g.month + 1}月`)),
-    tabBtn('officers', '武将'), tabBtn('cities', '城市'), tabBtn('alliance', '同盟'), tabBtn('bugs', '原版漏洞'), h('span', { class: 'sp' }),
-    g ? h('span', { class: 'meta' }, '玩家 ', h('b', {}, G.factionName(g, g.player)), `　${g.year}年${g.month + 1}月　LEVEL ${g.level + 1}`) : null);
+  const tabBtn = (k, label) => h('button', { class: `btn ${tab === k ? 'on' : ''}`, onclick: () => { tab = k; paneDetail = false; render(); } }, label, by(k) ? h('small', {}, tn('editor.tab_count', by(k))) : null);
+  $('tabs').replaceChildren(h('button', { class: 'btn slotpick', 'aria-label': t('editor.pick_slot'), onclick: pickSlot }, slotName(slot), h('small', {}, dateOf(g))),
+    tabBtn('officers', t('editor.tab_officers')), tabBtn('cities', t('editor.tab_cities')), tabBtn('alliance', t('editor.tab_alliance')), tabBtn('bugs', t('editor.tab_bugs')), h('span', { class: 'sp' }),
+    g ? h('span', { class: 'meta', html: t('editor.meta', { house: esc(G.factionName(g, g.player)), date: dateOf(g), level: g.level + 1 }) }) : null);
 }
 function onEdit() {
   refreshDock(); renderTabs();
@@ -714,8 +732,8 @@ function render() {
   refreshDock();
   if (!g) {
     $('tabs').replaceChildren();
-    $('body').replaceChildren(h('div', { class: 'panel ed-box empty-state' }, h('h3', {}, '尚无记录'),
-      h('p', {}, '先在游戏里用「城 → 记录」存一次，或用「导入」读入导出过的记录文件。')));
+    $('body').replaceChildren(h('div', { class: 'panel ed-box empty-state' }, h('h3', {}, t('editor.empty_title')),
+      h('p', {}, t('editor.empty_text'))));
     return;
   }
   renderTabs();
@@ -723,43 +741,43 @@ function render() {
 }
 
 // ---------- Dialogs and actions ----------
-const ask = (title, body, ok) => modal(title, (close) => [...[body].flat(), h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(false) }, '取消'), h('button', { class: 'btn primary', onclick: () => close(true) }, ok))]);
+const ask = (title, body, ok) => modal(title, (close) => [...[body].flat(), h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(false) }, t('editor.cancel')), h('button', { class: 'btn primary', onclick: () => close(true) }, ok))]);
 function diffList(list) {
   const shown = list.slice(0, 60);
   return h('ul', { class: 'diff' }, shown.map((c) => h('li', {}, h('span', {}, c.text), h('span', {}, `${c.a} → `, h('b', {}, c.b)))),
-    list.length > shown.length ? h('li', {}, h('span', {}, `……另有 ${list.length - shown.length} 项`), h('span')) : null);
+    list.length > shown.length ? h('li', {}, h('span', {}, t('editor.diff_more', { n: list.length - shown.length })), h('span')) : null);
 }
 $('write').onclick = async () => {
   const list = changes(); if (!list.length) return;
   const target = slot, editing = g, snapshot = target === 'quick' ? clone(g) : null, token = quickOpened, approved = snapshot && JSON.stringify(snapshot);
-  if (!(await ask(`写回${slotName(slot)}`, [h('p', {}, `以下 ${list.length} 项改动将覆盖原记录。需要留底的话，先「导出」一份。`), diffList(list)], '写回'))) return;
+  if (!(await ask(t('editor.write_title', { slot: slotName(slot) }), [h('p', {}, tn('editor.write_body', list.length)), diffList(list)], t('editor.write_ok')))) return;
   if (target === 'quick') {
     let written = null;
     const result = await G.saveQuickChecked(snapshot, token, {
       isCurrent: () => slot === target && g === editing && JSON.stringify(g) === approved,
       onSaved: (raw) => { written = raw; },
     });
-    if (result === 'changed') { toast('<em>快捷存档已改变</em>，请重新打开后再编辑', 3500); return; }
-    if (result === 'cancelled') { toast('<em>编辑内容已变化</em>，请重新写回', 3500); return; }
-    if (result === 'busy') { toast('<em>快捷存档正在使用</em>，请稍后再试', 3500); return; }
-    if (result === 'unavailable') { toast('<em>当前环境暂不能写回快捷存档</em>', 3500); return; }
-    if (result !== 'saved') { toast('<em>写回失败</em>：浏览器存储不可用或已满', 3000); return; }
+    if (result === 'changed') { toast(t('editor.quick_changed'), 3500); return; }
+    if (result === 'cancelled') { toast(t('editor.edits_changed'), 3500); return; }
+    if (result === 'busy') { toast(t('editor.quick_busy'), 3500); return; }
+    if (result === 'unavailable') { toast(t('editor.quick_unavailable'), 3500); return; }
+    if (result !== 'saved') { toast(t('editor.write_failed'), 3000); return; }
     // If edits arrive just after the write, use the written snapshot as the baseline and keep those edits.
     if (slot === target && g === editing) {
-      if (!written || G.quickToken() !== written) { toast('<em>快捷存档已再次改变</em>，请重新打开', 3500); return; }
+      if (!written || G.quickToken() !== written) { toast(t('editor.quick_changed_again'), 3500); return; }
       const stored = G.loadSnapshot(JSON.parse(written), { quick: true });
       base = clone(stored); quickOpened = written; g.quickId = stored.quickId;
       renderSlots(); render();
     }
-    toast(`<strong>已写回${slotName(target)}</strong>　回到游戏读取即可`, 3200);
+    toast(t('editor.written', { slot: slotName(target) }), 3200);
     return;
   }
-  if (!G.save(g, slot)) { toast('<em>写回失败</em>：浏览器存储不可用或已满', 3000); return; }
-  open(slot); toast(`<strong>已写回${slotName(slot)}</strong>　回到游戏读取即可`, 3200);
+  if (!G.save(g, slot)) { toast(t('editor.write_failed'), 3000); return; }
+  open(slot); toast(t('editor.written', { slot: slotName(slot) }), 3200);
 };
 $('revert').onclick = async () => {
   const n = changes().length; if (!n) return;
-  if (await ask('放弃改动', h('p', {}, `放弃尚未写回的 ${n} 项改动，恢复为记录中的数值？`), '放弃')) { const keep = { ...pick }; open(slot); pick = keep; render(); }
+  if (await ask(t('editor.revert_title'), h('p', {}, tn('editor.revert_body', n)), t('editor.revert_ok'))) { const keep = { ...pick }; open(slot); pick = keep; render(); }
 };
 // The Android package (apk/.../MainActivity.java) exposes NativeFiles: its WebView drops <a download> and blob: links
 // without a word, and its file chooser offers only files typed as JSON (one sent through a chat app reads as
@@ -769,50 +787,49 @@ const nativeFiles = window.NativeFiles;
 let fileWait = null;
 window.__nativeFile = (r) => { const f = fileWait; fileWait = null; f?.(r || {}); };
 const viaShell = (call) => new Promise((resolve) => { fileWait?.({}); fileWait = resolve; try { call(); } catch { window.__nativeFile({ error: 'unavailable' }); } });
-const esc = (t) => String(t).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 $('export').onclick = async () => {
   if (!g) return;
-  const name = `threekindoms-${slotName(slot)}-${g.year}年${g.month + 1}月.json`, text = JSON.stringify(g, null, 1);
+  const name = t('editor.export_file', { slot: slotName(slot), y: g.year, m: g.month + 1 }), text = JSON.stringify(g, null, 1);
   if (nativeFiles) {
     const r = await viaShell(() => nativeFiles.save(name, text));
-    if (r.ok) toast(`<strong>已导出</strong>　${esc(r.name || name)}${r.where ? `<br>保存在「${esc(r.where)}」` : ''}`, 4200);
-    else if (r.error) toast('<em>导出失败</em>：没能写入所选的位置', 3500);
+    if (r.ok) toast(r.where ? t('editor.exported_to', { file: esc(r.name || name), where: esc(r.where) }) : t('editor.exported', { file: esc(r.name || name) }), 4200);
+    else if (r.error) toast(t('editor.export_failed'), 3500);
     return;
   }
   const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
   h('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  toast(`<strong>已导出</strong>　${esc(name)}`, 3200);
+  toast(t('editor.exported', { file: esc(name) }), 3200);
 };
 $('import').onclick = async () => {
   if (!nativeFiles) return $('file').click();
   const r = await viaShell(() => nativeFiles.open());
-  if (r.ok && r.text != null) importRecord(r.name || '记录文件', r.text);
-  else if (r.error === 'too-big') toast('<em>无法导入</em>：文件太大，不是记录文件', 3000);
-  else if (r.error) toast('<em>无法导入</em>：读不出所选的文件', 3000);
+  if (r.ok && r.text != null) importRecord(r.name || t('editor.record_file'), r.text);
+  else if (r.error === 'too-big') toast(t('editor.import_too_big'), 3000);
+  else if (r.error) toast(t('editor.import_unreadable'), 3000);
 };
 $('file').onchange = async () => {
   const file = $('file').files[0]; $('file').value = ''; if (!file) return;
   importRecord(file.name, await file.text());
 };
 async function importRecord(fileName, text) {
-  let rec; try { rec = JSON.parse(text); } catch { toast('<em>无法导入</em>：文件不是有效的 JSON', 3000); return; }
-  const err = checkRecord(rec); if (err) { toast(`<em>无法导入</em>：${err}`, 3000); return; }
+  let rec; try { rec = JSON.parse(text); } catch { toast(t('editor.import_not_json'), 3000); return; }
+  const err = checkRecord(rec); if (err) { toast(t('editor.import_bad', { why: esc(err) }), 3000); return; }
   const list = G.saves();
-  const n = await modal('导入到哪个记录槽', (close) => [h('p', {}, `${fileName} · ${rec.year}年${rec.month + 1}月 · ${G.factionName(rec, rec.player)}。已有记录的槽会被覆盖。`),
+  const n = await modal(t('editor.import_title'), (close) => [h('p', {}, t('editor.import_body', { file: fileName, date: dateOf(rec), house: G.factionName(rec, rec.player) })),
     h('div', { class: 'slots-rail', style: { gridTemplateColumns: 'repeat(4, minmax(0,1fr))', padding: 0 } }, list.map((s, i) => h('button', { class: 'slotc', onclick: () => close(i + 1) },
-      s ? avatar(s.factions[s.player].ruler) : h('span', { class: 'blank' }), h('span', { class: 'no' }, `记录${SLOT_NAMES[i]}`), h('span', { class: 'when' }, s ? `${s.year}年${s.month + 1}月` : '空')))),
-    h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, '取消'))], { wide: true });
+      s ? avatar(s.factions[s.player].ruler) : h('span', { class: 'blank' }), h('span', { class: 'no' }, slotName(i + 1)), h('span', { class: 'when' }, s ? dateOf(s) : t('editor.slot_empty'))))),
+    h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, t('editor.cancel')))], { wide: true });
   if (!n) return;
-  if (n === slot && changes().length && !(await ask('覆盖当前记录', h('p', {}, '这个槽正在编辑，未写回的改动会丢失。'), '覆盖'))) return;
-  if (!G.save(rec, n)) { toast('<em>导入失败</em>：浏览器存储不可用或已满', 3000); return; }
-  open(n); toast(`<strong>已导入到记录${SLOT_NAMES[n - 1]}</strong>`, 2400);
+  if (n === slot && changes().length && !(await ask(t('editor.overwrite_title'), h('p', {}, t('editor.overwrite_body')), t('editor.overwrite_ok')))) return;
+  if (!G.save(rec, n)) { toast(t('editor.import_failed'), 3000); return; }
+  open(n); toast(t('editor.imported', { slot: slotName(n) }), 2400);
 }
 // 返回游戏 asks in the page about unwritten changes: the desktop shell blocks a beforeunload without a dialog.
 let leaving = false;
 $('back').onclick = $('back-rail').onclick = async () => {
   const n = changes().length;
-  if (n && !(await ask('返回游戏', h('p', {}, `尚未写回的 ${n} 项改动会丢失。`), '放弃并返回'))) return;
+  if (n && !(await ask(t('editor.back'), h('p', {}, tn('editor.leave_body', n)), t('editor.leave_ok')))) return;
   leaving = true; location.replace(`index.html${location.search}`); // no history entry: a mouse's back button has nowhere to go
 };
 // Esc (and so the Android back key, which the package sends as Esc) steps back from a phone's detail pane to its list;
