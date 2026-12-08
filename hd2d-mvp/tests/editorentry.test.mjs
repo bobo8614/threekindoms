@@ -3,9 +3,7 @@
 // beforeunload without a dialog), and the title's opening is not replayed on the way back.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url'; // not URL.pathname: that is /C:/… on Windows
-import { startGame, skipIntro, newCampaign } from './game.mjs';
+import { startGame, skipIntro, newCampaign, fixturePack } from './game.mjs';
 
 let game, page;
 before(async () => { game = await startGame(); page = await game.open(); });
@@ -297,14 +295,10 @@ test('in the Android package 导出 and 导入 use the shell\'s file sheets and 
 // D172: on a data pack the editor's 武力、智力、人德、体力 reach the pack's 100, which the game keeps. The test pack
 // (tools/fixtures/packs/test-faction, served as mods/test-faction) gives 关羽 武力 100: the slider and box go to 100,
 // 还原此人 keeps it, 能力拉满 gives 100 with 体力上限 100, and the write-back reads back as written.
-const FIX = new URL('../tools/fixtures/packs/test-faction/', import.meta.url);
-const servePack = (ctx) => ctx.route(/\/mods\/test-faction\/[a-z]+\.json$/, (r) => {
-  const f = new URL(r.request().url().split('/').pop(), FIX);
-  return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
-});
+const servePack = (ctx) => fixturePack(ctx, 'test-faction');
 test('on a data pack the editor sets and keeps 100 in 武力、智力、人德、体力', async () => {
   const p = await game.open('&pack=test-faction', { setup: servePack });
-  const guan = await p.evaluate(() => { const { G } = window.__game, g = G.newGame(4, 1, 1); G.save(g, 1); return G.data().officers.findIndex((o) => o.name === '关羽'); });
+  const guan = await p.evaluate(() => { const { G } = window.__game, g = G.newGame(4, 1, 1); G.save(g, 1); return G.data().officers.findIndex((o) => o.key === 'guan_yu'); });
   await p.goto(new URL('save-editor.html?mute&pack=test-faction', p.url()).href);
   await p.waitForFunction(() => window.__editor?.g, null, { timeout: 30000 });
   const stat = (id) => p.evaluate((id) => { const o = window.__editor.g.officers[id]; return [o.war, o.int, o.virtue, o.hp, o.maxHp ?? null]; }, id);

@@ -3,15 +3,9 @@
 // map, its house can be played, a war on a new town is fought on the borrowed battlefield, and its records keep to their own slots.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url'; // not URL.pathname: that is /C:/… on Windows
-import { startGame, newCampaign, skipIntro } from './game.mjs';
+import { startGame, newCampaign, skipIntro, fixturePack } from './game.mjs';
 
-const FIX = new URL('../tools/fixtures/packs/test-faction/', import.meta.url);
-const servePack = (ctx) => ctx.route(/\/mods\/test-faction\/[a-z]+\.json$/, (r) => {
-  const f = new URL(r.request().url().split('/').pop(), FIX);
-  return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
-});
+const servePack = (ctx) => fixturePack(ctx, 'test-faction');
 
 let game;
 before(async () => { game = await startGame(); });
@@ -38,6 +32,19 @@ test('the sand table: 越 is played, its towns stand on the board and its land i
   });
   assert.deepEqual(r, { cities: 33, player: 8, pack: { id: 'test-faction', version: '1.2.0' }, home: '会稽', mine: 3 });
   assert.deepEqual(await everyCityShown(page), []);
+  assert.deepEqual(page.errors, []);
+});
+
+// A format-1 pack (names in 简体, no locales/: core/pack.js fromLegacy), tools/fixtures/packs/test-legacy, is test-faction as it
+// was first written: it still plays, its towns and house named as it wrote them.
+test('a format-1 pack still plays, named as it was written', async () => {
+  const page = await game.open('&pack=test-legacy', { setup: (ctx) => fixturePack(ctx, 'test-legacy') });
+  await newCampaign(page, '勾践');
+  const r = await page.evaluate(() => {
+    const { g, G } = window.__game;
+    return { cities: g.cities.length, player: g.player, pack: g.pack, home: G.cityName(g.factions[g.player].city), house: G.factionName(g, 8), name: G.packName(), mine: g.cities.filter((c) => c.faction === 8).map((c) => G.cityName(c.id)).sort() };
+  });
+  assert.deepEqual(r, { cities: 33, player: 8, pack: { id: 'test-legacy', version: '1.2.0' }, home: '会稽', house: '勾践', name: '测试旧格式', mine: ['会稽', '建安', '豫章'].sort() });
   assert.deepEqual(page.errors, []);
 });
 
