@@ -1,6 +1,5 @@
-// 系统 → 文字: 简体 or 繁體（台湾标准）. The game's text is written in 简体 everywhere (code, game-data.json, data packs) and the
-// rules compare it as 简体 ('米店', '山', a pack's names), so nothing is translated at its source: in 繁體 the text is
-// converted where it reaches the screen. This module patches those places once, before any screen is built (it is
+// 系统 → 文字: 简体, 繁體（台湾标准） or English. Data and rules hold only symbols; src/i18n.js maps them to the text shown
+// (locales/zh-Hans, locales/en). 繁體 has no table of its own: the zh-Hans text is converted where it reaches the screen. This module patches those places once, before any screen is built (it is
 // app.js's and save-editor's first import): text nodes, textContent / innerHTML / innerText, the title, placeholder,
 // aria-label and alt attributes, the page title, and canvas fillText / strokeText / measureText (city plates, banners, unit
 // glyphs drawn into textures). CSS ::before / ::after text is switched by :lang(zh-Hant) rules in ui.css and phone.css.
@@ -12,22 +11,30 @@
 import TABLE from './zhtable.js';
 import { makeConverter, makeReverse } from './zh.js';
 import { readPref, writePref } from './prefs.js';
+import { setLocale } from './core/i18n.js';
 
 export const LANG_PREF = 'hd2d-lang';
-export const LANGS = { hans: '简体', hant: '繁体' };
-// Never chosen: a browser or system set to Taiwan, Hong Kong, Macau or 繁體 starts in 繁體, any other in 简体.
+// Each language's own name for itself (never translated: a player who cannot read the current text still finds his).
+export const LANGS = { hans: '简体', hant: '繁體', en: 'English' };
+const KNOWN = (v) => v === 'hans' || v === 'hant' || v === 'en';
+// Never chosen: a browser or system set to Taiwan, Hong Kong, Macau or 繁體 starts in 繁體, any other in 简体 (English is
+// chosen under 系统 → 文字, or ?lang=en).
 const fromSystem = () => {
   const tags = (typeof navigator !== 'undefined' && (navigator.languages?.length ? navigator.languages : [navigator.language])) || [];
   const zh = tags.find((t) => /^zh\b/i.test(t ?? ''));
   return zh && /hant|-(tw|hk|mo)\b/i.test(zh) ? 'hant' : 'hans';
 };
 const forced = (() => { try { return new URLSearchParams(location.search).get('lang'); } catch { return null; } })(); // ?lang=hant for tests and shots
-const url = forced === 'hans' || forced === 'hant' ? forced : null;
+const url = KNOWN(forced) ? forced : null;
 // What the player chose (or, never chosen, ?lang= or the system's), and the text this page shows: fixed until it reloads.
-export const savedLang = () => { const v = readPref(LANG_PREF); return v === 'hans' || v === 'hant' ? v : url ?? fromSystem(); };
+export const savedLang = () => { const v = readPref(LANG_PREF); return KNOWN(v) ? v : url ?? fromSystem(); };
 export const lang = url ?? savedLang();
 export const setLang = (v) => writePref(LANG_PREF, v);
 export const hant = lang === 'hant';
+export const english = lang === 'en';
+// The display tables (src/core/i18n.js): English, or zh-Hans for both Chinese scripts (繁體 is converted on the way to the screen).
+setLocale(english ? 'en' : 'zh-Hans');
+if (english && typeof document !== 'undefined') document.documentElement.lang = 'en';
 
 const conv = hant ? makeConverter(TABLE) : null;
 const back = hant ? makeReverse(TABLE) : null;
