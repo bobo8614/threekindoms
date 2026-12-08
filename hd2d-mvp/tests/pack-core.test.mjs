@@ -247,10 +247,11 @@ test('the author\'s checker: the shipped packs pass, a seat in the sea or on a r
   assert.ok(!st.some((w) => w.includes('"style"') && !w.includes('博多')) && st.some((w) => w.includes('博多') && w.includes('"style"')), st.join(' | '));
 });
 
-// A new officer goes into a city's 搜索 queue or an original house's 自动出仕 queue by year (core/pack.js byYear). Both are taken from
-// the head, which waits for his year (game.js queueHead; the AI's search stops at the first entry not yet due), so one put at the
-// end behind an original of a later year could not come out before that one: a 190 officer in 长安 waited for 钟会 (209).
-test('a new officer goes into a search or join queue by year: behind the same year and earlier, ahead of later ones', () => {
+// A new officer goes into an original city's 搜索 queue or an original house's 自动出仕 queue by year (core/pack.js byYear). Both
+// are taken from the head, which waits for his year (game.js queueHead; the AI's search stops at the first entry not yet due), so
+// one put at the end behind an original of a later year could not come out before that one: a 190 officer in 长安 waited for 钟会
+// (209). A pack's own city keeps its author's order, which he can set (its search list, then the rest as written).
+test('a new officer goes into an original search or join queue by year; a pack city keeps its author\'s order', () => {
   const add = [
     { name: '甲', like: '程普', appear: 'search', city: '长安', year: 190 },
     { name: '乙', like: '程普', appear: 'search', city: '长安', year: 209 },
@@ -269,4 +270,8 @@ test('a new officer goes into a search or join queue by year: behind the same ye
   assert.deepEqual(G.queueHead(g, G.searchQueue(8)), { id: N + 0, ready: true });
   assert.deepEqual(G.queueHead(g, G.joinQueue(2)), { id: N + 2, ready: true });
   G.setData(structuredClone(BASE));
+  // 会稽 is the pack's own: 甲 of 189, not in its search list, comes after 西施 of 190 who is.
+  const own = edit((p) => { p.cities.add[0].search = ['西施']; p.officers.add.push({ name: '甲', like: '程普', appear: 'search', city: '会稽', year: 189 }); });
+  assert.deepEqual(own.errors, []);
+  assert.deepEqual(own.data.search_table['30'].map((id) => own.data.officers[id].name), ['西施', '甲']);
 });

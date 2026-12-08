@@ -264,9 +264,11 @@ export function mergePack(base, pack, opts = {}) {
   });
 
   // Officers onto their cities: the new initial ones, then any original moved by an edit.
-  // A new officer goes into a queue (a city's search_table, an original faction's join_table) by year, after everyone who comes out
-  // the same year or earlier: a queue is taken head first and its head waits for his year (game.js queueHead), so one appended
-  // behind an original of a later year would wait for that one too.
+  // A new officer goes into an original queue (an original city's search_table, an original faction's join_table) by year, after
+  // everyone who comes out the same year or earlier: a queue is taken head first and its head waits for his year (game.js
+  // queueHead), so one appended behind an original of a later year would wait for that one too. A pack cannot reorder an original
+  // queue (a city edit takes no search); its own city's or house's queue keeps the author's order: the search / join list it
+  // writes, then the rest as written.
   const byYear = (q, id) => {
     if (q.includes(id)) return;
     const at = q.findIndex((x) => d.officers[x].year > d.officers[id].year);
@@ -276,7 +278,10 @@ export function mergePack(base, pack, opts = {}) {
     const rec = d.officers[nOfficers + i];
     if (!o || rec.city == null) return;
     if (rec.appear === 'initial') d.cities[rec.city].officers.push(rec.id);
-    else if (rec.appear === 'search_city') byYear(d.search_table[String(rec.city)] ??= [], rec.id);
+    else if (rec.appear === 'search_city') {
+      const q = (d.search_table[String(rec.city)] ??= []);
+      if (rec.city < nCities) byYear(q, rec.id); else if (!q.includes(rec.id)) q.push(rec.id);
+    }
   });
   editOfficers.forEach((o, i) => {
     const where = `officers.json edit[${i}]${o?.officer != null ? ` ${o.officer}` : ''}`;
