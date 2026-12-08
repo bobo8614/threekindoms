@@ -8,6 +8,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { setData, newGame, data } from '../src/core/game.js';
 import { Field, W, H } from '../src/core/field.js';
+import { nameOf } from '../src/core/i18n.js';
 setData(JSON.parse(readFileSync(new URL('../data/game-data.json', import.meta.url))));
 const fixture = new URL('./fixtures/war_reach.json', import.meta.url);
 
@@ -19,17 +20,18 @@ for (let city = 0; city < 30; city++) {
   try { f = new Field(g, war, null); } catch (e) { out[city] = `ERROR ${e.message}`; continue; }
   const id = 0, o = g.officers[id], keep = { army: o.army, soldiers: o.soldiers };
   const lines = [];
-  for (const army of ['平', '水', '山']) for (const soldiers of [1000, 300]) {
+  // Each line is labelled with the army's 简体 name (平 / 水 / 山), as the fixture was recorded.
+  for (const army of ['plain', 'water', 'mountain']) for (const soldiers of [1000, 300]) {
     Object.assign(o, { army, soldiers });
     const u = { id, side: 'att', x: 0, y: 0 };
     f.units = [u];
     const cost = [];
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) cost.push(f.cost(u, x, y));
-    lines.push(`${army}${soldiers} cost ${cost.join('')}`);
+    lines.push(`${nameOf('army', army)}${soldiers} cost ${cost.join('')}`);
     for (let y = 1; y < H; y += 6) for (let x = 1; x < W; x += 7) {
       Object.assign(u, { x, y }); u.stop = u.qimen = false;
       const r = f.reach(u, data().rules.mobility_cap.at(-1));
-      lines.push(`${army}${soldiers} @${x},${y} ${[...r.dist].sort().map(([k, d]) => `${k}=${d}`).join(' ')}`);
+      lines.push(`${nameOf('army', army)}${soldiers} @${x},${y} ${[...r.dist].sort().map(([k, d]) => `${k}=${d}`).join(' ')}`);
     }
   }
   Object.assign(o, keep);

@@ -20,9 +20,10 @@ hd2d-mvp/
     *.js              three.js 场景（strategy*.js 战略地图、warview.js 战场、tacticalview.js 白兵、
                       duelview.js 单挑等）与流程、界面（app.js、ui.js、ui.css）
   data/
-    game-data.json    武将、城市、地图、事件等全部规则数据
+    game-data.json    武将、城市、地图、事件等全部规则数据（名字和枚举都写成英文符号，见下文「语言与本地化」）
     base-map.json     原版 30 城的治所经纬度、模型等级与河岸
     thanks.txt        片尾鸣谢名单
+  locales/            显示文字：zh-Hans（简体，参照）、en（英文）、ja（日文武将名）各一组 <命名空间>.json
   mods/               数据包（加城、加势力、加武将，只写 JSON），sample-cities 是范本
   assets/             美术、3D 模型与音效（素材包，见下文）；manifest.json 列出可选资源
   tests/              测试（*.test.mjs），公共辅助函数在 game.mjs
@@ -79,6 +80,17 @@ node --test hd2d-mvp/tests/artcoverage.test.mjs                  # 单个测试�
 node --test --test-concurrency=1 'hd2d-mvp/tests/*.test.mjs'     # 全部测试（较慢，war.test 约 10 分钟）
 ```
 
+## 语言与本地化（Languages / i18n）
+
+游戏有简体、繁體、English 三种文字，在「☰ 系统 → 文字」里选；网址加 `?lang=en`（或 `?lang=hant`）直接用那种文字打开，方便测试和截图。
+
+- **数据只写符号。** `data/game-data.json`、`data/base-map.json` 和数据包里没有中文：武将、城、势力、装备都用 `key` 指称（`cao_cao`、`luo_yang`），枚举也写成英文（兵种 `plain` / `mountain` / `water`，村落 `rice_shop` / `weapon_shop` / `hospital`，地形、治所、河流同样）。代码显示名字一律经过 `src/core/i18n.js` 的 `nameOf(命名空间, key)` 或 `src/core/game.js` 的 `name(id)`、`cityName(cid)` 等，不从数据里读名字。
+- **显示文字在 `hd2d-mvp/locales/<语言>/<命名空间>.json`**，每个文件是扁平的 `{ "命名空间.符号": "文字" }`：数据的名字（`officer.cao_cao`、`city.luo_yang`、`geo.mount_fuji`……）和界面文字（`t('命名空间.消息', { 占位符 })`，`{name}` 由调用处填入）都在这里。`zh-Hans` 是参照，每一条都要有英文；`ja` 目前只有原版的日文武将名，搜索时也能用。繁體没有自己的表：简体文字在显示时由 `src/lang.js` 按 `src/zhtable.js` 转换（`tools/zh_hant_table.mjs` 从这些文字生成转换表）。
+- **改了 JSON 之后跑** `node hd2d-mvp/tools/i18n_build.mjs`，把各语言打包成 `src/core/locales/<语言>.js`（生成的文件，不要手改）；`--check` 检查打包是否最新、每条是否在自己的命名空间里、英文是否齐全、译文的占位符是否都是简体里有的。
+- `node hd2d-mvp/tools/i18n_lint.mjs [文件或目录…]` 列出注释以外仍写着中文的字符串、页面文字和 CSS，不带参数时查整个仓库应查的部分。`tests/i18n.test.mjs` 跑这两个工具，并检查数据里用到的每个符号都有简体和英文名字。
+
+English: the game shows Simplified Chinese, Traditional Chinese or English (System → Text; `?lang=en` opens it in English). Data and rules hold only symbols — officer, city, house and equipment keys such as `cao_cao`, and English enum values such as `army: "mountain"` — and the text shown for them is looked up in the display tables, `hd2d-mvp/locales/<locale>/<namespace>.json` (flat `{ "namespace.symbol": "text" }`, zh-Hans being the reference and every entry needing an English text), through `nameOf()` / `t()` in `src/core/i18n.js`. After editing the tables run `node hd2d-mvp/tools/i18n_build.mjs` to rebuild the generated bundles in `src/core/locales/` (`--check` validates them); `node hd2d-mvp/tools/i18n_lint.mjs` lists any Chinese left outside the tables, and `tests/i18n.test.mjs` runs both.
+
 ## 打包桌面版
 
 需要 `cwebp`（macOS 上用 `brew install webp` 安装）。
@@ -100,6 +112,6 @@ npm --prefix hd2d-mvp/desktop start           # 直接用 Electron 运行游戏�
 
 代码注释里提到的 `research/`、`analysis/` 等路径，指向作者没有公开的逆向研究资料。`data/game-data.json` 就是由这些资料导出的。要加城、加势力、加武将或改开局，请写数据包，不要直接改它：
 
-- 在 `hd2d-mvp/mods/<包名>/` 放 `pack.json` 和需要的 `cities.json`、`roads.json`、`factions.json`、`officers.json`，写法照 `mods/sample-cities/` 和 `mods/README.md`；
+- 在 `hd2d-mvp/mods/<包名>/` 放 `pack.json`、需要的 `cities.json`、`roads.json`、`factions.json`、`officers.json`，以及写名字的 `locales/<语言>.json`，写法照 `mods/sample-cities/` 和 `mods/README.md`（[English](hd2d-mvp/mods/README.en.md)）；
 - 用 `node hd2d-mvp/tools/check_pack.mjs hd2d-mvp/mods/<包名>` 校验，`node hd2d-mvp/tools/check_pack.mjs --all --index` 把它登记进标题画面的数据包列表；
 - 打开 `?pack=<包名>` 载入它；数据包还在试验阶段，标题画面的「数据包」按钮默认隐藏，网址加 `?packs` 才显示。

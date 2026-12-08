@@ -1,7 +1,7 @@
 // Checks the 人物志 / 登场情报 helpers against the data and the rules they describe.
 //   node hd2d-mvp/tools/check_talent.mjs
 import { readFileSync } from 'node:fs';
-import { setData, data, newGame, debutInfo, cityTalent, queueHead, joinQueue, search, autoJoin, UNAPPEARED, SERVING, RONIN } from '../src/core/game.js';
+import { setData, data, name, newGame, debutInfo, cityTalent, queueHead, joinQueue, search, autoJoin, UNAPPEARED, SERVING, RONIN } from '../src/core/game.js';
 setData(JSON.parse(readFileSync(new URL('../data/game-data.json', import.meta.url))));
 const D = data();
 let bad = 0, found = 0, joined = 0;
@@ -11,9 +11,9 @@ const fail = (...m) => { bad++; console.log('FAIL', ...m); };
 const KIND = { initial: 'initial', search_city: 'search', automatic_faction: 'auto' };
 for (const o of D.officers) {
   const d = debutInfo(o.id);
-  if (d.kind !== KIND[o.appear]) fail(o.name, o.appear, d.kind);
-  if (d.kind === 'search' && D.search_table[d.city][d.order - 1] !== o.id) fail(o.name, 'search order');
-  if (d.kind === 'auto' && D.join_table[d.faction][d.order - 1] !== o.id) fail(o.name, 'join order');
+  if (d.kind !== KIND[o.appear]) fail(name(o.id), o.appear, d.kind);
+  if (d.kind === 'search' && D.search_table[d.city][d.order - 1] !== o.id) fail(name(o.id), 'search order');
+  if (d.kind === 'auto' && D.join_table[d.faction][d.order - 1] !== o.id) fail(name(o.id), 'join order');
 }
 
 // 搜索 only ever finds the queue head (once his year has come) or a nearby ronin.
@@ -29,7 +29,7 @@ for (let seed = 1; seed <= 400; seed++) {
   for (let i = 0; i < 6; i++) {
     const r = search(g, cid, exec);
     const got = r.joined ?? r.offer;
-    if (got != null && !allowed.has(got)) fail('seed', seed, 'search found', D.officers[got].name, 'not in', [...allowed]);
+    if (got != null && !allowed.has(got)) fail('seed', seed, 'search found', name(got), 'not in', [...allowed]);
     if (got != null) { found++; break; }
   }
   for (let f = 0; f < 7; f++) {

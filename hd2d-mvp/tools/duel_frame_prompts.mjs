@@ -13,12 +13,9 @@
 // 诸葛亮 fights from his four-wheeled carriage: the same 32 cells, with the horse's gaits, rears and
 // stumbles played by the wheels, the carriage body and his seat, and an empty carriage for 'loose'.
 import { fileURLToPath } from 'node:url';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { ICONIC, accent, weaponRule, officer } from './portrait_prompts.mjs';
+import { ICONIC, accent, weaponRule, officer, officerName, equipName } from './portrait_prompts.mjs';
 import { heroine, isHeroine, feminize } from './heroine_prompts.mjs';
 
-const DATA = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../data/game-data.json'), 'utf8'));
 export const FRAMES = ['idle_a', 'idle_b', 'gallop_1', 'gallop_2', 'gallop_3', 'gallop_4', 'windup', 'strike', 'follow', 'hurt', 'taunt', 'fall', 'dodge', 'downed', 'loose_1', 'loose_2'];
 export const FRAMES_B = ['idle_ref', 'walk_1', 'walk_2', 'walk_3', 'walk_4', 'swing_mid', 'swing_late', 'recover', 'feint_ready', 'feint_jab', 'feint_back', 'allin_windup', 'allin_strike', 'off_balance', 'hit_light', 'recoil_step'];
 // Sheet C (--c): the 舍身 charge and leap, the crushing hit it deals, and every way a beaten rider leaves
@@ -27,7 +24,7 @@ export const FRAMES_B = ['idle_ref', 'walk_1', 'walk_2', 'walk_3', 'walk_4', 'sw
 export const FRAMES_C = ['idle_ref', 'allin_charge_1', 'allin_charge_2', 'allin_leap', 'allin_smear', 'allin_impact', 'allin_land', 'hurt_crush', 'slump', 'man_fly', 'man_hit', 'man_struggle', 'horse_rear', 'weapon', 'man_kneel', 'triumph'];
 // 诸葛亮 fights with his feather fan alone (2026-11-16, user's call): sword-and-fan sheets kept growing a third hand
 // on the armrest, and the fan is the weapon he is known by. His equipment in the game data is unchanged.
-export const weaponClass = (o) => o.name === '诸葛亮' ? 'fan' : ['sword', 'blade', 'spear'][Math.floor(o.weapon / 8)];
+export const weaponClass = (o) => officerName(o) === '诸葛亮' ? 'fan' : ['sword', 'blade', 'spear'][Math.floor(o.weapon / 8)];
 
 const STRIKE = {
   blade: {
@@ -181,10 +178,10 @@ function turnPrompt(key) {
   const gk = genericOf(key), generic = !!gk;
   const o = generic ? null : (heroine(key) || officer(Number(key)));
   const cls = generic ? gk.cls : weaponClass(o);
-  const cart = !generic && CARRIAGE.has(o.name);
+  const cart = !generic && CARRIAGE.has(officerName(o));
   const look = generic
     ? `${genericLook(gk)}`
-    : (o.look || ICONIC[o.name] || `${o.name} (Romance of the Three Kingdoms officer), carrying a ${DATA.equipment[o.weapon].name}`);
+    : (o.look || ICONIC[officerName(o)] || `${officerName(o)} (Romance of the Three Kingdoms officer), carrying a ${equipName(o.weapon)}`);
   const [wind, strike] = TURN_STRIKE[cls];
   const mount = cart ? 'his four-wheeled war carriage' : 'his horse';
   const poses = cart ? [
@@ -238,10 +235,10 @@ CART.c = (a) => [
 function wheelPrompt(key) {
   const gk = genericOf(key), generic = !!gk;
   const o = generic ? null : (heroine(key) || officer(Number(key)));
-  const cart = !generic && CARRIAGE.has(o.name);
+  const cart = !generic && CARRIAGE.has(officerName(o));
   const look = generic
     ? `${genericLook(gk)}`
-    : (o.look || ICONIC[o.name] || `${o.name} (Romance of the Three Kingdoms officer), carrying a ${DATA.equipment[o.weapon].name}`);
+    : (o.look || ICONIC[officerName(o)] || `${officerName(o)} (Romance of the Three Kingdoms officer), carrying a ${equipName(o.weapon)}`);
   const front = cart ? "the front of the carriage and his face and chest, with the carriage's right-hand side receding" : "the horse's face, chest and near flank at once, with the rider's face and chest";
   const back = cart ? 'the back of the carriage and his back, with its side receding' : "the horse's rump, tail and near flank at once, with the rider's back and cloak";
   const legs = cart ? [
@@ -385,10 +382,10 @@ function spinLeapPrompt(key, kind) {
   const o = generic ? null : (heroine(key) || officer(Number(key)));
   const look = generic
     ? `${genericLook(gk)}`
-    : (o.look || ICONIC[o.name] || `${o.name} (Romance of the Three Kingdoms officer), carrying a ${DATA.equipment[o.weapon].name}`);
-  const base = generic ? gk.cls : DRAWN_AS[o.name] || weaponClass(o);
+    : (o.look || ICONIC[officerName(o)] || `${officerName(o)} (Romance of the Three Kingdoms officer), carrying a ${equipName(o.weapon)}`);
+  const base = generic ? gk.cls : DRAWN_AS[officerName(o)] || weaponClass(o);
   const cls = base === 'spear' && TWIN.test(look) ? 'twin' : base;
-  const cart = !generic && CARRIAGE.has(o.name);
+  const cart = !generic && CARRIAGE.has(officerName(o));
   const idle = cart ? 'IDLE (reference): carriage standing still, all four wheels on the ground, he sits upright holding the feather fan up — identical to the first cell of reference image 1'
     : 'IDLE (reference): horse standing square on all four hooves, rider upright holding the weapon ready — identical to the first cell of reference image 1';
   let rows, notes;
@@ -453,9 +450,9 @@ function riderPrompt(key, sheet = 'a') {
   const cls = generic ? gk.cls : weaponClass(o);
   const look = generic
     ? `${genericLook(gk)} — exactly as in reference image 1`
-    : `${o.look || ICONIC[o.name] || `${o.name} (Romance of the Three Kingdoms officer), carrying a ${DATA.equipment[o.weapon].name}`} — exactly as in reference image 1`;
+    : `${o.look || ICONIC[officerName(o)] || `${officerName(o)} (Romance of the Three Kingdoms officer), carrying a ${equipName(o.weapon)}`} — exactly as in reference image 1`;
   const s = STRIKE[cls], w = SWING[cls];
-  const cart = !generic && CARRIAGE.has(o.name);
+  const cart = !generic && CARRIAGE.has(officerName(o));
   const rowsB = cart ? CART.b(w) : [
     'IDLE A (reference): horse standing square on all four hooves, rider upright holding weapon ready — identical to the first cell of the previous sheet',
     'WALK 1: slow four-beat walk, left fore leg reaching forward, right hind leg reaching forward, other two planted; rider calm, weapon upright',

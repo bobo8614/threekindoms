@@ -5,6 +5,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { nameOf } from '../src/core/i18n.js';
 
 export const STYLE = `Character portrait for an HD-2D remake of the 1992 Namco Famicom strategy game "Sangokushi II: Haou no Tairiku" (Romance of the Three Kingdoms).
 Art style: 二次元 2D anime illustration, like official character art from a modern Japanese/Chinese anime gacha game (Fate/Grand Order, Honkai, Arknights) — crisp uniform black lineart, flat cel shading with 2–3 tone steps and hard-edged shadows, bright clean colours, anime facial proportions with large expressive eyes and a small nose (still masculine and mature for older warriors), stylised dynamic hair and cloth. NOT photorealistic, NOT oil-painted, NOT semi-realistic, no painterly brush texture.
@@ -113,7 +114,7 @@ export function persona(o) {
   const tier = isStar(o)
     ? `This is a famous top-tier hero (武力 ${o.war}, 智力 ${o.int}, 人德 ${o.virtue}): give him a striking, instantly recognisable design, heroic proportions, richer costume detail and a dramatic pose that sells his strength.`
     : `Supporting officer (武力 ${o.war}, 智力 ${o.int}, 人德 ${o.virtue}): distinctive but less flamboyant design.`;
-  const look = ICONIC[o.name] || `${o.name} (Romance of the Three Kingdoms officer). If he is a known figure, use his canonical look from the novel and opera tradition; otherwise design an original look: ${o.war >= 70 ? 'seasoned warrior' : o.int >= 70 ? 'scholar-strategist' : 'minor official or officer'}, carrying a ${weaponName(o)}`;
+  const look = ICONIC[officerName(o)] || `${officerName(o)} (Romance of the Three Kingdoms officer). If he is a known figure, use his canonical look from the novel and opera tradition; otherwise design an original look: ${o.war >= 70 ? 'seasoned warrior' : o.int >= 70 ? 'scholar-strategist' : 'minor official or officer'}, carrying a ${weaponName(o)}`;
   const mind = o.int >= 85 ? 'sharp, perceptive eyes' : o.int <= 30 ? 'hot-blooded, impulsive expression' : '';
   return `Subject: ${look}. ${mind}\n${tier}\nCamera and pose: ${shot}.\n${weaponRule(look)}\nAccent colour: ${accent(o)} — use it prominently on the robe or armour and the background; avoid default navy-blue robes and blue backgrounds unless the accent itself is blue.`;
 }
@@ -127,7 +128,12 @@ ${persona(o)}`;
 }
 
 const DATA = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../data/game-data.json'), 'utf8'));
-const weaponName = (o) => DATA.equipment[o.weapon]?.name || 'sword';
+// The data names officers and equipment by key; these tables (ICONIC above, MOUNT/SEAT/DRAWN_AS/CARRIAGE in the other prompt
+// tools) and the prompts themselves use the 简体 names, read from the zh-Hans display table (locales/zh-Hans/; node runs
+// src/core/i18n.js in zh-Hans). A woman general's look (heroine_prompts.mjs) carries its own name.
+export const officerName = (o) => o.name ?? nameOf('officer', o.key);
+export const equipName = (id) => nameOf('equip', DATA.equipment[id]?.key);
+const weaponName = (o) => equipName(o.weapon) || 'sword';
 export const officer = (id) => DATA.officers[id];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

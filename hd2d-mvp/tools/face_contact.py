@@ -10,6 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 MVP = Path(__file__).resolve().parents[1]
 D = json.load(open(MVP / 'data/game-data.json'))
+ZH = json.load(open(MVP / 'locales/zh-Hans/officer.json', encoding='utf-8'))  # the data names officers by key
 MOODS = ['calm', 'angry', 'joy', 'grief']
 CW, CH, PER = 120, 160, 12
 font = ImageFont.truetype('/System/Library/Fonts/Hiragino Sans GB.ttc', 18)
@@ -24,7 +25,7 @@ def main(out, ids):
         sheet = Image.new('RGB', (CW * 5 + 110, CH * len(chunk)), 'white')
         d = ImageDraw.Draw(sheet)
         for r, i in enumerate(chunk):
-            d.text((6, r * CH + 60), f"{i}\n{D['officers'][i]['name']}", fill='black', font=font)
+            d.text((6, r * CH + 60), f"{i}\n{ZH.get('officer.' + D['officers'][i]['key'], D['officers'][i]['key'])}", fill='black', font=font)
             for c, m in enumerate(MOODS):
                 p = MVP / f'assets/ai/faces/{i}-{m}.webp'
                 if p.exists(): sheet.paste(Image.open(p).resize((CW, CH)), (110 + c * CW, r * CH))

@@ -7,6 +7,12 @@ import numpy as np
 try: from PIL import Image, ImageDraw
 except ImportError: Image = ImageDraw = None  # Blender's Python has no PIL; only the python3 side reads pictures
 
+# A city of a prepared layout or a baked board, by its key: a layout prepared before the data had keys names its cities in
+# 简体 only, and those are the original 30, known by id (data/game-data.json).
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'game-data.json')) as _f:
+    CITY_KEYS = [c['key'] for c in json.load(_f)['cities']]
+def city_key(c): return c.get('key') or CITY_KEYS[c['id']]
+
 # Normalised from the two measured Tripo originals (long axis X). The support lines enclose their actual tapered
 # X/Z outlines: an ellipse misses 4–5% of source vertices, while a rectangle incorrectly blocks the empty corners.
 RANGE_ASPECT = {'range-a': (.46 / .98, .21 / .98), 'range-b': (.57 / .98, .26 / .98)}
@@ -43,7 +49,7 @@ RANGE_EMPTY_RADIUS, RANGE_EMPTY_BLUR = .8, 20  # soften an abandoned old plinth 
 RANGE_BLUR, RANGE_HEIGHT, RANGE_CREST = 8, (.48, 4.5), .2
 RANGE_SCALE, RANGE_HEIGHT_GAIN = (.85, 1.10), .1
 RANGE_TURNS = (0., .18, -.18, .3, -.3, .36, -.36, .55, -.55)  # turn along a crest before leaving a spot empty
-RANGE_PRIORITY = (('汉中', -2.088, -.809, 1.25), ('冀州', -2.883, -1.081, 1.05))  # road-free trailheads on Qinling and Taihang
+RANGE_PRIORITY = (('han_zhong', -2.088, -.809, 1.25), ('ji_zhou', -2.883, -1.081, 1.05))  # road-free trailheads on Qinling and Taihang (city keys)
 RANGE_STEP, RANGE_SNAP, RANGE_TURN = .45, .45, .55  # overlap, crest search, minimum forward direction
 RANGE_TRACE_OPTIONS, RANGE_TRACE_SPACING, RANGE_TRACE_CANDIDATES = 8, .12, 256
 RANGE_PRIORITY_TRACE_OPTIONS, RANGE_PRIORITY_TRACE_SPACING = 48, .045  # narrow road gaps need finer attempts
@@ -664,7 +670,7 @@ def close_values(a, b):
 def same_world(base, installed):
     """Cities, road centres and every water ribbon must survive a range rebuild unchanged."""
     for c, d in zip(base['cities'], installed['cities']):
-        if any(c.get(k) != d.get(k) for k in ('id', 'name', 'tier')) or any(abs(c[k] - d[k]) > .00011 for k in ('x', 'y', 'z', 'mx', 'mz', 'ms')): return False
+        if any(c.get(k) != d.get(k) for k in ('id', 'tier')) or city_key(c) != city_key(d) or any(abs(c[k] - d[k]) > .00011 for k in ('x', 'y', 'z', 'mx', 'mz', 'ms')): return False
     if len(base['cities']) != len(installed['cities']) or len(base['roads']) != len(installed['roads']): return False
     for r, old in zip(base['roads'], installed['roads']):
         centre = np.asarray(r['v']).reshape(-1, 2, 3).mean(axis=1)
@@ -910,7 +916,7 @@ def plan(ns, ground, base, keep=None, fixed=(), limit=RANGE_LIMIT, references=No
     priority = np.zeros_like(score, dtype=bool); priority_distance = np.full_like(score, np.inf)
     gx_ = x0 + np.arange(G.shape[1])[None, :] * dx; gz_ = z0 + np.arange(G.shape[0])[:, None] * dz
     for name, off_x, off_z, radius in RANGE_PRIORITY:
-        city = next((c for c in base['cities'] if c['name'] == name), None)
+        city = next((c for c in base['cities'] if city_key(c) == name), None)
         if city is None: continue
         d2 = (gx_ - city['mx'] - off_x)**2 + (gz_ - city['mz'] - off_z)**2
         priority |= d2 <= radius**2
