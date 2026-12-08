@@ -13,17 +13,6 @@ const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 
 const ROOT = path.join(__dirname, 'app');
-// The window's own questions in the page's 简体 / 繁體 (系统 → 文字): the page says which (preload setLang), and 繁體 uses the
-// game's own converter and table from the snapshot (src/zh.js, src/zhtable.js). Before the page has said, 简体.
-let zh = (s) => s;
-async function useLang(lang) {
-  if (lang !== 'hant') { if (zh.hant) { zh = (s) => s; if (process.platform === 'darwin') Menu.setApplicationMenu(appMenu()); } return; }
-  try {
-    const [{ makeConverter }, { default: table }] = await Promise.all(['src/zh.js', 'src/zhtable.js'].map((f) => import(pathToFileURL(path.join(ROOT, f)).href)));
-    zh = makeConverter(table); zh.hant = true;
-  } catch { /* an older snapshot without them: 简体 */ }
-  if (process.platform === 'darwin') Menu.setApplicationMenu(appMenu()); // its 退出游戏
-}
 const ORIGIN = 'app://game';
 const smokeDir = (process.argv.find((a) => a.startsWith('--smoke=')) || '').slice(8) || null;
 const devTools = !app.isPackaged || process.argv.includes('--devtools');
@@ -65,17 +54,52 @@ const log = (line) => {
   if (!logFile || logLines > 500) return; // a page that repeats an error must not fill the disk
   try { appendFileSync(logFile, `${new Date().toISOString()} ${line}\n`); logLines++; } catch { /* nothing more can be done */ }
 };
+// The window's own words (the error box, its questions, the macOS menu) come from the game's display tables, desktop.* keys
+// (src/core/i18n.js of the snapshot), in the language the page shows (系统 → 文字; the page says which: preload setLang 'hans',
+// 'hant' or 'en'). English reads the English table; 简体 and 繁體 the zh-Hans one, 繁體 through the game's own converter and
+// table (src/zh.js, src/zhtable.js) as the page does. The language last said is kept beside the saves (lang.json), for what
+// is said before the page is up; never said, 简体. Tables that cannot be read (a snapshot missing files): the failure box in
+// English (STARTUP below), anything else by its key.
+const LANG_FILE = path.join(app.getPath('userData'), 'lang.json'), LANGS = ['hans', 'hant', 'en'];
+// Never said (the first run): the system's, as src/lang.js decides it (繁體 for a Taiwan, Hong Kong or Macau Chinese, else 简体).
+const fromSystem = () => {
+  try { const zhTag = (app.getPreferredSystemLanguages?.() ?? []).find((t) => /^zh\b/i.test(t ?? '')); return zhTag && /hant|-(tw|hk|mo)\b/i.test(zhTag) ? 'hant' : 'hans'; }
+  catch { return 'hans'; }
+};
+let lang = (() => { try { const v = JSON.parse(readFileSync(LANG_FILE, 'utf8')).lang; return LANGS.includes(v) ? v : fromSystem(); } catch { return fromSystem(); } })();
+let i18n = null, zh = (s) => s;
+const snapshot = (f) => import(pathToFileURL(path.join(ROOT, f)).href);
+const STARTUP = {
+  'desktop.fail_title': 'Three Kingdoms HD-2D could not run properly', 'desktop.log_at': 'The full record is in:\n{file}\nPlease attach this file when you report the problem.',
+  'desktop.no_log': 'The log file could not be written.', 'desktop.internal_error': 'Internal error', 'desktop.files_incomplete': 'Game files incomplete',
+  'desktop.no_page': 'The game page cannot be found. Extract the whole zip, then run the program in the extracted folder.',
+  'desktop.missing_file': 'A game file is missing: {file}. Please extract the whole zip again.',
+};
+const say = (key, vars = {}) => (i18n ? zh(i18n.t(key, vars)) : String(STARTUP[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (vars[k] != null ? String(vars[k]) : m)));
+async function useLang(next) {
+  if (!LANGS.includes(next)) return;
+  if (next !== lang) { lang = next; try { writeFileSync(LANG_FILE, JSON.stringify({ lang })); } catch (err) { log(`language not kept: ${err}`); } }
+  let conv = (s) => s;
+  if (next === 'hant') {
+    try { const [{ makeConverter }, { default: table }] = await Promise.all(['src/zh.js', 'src/zhtable.js'].map(snapshot)); conv = makeConverter(table); }
+    catch { /* an older snapshot without them: 简体 */ }
+  }
+  if (next !== lang) return; // the page has said another since
+  zh = conv; i18n?.setLocale(next === 'en' ? 'en' : 'zh-Hans');
+  if (process.platform === 'darwin' && app.isReady()) Menu.setApplicationMenu(appMenu()); // its 退出游戏
+}
+const i18nReady = snapshot('src/core/i18n.js').then((m) => { i18n = m; return useLang(lang); }, (err) => log(`display tables unreadable: ${err?.message || err}`));
 // Tells the player once what failed and where the record is (AGENTS.md: never a silent black window), and opens its folder.
 let told = false;
 function fail(what, detail = '') {
   log(`FAIL ${what}${detail ? `: ${detail}` : ''}`);
   if (smokeDir || told) return;
   told = true;
-  dialog.showErrorBox('三国 HD-2D 未能正常运行', `${what}${detail ? `\n\n${detail}` : ''}\n\n${logFile ? `详细记录在：\n${logFile}\n反馈问题时请附上这个文件。` : '无法写入日志文件。'}`);
+  dialog.showErrorBox(say('desktop.fail_title'), `${what}${detail ? `\n\n${detail}` : ''}\n\n${logFile ? say('desktop.log_at', { file: logFile }) : say('desktop.no_log')}`);
   if (logFile) shell.showItemInFolder(logFile);
 }
 process.on('uncaughtException', (err) => {
-  fail('程序内部错误', err?.stack || String(err));
+  fail(say('desktop.internal_error'), err?.stack || String(err));
   if (!app.isReady() || !BrowserWindow.getAllWindows().length) app.exit(1); // no window to fall back on: a process left running shows nothing
 });
 process.on('unhandledRejection', (err) => log(`unhandled rejection: ${err?.stack || err}`));
@@ -135,7 +159,7 @@ function startUpdater(send) {
     if (!Updater.isVersion(baseBuild.version ?? '')) { log(`updates: package version ${baseBuild.version}; off`); return; }
     updater = Updater.createUpdater({
       dir: path.join(app.getPath('userData'), 'updates'), base: { version: baseBuild.version, commit: String(buildCommit) }, channel: 'desktop', shellApi: SHELL_API,
-      keys, manifestUrl: updateTest?.manifestUrl ?? UPDATE_MANIFEST, allowHttp: !!updateTest, fetch: (url, o) => net.fetch(url, o), log, emit: send,
+      keys, manifestUrl: updateTest?.manifestUrl ?? UPDATE_MANIFEST, allowHttp: !!updateTest, fetch: (url, o) => net.fetch(url, o), log, emit: send, say,
     });
     const b = updater.boot();
     if (b.promoted) log(`update ${updater.state.active?.version} takes effect`);
@@ -143,7 +167,9 @@ function startUpdater(send) {
   } catch (err) { log(`updates: off after ${err?.stack || err}`); updater = null; overlay = { version: null, lookup: () => ({ base: true }) }; } // never in the way of the game
 }
 
-const EXPECTED_MISS = /^assets\/audio\/(original|remix)\/|^assets\/audio\/(sfx|bgm|cue)-[\w-]+\.mp3$/; // manifest fallbacks probed in order
+// Probed in order, any of them may be missing: the manifest's audio fallbacks, and a shipped pack's optional files (only
+// pack.json is required; core/pack.js reads the rest when there).
+const EXPECTED_MISS = /^assets\/audio\/(original|remix)\/|^assets\/audio\/(sfx|bgm|cue)-[\w-]+\.mp3$|^mods\/[a-z0-9-]+\/(?:(?:cities|roads|factions|officers)|locales\/(?:zh-Hans|en|ja))\.json$/;
 const missing = [];
 let bootError = null, bootErrorAt = 0, bootMissing = false; // the first thing that stops the game reaching its title; a module missing?
 const noteBootError = (msg, missing = false) => { if (!bootError) { bootError = msg; bootErrorAt = Date.now(); bootMissing = missing; } };
@@ -151,8 +177,15 @@ const noteBootError = (msg, missing = false) => { if (!bootError) { bootError = 
 // at mods/<id>/ beside the shipped ones, which win on a clash. Only a pack's fixed JSON files (src/core/pack.js PACK_FILES) are
 // read, never through a link; mods/index.json is the shipped list plus every folder here with a readable pack.json.
 const USER_MODS = path.join(app.getPath('documents'), 'Three Kingdoms HD-2D', 'mods');
-const PACK_FILE = /^mods\/([a-z0-9][a-z0-9-]{0,39})\/(pack|cities|roads|factions|officers)\.json$/;
+const PACK_FILE = /^mods\/([a-z0-9][a-z0-9-]{0,39})\/(pack|cities|roads|factions|officers|locales\/(?:zh-Hans|en|ja))\.json$/;
 const plainFile = (f) => { try { return lstatSync(f).isFile(); } catch { return false; } };
+const plainDir = (d) => { try { return lstatSync(d).isDirectory(); } catch { return false; } }; // a link to a folder is not one
+// A user pack's file (pack.json, cities.json, locales/en.json, …), or null: never through a link — not the file, not the pack's
+// folder, not its locales folder (lstat looks at the last step of a path only, so each folder on the way is checked).
+const userPackFile = (id, name) => {
+  const dir = path.join(USER_MODS, id), f = path.join(dir, `${name}.json`);
+  return plainDir(dir) && (!name.startsWith('locales/') || plainDir(path.join(dir, 'locales'))) && plainFile(f) ? f : null;
+};
 // A file of the game as the page sees it: from the active update, else from app/; null when there is none (or an update removed it).
 function gameFile(rel) {
   const hit = overlay.lookup(rel);
@@ -168,9 +201,15 @@ function packIndex() {
   let dirs = [];
   try { dirs = readdirSync(USER_MODS); } catch {}
   for (const id of dirs.sort()) {
-    const f = path.join(USER_MODS, id, 'pack.json');
-    if (have.has(id) || !PACK_FILE.test(`mods/${id}/pack.json`) || !plainFile(f)) continue;
-    try { const m = JSON.parse(readFileSync(f, 'utf8')); list.push({ id, name: String(m.name ?? id).slice(0, 24), version: String(m.version ?? ''), author: String(m.author ?? '').slice(0, 24), local: true }); }
+    if (have.has(id) || !PACK_FILE.test(`mods/${id}/pack.json`)) continue;
+    const f = userPackFile(id, 'pack');
+    if (!f) continue;
+    try {
+      // Format 2 names itself in locales/<locale>.json (pack.name), format 1 in pack.json.
+      const m = JSON.parse(readFileSync(f, 'utf8')), names = {};
+      for (const l of ['zh-Hans', 'en', 'ja']) { const lf = userPackFile(id, `locales/${l}`); if (!lf) continue; try { const s = JSON.parse(readFileSync(lf, 'utf8'))['pack.name']; if (typeof s === 'string') names[l] = s.slice(0, 24); } catch {} }
+      list.push({ id, name: m.game === 1 ? String(m.name ?? id).slice(0, 24) : (Object.keys(names).length ? names : id), version: String(m.version ?? ''), author: String(m.author ?? '').slice(0, 24), local: true });
+    }
     catch { list.push({ id, name: id, version: '', author: '', local: true }); } // listed, so choosing it says what is wrong
   }
   return new Response(JSON.stringify(list), { headers: { 'content-type': 'application/json' } });
@@ -182,14 +221,14 @@ function serve(request) {
   if (rel === 'mods/index.json') return packIndex();
   const own = PACK_FILE.exec(rel);
   if (own && !gameFile(`mods/${own[1]}/pack.json`)) {
-    const f = path.join(USER_MODS, own[1], `${own[2]}.json`);
-    return plainFile(f) ? net.fetch(pathToFileURL(f).toString()) : new Response('not found', { status: 404 });
+    const f = userPackFile(own[1], own[2]);
+    return f ? net.fetch(pathToFileURL(f).toString()) : new Response('not found', { status: 404 });
   }
   const file = gameFile(rel);
   if (!file) {
     missing.push(rel);
     if (!EXPECTED_MISS.test(rel)) log(`missing file ${rel}`);
-    if (rel.endsWith('.js')) noteBootError(`缺少游戏文件 ${rel}。请重新完整解压压缩包。`, true); // every module is a static import: the game cannot come up without it
+    if (rel.endsWith('.js')) noteBootError(say('desktop.missing_file', { file: rel }), true); // every module is a static import: the game cannot come up without it
     return new Response('not found', { status: 404 });
   }
   return net.fetch(pathToFileURL(file).toString());
@@ -233,7 +272,7 @@ function watchPage(win, { onUp = () => {} } = {}) {
     if (screen === 'boot') { splash = true; return; }
     up = true; clearInterval(timer);
     // startup-error is the page saying WebGL did not come up, and it says so itself: an update on trial goes back, the package logs it.
-    if (screen === 'startup-error') return bootFail('hard', '游戏画面未能启动', 'WebGL 初始化失败', { tell: false });
+    if (screen === 'startup-error') return bootFail('hard', say('desktop.no_picture'), say('desktop.webgl_failed'), { tell: false });
     log(`game up after ${secs()}s (${screen})${gpuLogged ? '' : `, features ${JSON.stringify(app.getGPUFeatureStatus())}`}`); gpuLogged = true;
     // Only the title confirms an update (§5.4): the map back from 记录编辑 comes after a title in this version anyway.
     if (screen === 'title') try { if (updater?.title()) log(`update ${updater.state.active?.version ?? '(none)'} confirmed`); } catch (err) { log(`updates: ${err}`); }
@@ -246,10 +285,10 @@ function watchPage(win, { onUp = () => {} } = {}) {
     timer = setInterval(() => {
       if (win.isDestroyed() || up) return clearInterval(timer);
       // A module missing from an update on trial: no grace, the title cannot come. Anything else waits its moment: the title may still come.
-      if (bootError && ((bootMissing && trial()) || Date.now() >= bootErrorAt + 10000)) { clearInterval(timer); up = true; bootFail('hard', '游戏未能启动', bootError); }
+      if (bootError && ((bootMissing && trial()) || Date.now() >= bootErrorAt + 10000)) { clearInterval(timer); up = true; bootFail('hard', say('desktop.no_start'), bootError); }
       // The package's code that got to its splash is running: as before updates, it is not timed then (a splash may wait for
       // the sound, autoplay-policy notwithstanding). An update on trial still is: one that hangs after its splash goes back.
-      else if (secs() >= BOOT_LIMIT && (!splash || trial())) { clearInterval(timer); up = true; bootFail('soft', `${BOOT_LIMIT} 秒后游戏仍未进入标题画面`, '若画面随后正常出现，可以继续游玩。'); }
+      else if (secs() >= BOOT_LIMIT && (!splash || trial())) { clearInterval(timer); up = true; bootFail('soft', say('desktop.slow_start', { secs: BOOT_LIMIT }), say('desktop.slow_start_detail')); }
     }, 1000);
   }
   win.once('ready-to-show', () => log(`window ready after ${secs()}s`));
@@ -262,13 +301,13 @@ function watchPage(win, { onUp = () => {} } = {}) {
   wc.on('did-fail-load', (_e, code, desc, url, isMain) => {
     log(`load failed ${code} ${desc} ${url}`);
     if (!isMain) return;
-    if (up) fail('游戏页面加载失败', `${desc} (${code})`);
-    else { up = true; clearInterval(timer); bootFail('hard', '游戏页面加载失败', `${desc} (${code})`); }
+    if (up) fail(say('desktop.page_failed'), `${desc} (${code})`);
+    else { up = true; clearInterval(timer); bootFail('hard', say('desktop.page_failed'), `${desc} (${code})`); }
   });
   wc.on('render-process-gone', (_e, d) => {
     if (d.reason === 'clean-exit') return;
-    if (up) fail('游戏页面进程意外退出', `${d.reason} (退出码 ${d.exitCode})`);
-    else { up = true; clearInterval(timer); bootFail('soft', '游戏页面进程意外退出', `${d.reason} (退出码 ${d.exitCode})`); }
+    if (up) fail(say('desktop.page_gone'), say('desktop.exit_code', { reason: d.reason, code: d.exitCode }));
+    else { up = true; clearInterval(timer); bootFail('soft', say('desktop.page_gone'), say('desktop.exit_code', { reason: d.reason, code: d.exitCode })); }
   });
   wc.on('console-message', (e) => {
     if (e.level !== 'error' && e.level !== 'warning') return;
@@ -354,7 +393,7 @@ function createWindow() {
   const win = new BrowserWindow({
     ...(place ? place.bounds : { width: SIZE[0], height: SIZE[1] }), backgroundColor: '#000000',
     minWidth: Math.min(MIN[0], place?.area.width ?? MIN[0]), minHeight: Math.min(MIN[1], place?.area.height ?? MIN[1]),
-    title: '三国 HD-2D', autoHideMenuBar: true,
+    title: say('desktop.window_title'), autoHideMenuBar: true,
     webPreferences: { contextIsolation: true, sandbox: true, devTools, backgroundThrottling: false, preload: path.join(__dirname, 'preload.js') },
   });
   const wc = win.webContents;
@@ -441,15 +480,15 @@ function createWindow() {
     e.preventDefault();
     if (asking) return;
     asking = true;
-    dialog.showMessageBox(win, { type: 'warning', title: zh('退出游戏'), message: zh('未记录的进度会丢失。确定退出游戏吗？'),
-      detail: zh('要先记录，请选「取消」，再用「☰ 系统 → 记录进度」；战争中用「☰ 系统 → 中断战斗」。'), buttons: [zh('取消'), zh('不记录，退出')], defaultId: 0, cancelId: 0, noLink: true })
+    dialog.showMessageBox(win, { type: 'warning', title: say('desktop.quit'), message: say('desktop.quit_ask'),
+      detail: say('desktop.quit_detail'), buttons: [say('desktop.cancel'), say('desktop.quit_unsaved')], defaultId: 0, cancelId: 0, noLink: true })
       .then(({ response }) => { asking = false; if (response === 1 && !win.isDestroyed()) { closing = true; win.close(); } }, () => { asking = false; });
   });
   // 记录编辑 holds the window open while changes are unwritten (its beforeunload). Electron then cancels the close without
   // a word, so ✕ and Alt+F4 seemed dead there: ask, and close only on the player's word.
   wc.on('will-prevent-unload', (e) => {
-    const leave = dialog.showMessageBoxSync(win, { type: 'warning', title: zh('记录编辑'), message: zh('还有未写回的改动，关闭后会丢失。仍要关闭吗？'),
-      buttons: [zh('取消'), zh('放弃改动并关闭')], defaultId: 0, cancelId: 0, noLink: true }) === 1;
+    const leave = dialog.showMessageBoxSync(win, { type: 'warning', title: say('desktop.editor_title'), message: say('desktop.editor_ask'),
+      buttons: [say('desktop.cancel'), say('desktop.editor_discard')], defaultId: 0, cancelId: 0, noLink: true }) === 1;
     if (leave) e.preventDefault(); // preventDefault here lets the page unload
   });
   // Stay on the game origin; anything else opens in the user's browser.
@@ -516,7 +555,7 @@ async function smoke(win) {
   };
   const probe = () => js(`({
     screen: document.body.dataset.screen,
-    fonts: ['112px "Ma Shan Zheng"', '20px "Noto Serif SC"'].map((f) => document.fonts.check(f, '三国')),
+    fonts: ['112px "Ma Shan Zheng"', '20px "Noto Serif SC"'].map((f) => document.fonts.check(f, '\\u4e09\\u56fd')), // the game's name: the faces hold the CJK glyphs
     webgl: !!document.querySelector('#stage canvas'),
     sfx: Object.fromEntries(Object.entries(window.__game?.audio?.files || {}).filter(([k]) => k.startsWith('sfx-')).map(([k, v]) => [k, v.split('/').slice(-2).join('/')])),
     bgm: (() => { const a = window.__game?.audio, b = a?.bgm; return a?.bgmKey ? { src: a.url(a.bgmKey), state: a.bgmState(), at: a.bgmTime(), loop: b?.buf ? [b.buf.start, b.buf.end] : null } : null; })(),
@@ -528,9 +567,10 @@ async function smoke(win) {
   };
   await step('title', () => wait(10000));
   await step('strategy', async () => {
-    // A click during the title animation only skips it, so retry until the ruler picker opens.
-    for (let i = 0; i < 8 && !(await js('!!document.querySelector(".ruler")')); i++) await click('*', '新的征程').catch(() => wait(700));
-    await click('.ruler', '曹操'); await click('.ruler', '曹操');
+    // A click during the title animation only skips it, so retry until the ruler picker opens. The texts are the page's,
+    // in the language it shows (setup.new_game: 新的征程).
+    for (let i = 0; i < 8 && !(await js('!!document.querySelector(".ruler")')); i++) await click('*', say('setup.new_game')).catch(() => wait(700));
+    await click('.ruler', say('officer.cao_cao')); await click('.ruler', say('officer.cao_cao'));
     for (let i = 0; i < 40 && (await js('document.body.dataset.screen')) !== 'strategy'; i++) await wait(250);
     await wait(2500);
     const { width, height } = win.getContentBounds();
@@ -550,12 +590,13 @@ async function smoke(win) {
 }
 
 // No menu bar. On a Mac that would also take ⌘Q away, so the application menu keeps the one item.
-const appMenu = () => (process.platform === 'darwin' ? Menu.buildFromTemplate([{ label: app.name, submenu: [{ role: 'quit', label: zh('退出游戏') }] }]) : null);
+const appMenu = () => (process.platform === 'darwin' ? Menu.buildFromTemplate([{ label: app.name, submenu: [{ role: 'quit', label: say('desktop.quit') }] }]) : null);
 if (process.platform !== 'darwin') Menu.setApplicationMenu(null);
 app.on('child-process-gone', (_e, d) => log(`child process gone: ${d.type} ${d.reason} (exit ${d.exitCode})`)); // the GPU process among them
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
+  await i18nReady; // the window's words (a file of the snapshot: at once, or not at all)
   log('app ready');
-  if (!existsSync(path.join(ROOT, 'index.html'))) { fail('游戏文件不完整', '找不到游戏页面。请把压缩包完整解压后，再运行解压目录里的程序。'); return app.exit(1); }
+  if (!existsSync(path.join(ROOT, 'index.html'))) { fail(say('desktop.files_incomplete'), say('desktop.no_page')); return app.exit(1); }
   log(`displays ${screen.getAllDisplays().map((d) => `${d.size.width}x${d.size.height} at ${d.bounds.x},${d.bounds.y} scale ${d.scaleFactor}${d.internal ? ' internal' : ''}`).join('; ')}`);
   app.getGPUInfo('basic').then((info) => log(`gpu ${JSON.stringify(info.gpuDevice)} features ${JSON.stringify(app.getGPUFeatureStatus())}`), (err) => log(`gpu info: ${err}`));
   protocol.handle('app', serve);
