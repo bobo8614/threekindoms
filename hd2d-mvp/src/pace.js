@@ -2,6 +2,8 @@
 // from its natural runs (docs/游玩节奏计时对照_2026-10-29.md, analysis/pacing-original.json); 快速 and
 // 最快 divide those lengths. Only presentation waits read this: rules, dice and the player's own
 // decision windows never do.
+import { t } from './core/i18n.js';
+
 export const ORIGINAL = {
   aiTurn: 1500,         // one AI faction's turn on the strategy map: 90 frames of 「××军　战略中」
   aiWar: 7090,          // an AI-vs-AI war: 「××军　出阵」, three 142-frame beats
@@ -19,7 +21,9 @@ export const ORIGINAL = {
   skirmishAct: 620,     //   one act in it: those 480 frames over the 12.9 acts (moves, attacks) such a round plays (rounds 3–8, 200 runs of src/core)
 };
 
-export const PACES = [[1, '原版'], [2, '快速'], [4, '最快']];
+// [speed, name]; the name is read when shown (settings.pace.*).
+const named = (v, k) => Object.defineProperty([v], 1, { enumerable: true, get: () => t(`settings.pace.${k}`) });
+export const PACES = [named(1, 'original'), named(2, 'fast'), named(4, 'fastest')];
 let speed = (() => { try { return Number(localStorage.getItem('hd2d-pace')) || 1; } catch { return 1; } })();
 if (!PACES.some(([v]) => v === speed)) speed = 1;
 const subs = new Set();

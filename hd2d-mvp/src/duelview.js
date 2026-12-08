@@ -21,6 +21,7 @@ import { edgeOcclusion, scatterTufts, backdrop, lightShafts, slash, thrust, spar
 import { seasonalize } from './seasons.js';
 import { genericArt } from './core/pack.js';
 import { seasonEnv } from './seasonenv.js';
+import { t } from './core/i18n.js';
 
 const FOREST = 0, RIVER = 3, MOUNT = 4, CASTLE = 5;
 // The block stage covers what the duel shot sees (z -4…7, rows Z0…Z0+1 hold the riders' lane); flat ground
@@ -602,11 +603,11 @@ export function createDuelView(T, sprites = {}, audio) {
           audio?.sfx(CONTACT[cmd]);
           if (tier) { const stop = impact(me, foe, a, tier, ctx, f); if (stop) { me.loop = null; await wait(stop * 1000); } }
           else {
-            popup('落空', head(foe), `${foe.look} miss`);
+            popup(t('duel.miss'), head(foe), `${foe.look} miss`);
             foe.react = wait(200).then(() => { foe.loop = 'idle'; show(foe, 'idle_a'); });
             if (a.self) {
               // 舍身 that misses leaves him over-extended: the self-inflicted cost lands as he loses balance.
-              wait(120).then(() => { popup(`反噬 -${a.self}`, head(me, 2.5), `${me.look} self`); if (fx) me.flash = 0.12; ctx.onSelf?.(me.id, a.self); });
+              wait(120).then(() => { popup(t('duel.recoil', { n: a.self }), head(me, 2.5), `${me.look} self`); if (fx) me.flash = 0.12; ctx.onSelf?.(me.id, a.self); });
             }
           }
         }
@@ -661,7 +662,7 @@ export function createDuelView(T, sprites = {}, audio) {
     me.loop = null; foe.react = null; cutIn++;
     // 蓄势: rein back, the shot closes in a little and its edges darken.
     show(me, 'allin_windup'); hoof();
-    popup('舍身', head(me, 3.0), `${me.look} allin`);
+    popup(t('duel.all_in'), head(me, 3.0), `${me.look} allin`);
     if (fx) { dim(0.68, ALLIN.back); spot(1, ALLIN.back); }
     moveCam(SHOT.pos.clone().lerp(SHOT.look, 0.06), SHOT.look.clone(), ALLIN.back + ALLIN.charge);
     const foeStep = ride(foe, foeMeet, WALK * 1.6, 'walk', true).then(() => { foe.loop = null; show(foe, 'feint_ready'); });
@@ -724,10 +725,10 @@ export function createDuelView(T, sprites = {}, audio) {
       await wait(260); show(me, 'allin_land'); await wait(200); show(me, 'recover'); await wait(160);
     } else {
       // Over-extended: past the foe, he loses his balance and staggers two steps; the cost lands as he does.
-      popup('落空', head(foe), `${foe.look} miss`);
+      popup(t('duel.miss'), head(foe), `${foe.look} miss`);
       foe.react = wait(240).then(() => { foe.loop = 'idle'; show(foe, 'idle_a'); });
       show(me, hasPose(me, 'leap_miss') ? 'leap_miss' : 'off_balance');
-      wait(120).then(() => { if (a.self) { popup(`反噬 -${a.self}`, head(me, 2.5), `${me.look} self`); if (fx) me.flash = 0.12; ctx.onSelf?.(me.id, a.self); } });
+      wait(120).then(() => { if (a.self) { popup(t('duel.recoil', { n: a.self }), head(me, 2.5), `${me.look} self`); if (fx) me.flash = 0.12; ctx.onSelf?.(me.id, a.self); } });
       const xs = me.g.position.x;
       await tween(380, (k) => { me.g.position.x = xs + dir * 0.3 * Math.sin(k * Math.PI / 2); });
       show(me, 'recover'); await wait(220);
@@ -797,7 +798,7 @@ export function createDuelView(T, sprites = {}, audio) {
       if (stop) await wait(stop * 1000);
     } else {
       const xf = foe.g.position.x;
-      foe.loop = null; show(foe, 'dodge'); popup('落空', head(foe), `${foe.look} miss`);
+      foe.loop = null; show(foe, 'dodge'); popup(t('duel.miss'), head(foe), `${foe.look} miss`);
       foe.react = tween(160, (k) => { foe.g.position.x = xf + dir * 0.55 * ease(k); });
     }
     await wait(90); show(me, 'feint_back'); await wait(90); show(me, 'recover'); await wait(80);
@@ -855,7 +856,7 @@ export function createDuelView(T, sprites = {}, audio) {
       if (stop) await wait(stop * 1000);
     } else {
       const xf = foe.g.position.x;
-      foe.loop = null; show(foe, 'dodge'); popup('落空', head(foe), `${foe.look} miss`);
+      foe.loop = null; show(foe, 'dodge'); popup(t('duel.miss'), head(foe), `${foe.look} miss`);
       foe.react = tween(160, (k) => { foe.g.position.x = xf + dir * 0.7 * ease(k); });
     }
     await wait(100); show(me, 'follow'); await wait(100); show(me, 'recover'); await wait(90);
@@ -867,7 +868,7 @@ export function createDuelView(T, sprites = {}, audio) {
     await wait(120);
   }
   async function retreat(me, foe, a, ctx) {
-    popup('退却', head(me), me.look);
+    popup(t('duel.withdraw'), head(me), me.look);
     const away = me.home - me.dir * 9, spin = { x: me.home - me.dir * 0.3, gait: 'gallop' };
     if (!a.hit) { await leave(me); return; }
     // Chased down: the foe gallops after him and strikes his back before he gets clear, inside the shot.
@@ -885,12 +886,12 @@ export function createDuelView(T, sprites = {}, audio) {
   }
   async function taunt(me, foe, a) { // silent in the original, whether it rattles him or not
     await play(me, 'taunt');
-    popup(a.hit ? '骂倒!' : '骂倒无效', head(me), `${me.look} word`);
+    popup(t(a.hit ? 'duel.taunt_hit' : 'duel.taunt_fail'), head(me), `${me.look} word`);
     if (a.hit) {
       // Rattled: he flinches and his horse shies a step.
       show(foe, 'dodge'); foe.loop = null; const x0 = foe.g.position.x;
       await tween(320, (k) => { foe.g.position.x = x0 + me.dir * 0.3 * Math.sin(k * Math.PI); });
-      popup('心神大乱', head(foe), `${foe.look} word`);
+      popup(t('duel.shaken'), head(foe), `${foe.look} word`);
       foe.loop = 'idle';
     } else await play(foe, 'taunt');
     await wait(200);
@@ -898,7 +899,7 @@ export function createDuelView(T, sprites = {}, audio) {
   async function persuade(me, foe, a) {
     // He lowers his weapon to talk; the answer is the foe's.
     show(me, 'follow'); me.loop = null; await wait(650);
-    const say = ['', '不为所动', '退出单挑', '双方收兵', '投降!'][a.out] || '不为所动';
+    const say = t(['', 'duel.unmoved', 'duel.quits', 'duel.both_withdraw', 'duel.surrenders'][a.out] || 'duel.unmoved');
     popup(say, head(foe), `${foe.look} word`);
     if (a.out <= 1) await play(foe, 'taunt');
     else if (a.out === 2) await leave(foe);
@@ -995,7 +996,7 @@ export function createDuelView(T, sprites = {}, audio) {
   // under him, so nothing jumps when that frame takes over and the loose one goes; or before him when he kneels.
   async function fallFrom(R, { captured = false } = {}) {
     const foe = foeOf(R), A = R.strip;
-    popup(captured ? '落马' : '阵亡', head(R, 3.0), R.look);
+    popup(t(captured ? 'duel.unhorsed' : 'duel.killed'), head(R, 3.0), R.look);
     const plain = !R.meta || !A?.extra, landX = R.g.position.x - R.face * 1.2;
     // The close shot holds the winner and the ground the loser is thrown onto.
     const c = close(((plain ? R.g.position.x : landX) + (foe?.g.position.x ?? R.g.position.x)) / 2); cutIn++; moveCam(c.pos, c.look, 260);
@@ -1097,7 +1098,7 @@ export function createDuelView(T, sprites = {}, audio) {
   }
   // 降参: he lowers his weapon and bows in the saddle (the same yielding pose as a persuaded foe).
   async function yieldTo(me) {
-    popup('投降', head(me), `${me.look} word`);
+    popup(t('duel.surrender'), head(me), `${me.look} word`);
     await kneel(me);
     await wait(300);
   }
@@ -1203,7 +1204,7 @@ export function createDuelView(T, sprites = {}, audio) {
       let taken = null;
       if (r.dead != null) await this.fall(r.dead);
       else if (r.captured != null) taken = await this.fall(r.captured, { captured: true });
-      else if (r.retreated != null) { const R = byId(r.retreated); if (R && !R.gone) { popup('败走', head(R), `${R.look} word`); await leave(R); } }
+      else if (r.retreated != null) { const R = byId(r.retreated); if (R && !R.gone) { popup(t('duel.routed'), head(R), `${R.look} word`); await leave(R); } }
       if (r.dead != null || r.captured != null || r.surrendered != null) {
         const W = byId(r.winner), L = foeOf(W);
         if (W && !W.gone) { W.loop = null; show(W, r.surrendered != null ? 'follow' : 'triumph'); cheer(W, L); await Promise.all([wait(700), guards(W, taken)]); }

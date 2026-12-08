@@ -11,7 +11,8 @@ const SRC = readFileSync(new URL('../src/app.js', import.meta.url), 'utf8');
 test('command() has a case for every dock command and for 快捷记录', () => {
   const tabs = Function(`return ${SRC.match(/^const TABS = (\{.*\});$/m)[1]}`)();
   const body = SRC.slice(SRC.indexOf('async function command(cid, act)'), SRC.indexOf('\nfunction troopsDialog('));
-  const missing = [...Object.values(tabs).flat(), '快捷记录'].filter((a) => !body.includes(`case '${a}':`));
+  // command() switches on each command's key (src/acts.js: 'develop', 'quick_save'), the ids TABS holds.
+  const missing = [...Object.values(tabs).flat(), 'quick_save'].filter((a) => !body.includes(`case '${a}':`));
   assert.deepEqual(missing, [], 'commands the dock offers but command() does not carry out');
 });
 

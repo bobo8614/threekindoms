@@ -58,7 +58,7 @@ export async function createStrategyShell({ flat, load3d, ctx, start = '3d', fal
       impl[kind].setSeason(impl[now].month, true);
       await impl[kind].ready?.();
     } catch (e) {
-      console.warn(`战略地图: the ${kind} map did not load`, e);
+      console.warn(`strategy map: the ${kind} map did not load`, e);
       if (asked === kind) { asked = now; failed.add(kind); onFail(kind); }
       return;
     }
@@ -67,7 +67,7 @@ export async function createStrategyShell({ flat, load3d, ctx, start = '3d', fal
     if (asked !== kind && now !== kind) impl[kind].release?.(); // he changed his mind: a map brought back for nothing lets go again
   }
 
-  try { await build(start); } catch (e) { console.warn(`战略地图: the ${start} map did not load`, e); if (start === 'flat') flatLost = true; failed.add(start); onFail(start); }
+  try { await build(start); } catch (e) { console.warn(`strategy map: the ${start} map did not load`, e); if (start === 'flat') flatLost = true; failed.add(start); onFail(start); }
   if (!impl[start] || (start === 'flat' && flatLost)) {
     const other = start === 'flat' ? '3d' : 'flat';
     now = asked = other;

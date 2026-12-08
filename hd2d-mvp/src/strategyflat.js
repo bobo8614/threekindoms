@@ -54,13 +54,13 @@ async function packBoard(board, data) {
     const dir = `assets/ai/sandtable/regions/${name}`;
     return Promise.all([json(`${dir}/board.json`), fetch(`${dir}/height.bin`).then((r) => r.arrayBuffer()), json(`${dir}/flat.json`)])
       .then(([meta, h, flat]) => ({ name, dir, meta, flat, height: new Uint16Array(h) }))
-      .catch((e) => { console.error(`战略地图: extension region ${name} not loaded`, e); return null; });
+      .catch((e) => { console.error(`strategy map: extension region ${name} not loaded`, e); return null; });
   };
   // The town pictures of each building style the pack's towns use (core/pack.js STYLES): towns-<style>.json beside the Han towns.json,
   // baked by tools/bake_strategy_flat.mjs --towns --style. A style whose pictures fail to load draws its towns in the Han ones, loudly.
   const want = [...new Set(data.cities.filter((c) => c.mod && c.style).map((c) => c.style))];
   const [meta, hbuf, towns, ...rs] = await Promise.all([fetch(`${SAND}/board.json`).then((r) => r.json()), fetch(`${SAND}/height.bin`).then((r) => r.arrayBuffer()), fetch(`${DIR}/towns.json`).then((r) => r.json()),
-    ...want.map((st) => json(`${DIR}/towns-${st}.json`).catch((e) => { console.error(`战略地图: ${st} town pictures not loaded, Han ones instead`, e); return null; })),
+    ...want.map((st) => json(`${DIR}/towns-${st}.json`).catch((e) => { console.error(`strategy map: ${st} town pictures not loaded, Han ones instead`, e); return null; })),
     ...(data.pack.boards ?? []).map(region)]);
   const styled = { han: towns }; want.forEach((st, i) => { if (rs[i]) styled[st] = rs[i]; }); rs.splice(0, want.length);
   const regions = rs.filter(Boolean), inBox = ([x0, x1, z0, z1], x, z) => x >= x0 && x <= x1 && z >= z0 && z <= z1;
@@ -226,7 +226,7 @@ export async function createStrategyFlat(ctx) {
       if (asleep) return; // released meanwhile: ready() shows the month afresh
       if (want !== s) { if (trying === c) trying = null; prune(); return; } // the month moved on meanwhile
       if (!pic) continue;
-      if (c !== s) console.warn(`战略地图: the ${SEASONS[s]} picture did not load, showing ${SEASONS[c]}`);
+      if (c !== s) console.warn(`strategy map: the ${SEASONS[s]} picture did not load, showing ${SEASONS[c]}`);
       const jump = instant || snap; flying = null; snap = false;
       if (layers.at(-1)?.s !== c) { if (jump || !layers.length) layers = [{ s: c, pic, t: 1 }]; else layers.push({ s: c, pic, t: 0 }); }
       else if (jump) layers = [{ ...layers.at(-1), t: 1 }];
@@ -235,7 +235,7 @@ export async function createStrategyFlat(ctx) {
       return;
     }
     trying = null; flying = null; snap = false;
-    console.warn(`战略地图: no picture for ${SEASONS[s]} or its neighbours, keeping what shows until the next season`);
+    console.warn(`strategy map: no picture for ${SEASONS[s]} or its neighbours, keeping what shows until the next season`);
     if (!layers.length) ctx.onPicturesFailed?.();
   }
 

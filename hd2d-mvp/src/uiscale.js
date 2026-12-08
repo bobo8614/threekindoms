@@ -5,10 +5,13 @@
 // The row names the zoom in use (界面大小 标准 175%): a window can hold two sizes to one zoom, and the name alone did not say
 // so (一光年的距离@devblog #643: 标准 and 大 both 175% in a window, 2026-11-24).
 import { readPref, writePref } from './prefs.js';
+import { t } from './core/i18n.js';
 
 const KEY = 'hd2d-ui-size';
 // The order of the row's clicks: 标准 first (the default), then larger, then the smallest and up again.
-export const UI_SIZES = [['normal', '标准'], ['large', '大'], ['small', '小'], ['medium', '中']];
+// Each is [id, name]; the name is read when shown (settings.ui_size.*).
+const sized = (k) => Object.defineProperty([k], 1, { enumerable: true, get: () => t(`settings.ui_size.${k}`) });
+export const UI_SIZES = ['normal', 'large', 'small', 'medium'].map(sized);
 const desk = globalThis.window?.desktop;
 let cur = UI_SIZES.find(([k]) => k === readPref(KEY)) ?? UI_SIZES[0];
 let zoom = null; // { zoom, screen } from the shell; null until it has answered
@@ -28,14 +31,14 @@ export const uiSizeOn = () => typeof desk?.setUiSize === 'function';
 export const uiSizeText = () => cur[1];
 const pct = (k) => `${Math.round(k * 100)}%`;
 // The row's label: 界面大小 标准 175%; the name alone until the shell has answered.
-export const uiSizeLabel = () => `界面大小 ${cur[1]}${zoom ? ` ${pct(zoom.zoom)}` : ''}`;
+export const uiSizeLabel = () => (zoom ? t('settings.ui_size_row_zoom', { size: cur[1], zoom: pct(zoom.zoom) }) : t('settings.ui_size_row', { size: cur[1] }));
 // What the toast says of the size now chosen, once the shell has answered.
 export function uiSizeNote() {
   if (!zoom) return '';
   const { zoom: k, screen } = zoom;
-  if (cur[0] === 'small') return '界面大小 小：按 100% 显示（不放大，与 0.4.1 及以前相同）';
-  if (k < screen) return `界面大小 ${cur[1]}：按 ${pct(k)} 显示（窗口放不下更大；全屏或窗口更大时为 ${pct(screen)}）`;
-  return `界面大小 ${cur[1]}：按 ${pct(k)} 显示${k === 1 ? '（这块屏幕上不放大）' : ''}`;
+  if (cur[0] === 'small') return t('settings.ui_size_note_small');
+  if (k < screen) return t('settings.ui_size_note_held', { size: cur[1], zoom: pct(k), full: pct(screen) });
+  return t(k === 1 ? 'settings.ui_size_note_1x' : 'settings.ui_size_note', { size: cur[1], zoom: pct(k) });
 }
 // f() after each change of the zoom, whoever made it (a click of the row, the window resized, full screen).
 export const onUiZoom = (f) => { listeners.add(f); };

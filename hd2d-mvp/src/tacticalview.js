@@ -17,6 +17,7 @@ import { loadTacticalGround, tacticalGround, fieldOf, bakeGround, groundMesh, wa
 import { GW, GH } from './core/tactical.js';
 import { genericArt } from './core/pack.js';
 import { blastRig } from './blastfx.js';
+import { t } from './core/i18n.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const ease = (k) => k * k * (3 - 2 * k);
@@ -363,10 +364,10 @@ export function createTacticalView(T, sprites) {
     }
   }
   // The tactic badges on a unit's tag (暴力倾向@devblog, 2026-11-13): one character over the troop chip for each effect that
-  // works on it (core/tactical.js effects()), a hindrance in red; the general's 咒缚 carries the rounds left.
-  const FX_CHAR = { bind: '缚', xbow: '弩', fire: '火', morale: '气' };
+  // works on it (core/tactical.js effects()), a hindrance in red; the general's 咒缚 carries the rounds left. The character is
+  // tactical.fx_<id>_char, the one the cards and tactic buttons wear (tacticalhud.js).
   const badges = (u) => { const l = battle.effects(u.side).filter((e) => e.on === 'all' || e.on === u.kind);
-    return l.length ? `<span class="fxs">${l.map((e) => `<b class="fx-${e.id}${e.bad ? ' bad' : ''}"${e.bad ? ` data-n="${e.n}"` : ''}>${FX_CHAR[e.id]}</b>`).join('')}</span>` : ''; };
+    return l.length ? `<span class="fxs">${l.map((e) => `<b class="fx-${e.id}${e.bad ? ' bad' : ''}"${e.bad ? ` data-n="${e.n}"` : ''}>${t(`tactical.fx_${e.id}_char`)}</b>`).join('')}</span>` : ''; };
   // Every tag again: a tactic took, a round ended (the counters tick down) or a 单挑 is over.
   function retag() { for (const [u, v] of units) if (v.g.visible && !u.dead && !u.out) tag(u); }
   function tag(u) {
@@ -375,7 +376,7 @@ export function createTacticalView(T, sprites) {
     if (u.kind === 'gen') {
       // his 体力 with the capture gate on the bar; under it the bar turns gold (可擒 / 危)
       const gate = battle.captureGate(u.side), low = gate != null && S.hp < gate, hp = Math.max(0, S.hp);
-      v.el.innerHTML = `<i class="sb${low ? ' low' : ''}" style="--w:${hp}%;${gate != null ? `--gate:${gate}%` : ''}" data-n="${hp}${low ? (u.side === battle.human ? ' 危' : ' 可擒') : ''}">${gate != null ? '<u></u>' : ''}${badges(u)}</i>`;
+      v.el.innerHTML = `<i class="sb${low ? ' low' : ''}" style="--w:${hp}%;${gate != null ? `--gate:${gate}%` : ''}" data-n="${hp}${low ? t(u.side === battle.human ? 'tactical.tag_danger' : 'tactical.tag_capturable') : ''}">${gate != null ? '<u></u>' : ''}${badges(u)}</i>`;
       return;
     }
     // A squad holds at most 100 men (core/tactical.js splits ceil(N/100) ways), so the bar is out of 100.
@@ -502,7 +503,7 @@ export function createTacticalView(T, sprites) {
           marching.set(ev.u, back);
         }
         if (ev.kill) await kill(ev.t);
-        else if (ev.spared) { popup('被俘!', posOf(ev.t).clone().setY(2.2), units.get(ev.t).look); await kill(ev.t, { fade: true }); } // 武将不战死
+        else if (ev.spared) { popup(t('tactical.pop_captured'), posOf(ev.t).clone().setY(2.2), units.get(ev.t).look); await kill(ev.t, { fade: true }); } // 武将不战死
         else await sleep(d(60));
         if (ev.t.kind === 'gen' || ev.dmg >= 30) shake = 0.12;
         // he turned to strike; the original writes his facing back once the stroke is done (core/tactical.js faceOf), and
@@ -528,9 +529,9 @@ export function createTacticalView(T, sprites) {
             flash(ev.u, 1.8); sparkBurst(scene, posOf(ev.u).clone().setY(at.y + 0.5), 24, '#ffd070', tween);
             popup(`-${p.dmg}`, at.clone().setY(at.y + 1.0), `${v.look} heavy`); reel(ev.u); tag(ev.u); hooks.update?.(); shake = 0.12;
             await sleep(d(560));
-          } else { popup('脱身', at.clone().setY(at.y + 1.0), 'word'); await sleep(d(360)); }
+          } else { popup(t('tactical.pop_escaped'), at.clone().setY(at.y + 1.0), 'word'); await sleep(d(360)); }
           if (p.fell) {
-            if (p.fell !== 'dead') popup('被俘!', at.clone().setY(2.2), v.look);
+            if (p.fell !== 'dead') popup(t('tactical.pop_captured'), at.clone().setY(2.2), v.look);
             await kill(ev.u, { fade: p.fell !== 'dead' }); hooks.update?.(); break;
           }
           turn(v, dir); v.moving = true;
@@ -540,7 +541,7 @@ export function createTacticalView(T, sprites) {
         hide(v); hooks.update?.(); break;
       }
       case 'tactic': await hooks.tactic?.(ev); await tacticFx(ev, hooks); retag(); break;
-      case 'capture': popup('被俘!', posOf(ev.u).clone().setY(2.2), units.get(ev.u).look); await kill(ev.u, { fade: true }); break;
+      case 'capture': popup(t('tactical.pop_captured'), posOf(ev.u).clone().setY(2.2), units.get(ev.u).look); await kill(ev.u, { fade: true }); break;
       case 'round': retag(); hooks.round?.(ev); await sleep(d(120)); break;
       // Back from a 单挑: the generals' bars take the HP the duel left them, and one slain or taken falls.
       case 'duelEnd': for (const s of ['a', 'd']) { const gu = battle.gen(s); tag(gu); if (gu.dead || gu.out) await kill(gu, { fade: battle.side[s].fate !== 'dead' }); } hooks.update?.(); break;
@@ -607,7 +608,7 @@ export function createTacticalView(T, sprites) {
     build, play, tag, settle, aim,
     busy: () => marching.size > 0, // a step or a fall back from a blow is still running (settle() waits for them)
     // The war this 白兵 belongs to: { month, city } (the battlefield's seat sets the latitude).
-    setPlace(p) { where = p; place = env.set(p); loading = loadTacticalGround(p.month, p.city).catch((e) => console.warn('白兵 ground', e)); },
+    setPlace(p) { where = p; place = env.set(p); loading = loadTacticalGround(p.month, p.city).catch((e) => console.warn('melee ground', e)); },
     // The painted field's materials for the place set last (build() falls back to tiles without them).
     ready() { return loading; },
     setSpeed(s) { speed = s; },

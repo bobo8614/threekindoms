@@ -168,7 +168,7 @@ test('stored pad shortcuts open numbered slots, quick-save and quick-load, and c
   await walkTo(p, 'down', /清除绑定/); await tap(ok);
   await tap(back); await tap('x'); await p.locator('.wikitable').waitFor(); await tap(back);
   await settings(); await walkTo(p, 'down', /恢复默认/); await tap(ok); await tap(ok);
-  assert.equal(await p.locator('.sysmenu-group[data-tab=手柄]').getByText('未绑定', { exact: false }).count(), 4);
+  assert.equal(await p.locator('.sysmenu-group[data-tab=gamepad]').getByText('未绑定', { exact: false }).count(), 4);
   assert.equal(await p.locator('.topbar .record-hints').isVisible(), false);
   assert.deepEqual(p.errors, []);
   await p.close();

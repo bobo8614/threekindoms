@@ -101,8 +101,8 @@ for (const [part, want, wrong] of [['attempt', 3, 8], [undefined, 8, 3], ['after
 test('every command, 计略 and AI war scene has a published storyboard', async () => {
   const missing = await page.evaluate(async () => {
     const V = await import('./src/vignette.js'), idx = await fetch('assets/ai/vignettes/index.json').then((x) => x.json());
-    const acts = ['出阵', '防灾', '记录', '征兵', '调遣', '运输', '搜索', '侦察', '赏赐', '赈济', '买米', '卖米', '卖宝', '医馆', '书馆', '铁铺', '同盟', '诱纳', '离间'];
-    const names = [...acts.map((a) => V.sceneFor(a)), ...['land', 'industry', 'pop'].map((f) => V.sceneFor('开发', f)), ...V.WAR_SCENES];
+    const acts = ['march', 'prevent', 'save', 'conscript', 'move', 'transport', 'search', 'scout', 'reward', 'alms', 'buy_rice', 'sell_rice', 'sell_treasure', 'hospital', 'school', 'smithy', 'alliance', 'lure', 'sow'];
+    const names = [...acts.map((a) => V.sceneFor(a)), ...['land', 'industry', 'pop'].map((f) => V.sceneFor('develop', f)), ...V.WAR_SCENES];
     return names.filter((n) => !idx[n]?.story);
   });
   assert.deepEqual(missing, []);

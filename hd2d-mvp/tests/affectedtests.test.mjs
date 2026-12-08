@@ -18,7 +18,7 @@ test('the base tests stay for app.js, ui.js and ui.css, whatever the lines say',
 
 test('lines of app.js pick the tests of the area they mention', () => {
   const cases = [
-    ['+  const row = sysButtons();', 'sysmenu'], ['+    const zone = padZone();', 'gamepad'], ['-const TABS = { 城: [] };', 'dockcommands'],
+    ['+  const row = sysButtons();', 'sysmenu'], ['+    const zone = padZone();', 'gamepad'], ['-const TABS = { city: [] };', 'dockcommands'],
     ['+commandDock.close?.();', 'command'], ['+async function quickRecord() {', 'quick-save'], ['+  await withSuspendLock(() => 0);', 'suspend-lock'],
     ['+function placeStrategyHud() {', 'hudlayout'], ['+  quitGame();', 'androidback'], ['+  window.desktop?.quit();', 'desktopwindow'],
     ['+G.setPlaceNames(true);', 'placenames'], ['+writePref(PREF.threat, 1);', 'prefs'], ['+  case "disaster": break;', 'disaster'],

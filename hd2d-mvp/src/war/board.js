@@ -12,7 +12,7 @@ import { seasonEnv } from '../seasonenv.js';
 import { seeThrough } from '../seethrough.js';
 import { W, H, FOREST, SAND, PLAIN, RIVER, MOUNT, CASTLE } from '../core/field.js';
 import { factionColor } from '../core/game.js';
-import { WATER_Y, PITCH, KIND, PLATE_M, PLATE_PX, DIRS, woodsOf, keySun, phase, WAR_RAIN } from './shared.js';
+import { WATER_Y, PITCH, KIND, PLATE_M, PLATE_PX, DIRS, woodsOf, keySun, phase, WAR_RAIN, villageMark } from './shared.js';
 import { PLAIN_Y, CASTLE_Y, RIVER_BED_Y, hillTop } from './heights.js';
 
 export function makeBoard(wv) {
@@ -205,9 +205,8 @@ export function makeBoard(wv) {
   tp = phase('war:water+season', tp);
   const torches = dressing.lights;
   let vsignW = 0; const vsigns = []; // each village sign's element and its cell's centre: a sign over a cell on screen is kept on screen too
-  const VICON = { 米店: '米', 武器店: '武', 病院: '医' };
   if (!flat) field.villages.forEach((v, i) => { // the flat map draws its own village signs
-    const el = document.createElement('div'); el.className = 'vtag'; el.textContent = VICON[v.kind] || '村';
+    const el = document.createElement('div'); el.className = 'vtag'; el.textContent = villageMark(v.kind);
     // A wooden plaque hung 0.4 over the main roof's ridge (0.45 over the cell's top), always facing the screen.
     const lab = new CSS2DObject(el); lab.position.set(dressing.labels[i].x, topY(v.x, v.y) + 0.85, dressing.labels[i].z); scene.add(lab);
     vsigns.push({ el, lab, cell: new THREE.Vector3(wx(v.x), topY(v.x, v.y), wz(v.y)), w: 0, h: 0 });
@@ -220,5 +219,5 @@ export function makeBoard(wv) {
   // vsignW is reassigned later (the units' tag layout): it is read and written as wv.vsignW from here on, never copied.
   return { audio, ui, sprites, map, human, scene, camera, sun, back, hemi, env, where, G, flat, wx, wz, terr, inside, hillCell, topY,
     APRON, GW, GH, grid, tiles, r, billboards, S, dressing, woods, dressed, LANDMARK_KEEP, cutout, still, sky, shafts, waterTex, torches,
-    vsignW, vsigns, VICON, disposeBoard };
+    vsignW, vsigns, disposeBoard };
 }

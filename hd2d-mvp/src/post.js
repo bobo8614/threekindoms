@@ -39,7 +39,7 @@ const Dof = {
     void main(){
       vec4 c0 = colAt(vUv);
       float cc = cocAt(vUv), reach = max(0., -cc), wsum = 1.;
-      // No blur (the 战术 overhead view, the stack off): every tap would land on this pixel and give back c0 and cc.
+      // No blur (the tactics overhead view, the stack off): every tap would land on this pixel and give back c0 and cc.
       if (radius <= 0.) { gl_FragColor = vec4(c0.rgb, fromDepth > .5 ? cc : 1.); return; }
       vec3 sum = c0.rgb;
       for (int i = -8; i <= 8; i++) {

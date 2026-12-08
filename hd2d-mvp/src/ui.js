@@ -1,7 +1,8 @@
 // Small DOM toolkit for the game HUD: element builder, modal dialogs that resolve to a value,
 // click-through message boxes, toasts, banners and officer/city pickers.
-import { data, name, cityName, maxHp, artOf } from './core/game.js';
+import { data, name, cityName, maxHp, artOf, armyName } from './core/game.js';
 import { PHONE } from './phone.js';
+import { t } from './core/i18n.js';
 
 // A mouse's side buttons (3 back, 4 forward) mean history back/forward to Chromium and Electron, and a game is
 // never saved on its own, so a brushed side button used to leave the running game. Both pages swallow them here;
@@ -105,7 +106,8 @@ export function restyleArt(el = document) {
 // forced: a decision the player must make — Esc and a click on the backdrop do not dismiss it.
 // focus(box): the control the keys start on (the choice made last time, say) instead of the dialog itself. A held Enter or Space
 // never presses anything in a dialog, so starting on a button does not let a key held from the dialog before run through this one.
-export function modal(title, build, { wide = false, light = false, label = '', forced = false, focus = null } = {}) {
+// id: which dialog it is (data-modal), for ui.css and tests, whatever the language of its title.
+export function modal(title, build, { wide = false, light = false, label = '', forced = false, focus = null, id = '' } = {}) {
   return new Promise((resolve) => {
     // Keyboard: the dialog itself takes the focus (not its 确定, which an Enter held through the messages before it
     // would press), Tab cycles inside it, and the focus goes back where it was when it closes.
@@ -122,7 +124,7 @@ export function modal(title, build, { wide = false, light = false, label = '', f
         f[n].focus();
       }
     };
-    const box = h('div', { class: 'panel modal', role: 'dialog', 'aria-modal': 'true', tabindex: '-1', 'aria-label': label || title, style: wide ? { minWidth: 'min(720px,94vw)' } : null }, title ? h('h3', {}, title) : null);
+    const box = h('div', { class: 'panel modal', role: 'dialog', 'aria-modal': 'true', tabindex: '-1', 'aria-label': label || title, 'data-modal': id || null, style: wide ? { minWidth: 'min(720px,94vw)' } : null }, title ? h('h3', {}, title) : null);
     const shade = h('div', { class: `shade ${light ? 'light' : ''}`, onmousedown: (e) => { if (e.target === shade && !forced) close(null); } }, box);
     box.append(...[build(close)].flat().filter((x) => x != null && x !== false));
     box.addEventListener('keydown', (e) => { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.tagName !== 'INPUT') { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -133,7 +135,7 @@ export function modal(title, build, { wide = false, light = false, label = '', f
   });
 }
 // focusOk: the keys start on 确定 (a step the player walks through with Enter, as 再施 → its target → this).
-export const confirmBox = (title, text, { focusOk = false } = {}) => modal(title, (close) => [h('p', {}, text), h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(false) }, '取消'), h('button', { class: 'btn primary', onclick: () => close(true) }, '确定'))],
+export const confirmBox = (title, text, { focusOk = false } = {}) => modal(title, (close) => [h('p', {}, text), h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(false) }, t('ui.cancel')), h('button', { class: 'btn primary', onclick: () => close(true) }, t('ui.ok')))],
   { focus: (box) => (focusOk ? box.querySelector('.btn.primary') : null) });
 
 // Story message with optional portrait; click / key to continue.
@@ -143,7 +145,7 @@ export const confirmBox = (title, text, { focusOk = false } = {}) => modal(title
 export function message(title, text, who = null, mood = 'calm', { auto = 0 } = {}) {
   return new Promise((resolve) => {
     if (auto) setTimeout(() => el.isConnected && done(), auto);
-    const body = h('p', { html: text }), more = h('span', { class: 'more' }, h('span', { 'aria-hidden': 'true' }, '▼'), ' 继续');
+    const body = h('p', { html: text }), more = h('span', { class: 'more' }, h('span', { 'aria-hidden': 'true' }, '▼'), ` ${t('ui.continue')}`);
     const nodes = [], walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) { nodes.push([walk.currentNode, walk.currentNode.textContent]); walk.currentNode.textContent = ''; }
     const total = nodes.reduce((a, [, t]) => a + t.length, 0);
@@ -200,23 +202,24 @@ export function officerRow(g, id, { on, onclick, extra } = {}) {
   return h('div', { class: `off ${on ? 'on' : ''}`, 'data-id': id, ...(onclick ? pressable(onclick, { 'aria-pressed': on ? 'true' : null }) : {}) },
     avatar(id),
     // 军 on the name line, where a narrow panel has room (侦察 reads a rival's officers here, 霸王之王@devblog 2026-11-25).
-    h('div', {}, h('div', { class: 'nm' }, name(id), extra ? h('em', {}, extra) : null, h('small', { class: 'army' }, `${o.army}军`)),
-      h('div', { class: 'sub' }, ...[['武', o.war], ['智', o.int], ['德', o.virtue], ['忠', o.loyalty]].map(([k, v]) => h('span', {}, k, h('b', {}, v))))),
-    h('div', { class: 'tr' }, h('b', {}, o.soldiers), h('br'), `体${o.hp}/${maxHp(o, id)}`));
+    h('div', {}, h('div', { class: 'nm' }, name(id), extra ? h('em', {}, extra) : null, h('small', { class: 'army' }, t('ui.army_tag', { army: armyName(o.army) }))),
+      h('div', { class: 'sub' }, ...[['war', o.war], ['int', o.int], ['virtue', o.virtue], ['loyalty', o.loyalty]].map(([k, v]) => h('span', {}, t(`ui.col.${k}`), h('b', {}, v))))),
+    h('div', { class: 'tr' }, h('b', {}, o.soldiers), h('br'), t('ui.hp_of', { hp: o.hp, max: maxHp(o, id) })));
 }
 // Officer list as the original lays it out: one line per officer, the numbers in aligned columns
 // (体 武 知 忠 德) so officers compare at a glance; a column header sorts by it (again: back to roster order).
 // opts: selected (Set, marks rows), onPick(id), extra(id) → tag after the name, disabled(id) → reason or null.
-const COLS = [['体', (o, d) => o.hp, (o) => `${o.hp}/${maxHp(o)}`, (o) => o.hp < maxHp(o) / 2], ['武', (o) => o.war], ['智', (o) => o.int], ['德', (o) => o.virtue],
-  ['忠', (o) => o.loyalty, null, (o) => o.loyalty < 60], ['兵', (o) => o.soldiers], ['军', (o) => o.army, (o) => o.army]];
-// cols: more columns after the standard ones, in COLS's form (the 铁铺 adds the gear each one has, feedback R08).
+// The headers are read as the table is made (ui.col.*).
+const COLS = () => [[t('ui.col.hp'), (o, d) => o.hp, (o) => `${o.hp}/${maxHp(o)}`, (o) => o.hp < maxHp(o) / 2], [t('ui.col.war'), (o) => o.war], [t('ui.col.int'), (o) => o.int], [t('ui.col.virtue'), (o) => o.virtue],
+  [t('ui.col.loyalty'), (o) => o.loyalty, null, (o) => o.loyalty < 60], [t('ui.col.troops'), (o) => o.soldiers], [t('ui.col.army'), (o) => o.army, (o) => armyName(o.army)]];
+// cols: more columns after the standard ones, in COLS's form, header text first (the 铁铺 adds the gear each one has, feedback R08).
 export function officerTable(g, ids, { selected = null, onPick, extra, disabled, cols = [] } = {}) {
   let sortBy = -1;
-  const COLS_ = [...COLS, ...cols];
+  const COLS_ = [...COLS(), ...cols];
   const table = h('table', { class: 'otable' });
   const draw = () => {
     const D = data().officers, list = sortBy < 0 ? ids : [...ids].sort((a, b) => { const k = COLS_[sortBy][1]; return k(g.officers[b], D[b]) - k(g.officers[a], D[a]) || 0; });
-    const head = h('tr', {}, h('th', { class: 'ck' }), h('th', { class: 'nm' }, '武将'), ...COLS_.map(([t], i) => h('th', { class: sortBy === i ? 'on' : '', title: `按${t}排序`, onclick: () => { sortBy = sortBy === i ? -1 : i; draw(); } }, t)));
+    const head = h('tr', {}, h('th', { class: 'ck' }), h('th', { class: 'nm' }, t('ui.col.officer')), ...COLS_.map(([col], i) => h('th', { class: sortBy === i ? 'on' : '', title: t('ui.sort_by', { col }), onclick: () => { sortBy = sortBy === i ? -1 : i; draw(); } }, col)));
     table.replaceChildren(h('thead', {}, head), h('tbody', {}, ...list.map((id) => {
       const o = g.officers[id], d = D[id], why = disabled?.(id), on = selected?.has(id);
       return h('tr', { class: `${on ? 'on' : ''} ${why ? 'off-dis' : ''}`, 'data-id': id, title: why || null, ...(onPick && !why ? pressable(() => onPick(id), { 'aria-pressed': selected ? String(!!on) : null }) : {}) },
@@ -235,10 +238,10 @@ export function officerTable(g, ids, { selected = null, onPick, extra, disabled,
 // forced: one must be picked (an heir): no 取消, and Esc and the backdrop do not dismiss it.
 export function pickOfficers(g, title, ids, { min = 1, max = 1, note = '', extra, summary, cols, last = null, forced = false } = {}) {
   if (!ids.includes(last)) last = null;
-  const extra0 = extra; if (last != null) extra = (id) => [extra0?.(id), id === last ? '上次' : null].filter(Boolean).join(' ') || null;
+  const extra0 = extra; if (last != null) extra = (id) => [extra0?.(id), id === last ? t('ui.last_time') : null].filter(Boolean).join(' ') || null;
   return modal(title, (close) => {
     const sel = new Set(), single = max === 1 && min === 1;
-    const ok = h('button', { class: 'btn primary', disabled: true, onclick: () => close([...sel]) }, '确定');
+    const ok = h('button', { class: 'btn primary', disabled: true, onclick: () => close([...sel]) }, t('ui.ok'));
     const count = h('span', { class: 'hint count' });
     const all = h('button', { class: 'btn', onclick: () => { if (sel.size) sel.clear(); else for (const id of ids.slice(0, max)) sel.add(id); draw(); } });
     const table = officerTable(g, ids, { selected: single ? null : sel, extra, cols, onPick: (id) => {
@@ -250,15 +253,15 @@ export function pickOfficers(g, title, ids, { min = 1, max = 1, note = '', extra
       const focused = table.contains(document.activeElement) ? document.activeElement.dataset.id : null;
       table.redraw(); if (focused != null) table.querySelector(`tr[data-id="${focused}"]`)?.focus();
       ok.disabled = sel.size < min;
-      count.innerHTML = `已选 <b>${sel.size}</b> / ${max}${summary ? `　${summary([...sel])}` : ''}`;
-      all.textContent = sel.size ? '清除' : ids.length > max ? `选前${max}人` : '全选';
+      count.innerHTML = summary ? t('ui.picked_summary', { n: sel.size, max, summary: summary([...sel]) }) : t('ui.picked', { n: sel.size, max });
+      all.textContent = sel.size ? t('ui.clear') : ids.length > max ? t('ui.pick_first', { n: max }) : t('ui.pick_all');
     };
     draw();
     return [note ? h('p', { class: 'hint' }, note) : null, h('div', { class: 'otable-wrap' }, table),
       // One to pick: the pick is the click on his row; 取消 stands in the foot as in the city picker, so a phone (no Esc, the
       // window over the whole screen, no shade to tap) has its way out too.
-      !single ? h('div', { class: 'foot' }, count, h('span', { style: { flex: 1 } }), all, h('button', { class: 'btn', onclick: () => close(null) }, '取消'), ok)
-        : forced ? null : h('div', { class: 'foot' }, h('span', { style: { flex: 1 } }), h('button', { class: 'btn', onclick: () => close(null) }, '取消'))];
+      !single ? h('div', { class: 'foot' }, count, h('span', { style: { flex: 1 } }), all, h('button', { class: 'btn', onclick: () => close(null) }, t('ui.cancel')), ok)
+        : forced ? null : h('div', { class: 'foot' }, h('span', { style: { flex: 1 } }), h('button', { class: 'btn', onclick: () => close(null) }, t('ui.cancel')))];
   }, { wide: true, forced, focus: (box) => (last != null ? box.querySelector(`tr[data-id="${last}"]`) : null) });
 }
 // hover(cid | null) lets the caller point the city out on the map while its button is hovered or focused.
@@ -266,7 +269,7 @@ export async function pickCity(title, cids, describe = () => '', { hover } = {})
   const res = await modal(title, (close) => [h('div', { class: 'cities' }, cids.map((c) => h('button', { class: 'btn', onclick: () => close(c),
     onmouseenter: () => hover?.(c), onfocus: () => hover?.(c), onmouseleave: () => hover?.(null) },
     cityName(c), describe(c) ? h('small', { style: { marginLeft: '6px', color: 'var(--dim)' } }, describe(c)) : null))),
-    h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, '取消'))], { light: !!hover });
+    h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, t('ui.cancel')))], { light: !!hover });
   hover?.(null);
   return res;
 }
@@ -274,7 +277,7 @@ export async function pickCity(title, cids, describe = () => '', { hover } = {})
 // live(vals) → html shown under the sliders and refreshed as they move (e.g. how long the rice lasts).
 // Each row also has a box to type the amount in (feedback G03, 2026-11-04). What the box holds counts once it is a legal amount;
 // until then 确定 waits, and leaving the box (or Enter) puts it right in sight: empty is the last amount, otherwise the nearest legal one.
-export function sliders(title, fields, { note = '', ok = '确定', validate, live } = {}) {
+export function sliders(title, fields, { note = '', ok = t('ui.ok'), validate, live } = {}) {
   return modal(title, (close) => {
     // The starting amount is kept inside the row: 赏金 starts at 50, but with 10–19 金 the only amount is 10, the slider has nothing
     // to move and 确定 sent the 50 the city did not have (西风@devblog, 2026-11-17).
@@ -317,7 +320,7 @@ export function sliders(title, fields, { note = '', ok = '确定', validate, liv
         onkeydown: (e) => { const d = KEYS[e.key]; if (!d) return; e.preventDefault(); set(stepFrom(vals[f.key], d)); } });
       // Digits only, full-width ones (a Chinese IME's) included. A partly typed amount is left as it stands: the 1 of a 100 under a minimum of 10.
       const typed = () => {
-        const text = out.value.replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, ''), n = Number(text);
+        const text = out.value.replace(/[\uff10-\uff19]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/\D/g, ''), n = Number(text);
         if (text !== out.value) out.value = text;
         if (text !== '' && n >= f.min && n <= f.max && nearest(n) === n) set(n); else { settle(false); check(); }
       };
@@ -328,7 +331,7 @@ export function sliders(title, fields, { note = '', ok = '确定', validate, liv
         return true;
       };
       let fresh = false; // a click that gave the box the focus leaves the whole amount selected, ready to be typed over
-      const out = h('input', { class: 'val amount', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 6, value: vals[f.key], disabled: f.max <= f.min, 'aria-label': `${f.label}数量`,
+      const out = h('input', { class: 'val amount', type: 'text', inputmode: 'numeric', autocomplete: 'off', maxlength: 6, value: vals[f.key], disabled: f.max <= f.min, 'aria-label': t('ui.amount_of', { label: f.label }),
         onfocus: () => { fresh = true; out.select(); }, onmouseup: (e) => { if (fresh) e.preventDefault(); fresh = false; }, onblur: commit,
         oninput: (e) => { if (!e.isComposing) typed(); }, oncompositionend: typed,
         onkeydown: (e) => {
@@ -342,7 +345,7 @@ export function sliders(title, fields, { note = '', ok = '确定', validate, liv
           if (next) next.focus(); else if (!btn.disabled) btn.click();
         } });
       boxes.push(out);
-      const quick = (t, v) => h('button', { class: 'btn mini', disabled: f.max <= f.min, onclick: () => set(v) }, t);
+      const quick = (text, v) => h('button', { class: 'btn mini', disabled: f.max <= f.min, onclick: () => set(v) }, text);
       // Phone: − and ＋ at the slider's ends, one step a tap (a thumb cannot set 1 in 9999 by dragging). Held, the button repeats, and
       // the longer it is held the more steps each repeat takes, so a far amount is reached without a hundred taps.
       const nudge = (dir) => {
@@ -350,18 +353,18 @@ export function sliders(title, fields, { note = '', ok = '确定', validate, liv
         const stop = () => { clearTimeout(timer); timer = 0; };
         const go = () => { commit(); const k = reps < 12 ? 1 : reps < 30 ? 5 : reps < 60 ? 20 : 100; reps++; set(stepFrom(vals[f.key], dir) + dir * step * (k - 1)); };
         const again = () => { if (b.disabled || !b.isConnected) return stop(); go(); timer = setTimeout(again, 80); };
-        const b = h('button', { class: `btn mini nudge ${dir < 0 ? 'less' : 'more'}`, 'aria-label': `${f.label}${dir < 0 ? '减少' : '增加'}`,
+        const b = h('button', { class: `btn mini nudge ${dir < 0 ? 'less' : 'more'}`, 'aria-label': t(dir < 0 ? 'ui.less_of' : 'ui.more_of', { label: f.label }),
           onpointerdown: (e) => { if (b.disabled) return; e.preventDefault(); stop(); reps = 0; go(); timer = setTimeout(again, 380); },
           onpointerup: stop, onpointercancel: stop, onpointerleave: stop,
-          onclick: (e) => { if (e.detail === 0) { reps = 0; go(); } } }, dir < 0 ? '−' : '＋'); // a key or a script; a pointer has stepped already
+          onclick: (e) => { if (e.detail === 0) { reps = 0; go(); } } }, dir < 0 ? '−' : t('ui.plus_sign')); // a key or a script; a pointer has stepped already
         return b;
       };
       const less = PHONE ? nudge(-1) : null, more = PHONE ? nudge(1) : null;
       ends();
       // The cap is on 最多 itself; unit: the price and where it goes, beside the amount (征兵: 每百人 20 金 · 进预备兵).
-      return h('div', { class: 'row' }, h('label', {}, f.label), quick('最少', f.min), less, input, more, quick(`最多 ${f.max}`, f.max), out, f.unit ? h('small', { class: 'hint unit' }, f.unit) : null);
+      return h('div', { class: 'row' }, h('label', {}, f.label), quick(t('ui.min'), f.min), less, input, more, quick(t('ui.max_n', { n: f.max }), f.max), out, f.unit ? h('small', { class: 'hint unit' }, f.unit) : null);
     });
     check();
-    return [note ? h('p', { class: 'hint', html: note }) : null, ...rows, info, h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, '取消'), btn)];
+    return [note ? h('p', { class: 'hint', html: note }) : null, ...rows, info, h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, t('ui.cancel')), btn)];
   });
 }
