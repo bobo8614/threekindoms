@@ -5,12 +5,14 @@
 // where the next one could not be given (the gold, the books, a cap), and says where and why. Rules only: no rendering.
 import { name, maxHp, studyFee, heal, study, reward, charity, sow, lure, search } from './game.js';
 import { STRATS } from './field.js';
+import { t, t as tr, tn } from './i18n.js'; // tr: where a target unit is called t
 
 // For each officer in the order given: step(id) once, or (until) again and again till he is full (full(result): the refusal that
 // says so). A refusal that is not his being full stops the whole run (金不足, 没有宝物); so does a time that raised nothing (a gift
 // from a ruler of little 人德 can add 0 to 忠诚, and would again), and so do the books running out, which is said when anyone
 // was left (done(id): he needs nothing more). Resolves { ok, books, lines: [{ id, n, gain }], stop, msg } — one officer once just
-// as the command always told it, more a line each, joined by 　 — or, when nothing could be done, the first refusal itself.
+// as the command always told it, more a line each, joined by U+3000 (in every language: the war picture's caption breaks the
+// lines there) — or, when nothing could be done, the first refusal itself.
 function runOfficers(ids, { until, books, step, full, done, what }) {
   const lines = []; let used = 0, stop = null, refused = null, single = null;
   for (const [k, id] of ids.entries()) {
@@ -20,32 +22,32 @@ function runOfficers(ids, { until, books, step, full, done, what }) {
       if (!r.ok) { refused ??= r; if (!full(r)) stop = r; break; }
       used++; line.n++; line.gain += r.gain ?? 0; single ??= r;
       if (!until) break;
-      if (!r.gain) { stop = { msg: `${name(id)}这次没有提高` }; break; }
+      if (!r.gain) { stop = { msg: t('batch.no_gain', { who: name(id) }) }; break; }
     }
     if (line.n) lines.push(line);
     if (stop) break;
-    if (used >= books) { if (k < ids.length - 1 || (until && !done(id))) stop = { msg: '命令书已用完' }; break; }
+    if (used >= books) { if (k < ids.length - 1 || (until && !done(id))) stop = { msg: t('batch.out_of_books') }; break; }
   }
   if (!used) return refused;
   if (ids.length === 1 && used === 1 && !until) return { ...single, books: 1, lines };
-  const msg = lines.map((l) => `${name(l.id)} ${what(l)}${l.n > 1 ? `（${l.n} 次）` : ''}`).join('　');
-  return { ok: true, books: used, lines, stop, msg: `${msg}${stop ? `（${stop.msg}，其余未执行）` : ''}` };
+  const msg = lines.map((l) => t(l.n > 1 ? 'batch.line_times' : 'batch.line', { who: name(l.id), what: what(l), n: l.n })).join('\u3000');
+  return { ok: true, books: used, lines, stop, msg: stop ? t('batch.stopped', { msg, why: stop.msg }) : msg };
 }
 
 export function healRun(g, cid, ids, { until = false, books = g.books } = {}) {
-  return runOfficers(ids, { until, books, step: (id) => heal(g, cid, id), full: (r) => r.msg === '体力已满',
-    done: (id) => g.officers[id].hp >= maxHp(g.officers[id]), what: (l) => `体力 +${l.gain}` });
+  return runOfficers(ids, { until, books, step: (id) => heal(g, cid, id), full: (r) => r.code === 'full',
+    done: (id) => g.officers[id].hp >= maxHp(g.officers[id]), what: (l) => t('batch.hp_gain', { n: l.gain }) });
 }
 export function studyRun(g, cid, ids, { until = false, books = g.books } = {}) {
   let spent = 0;
   const step = (id) => { const r = study(g, cid, id); if (r.ok) spent += r.cost; return r; };
-  const res = runOfficers(ids, { until, books, step, full: (r) => r.msg === '智力80以上无法再学', done: (id) => g.officers[id].int >= 80, what: (l) => `智力 +${l.gain}` });
-  return res?.ok && res.books > 1 ? { ...res, msg: `${res.msg}　共花费${spent}金` } : res;
+  const res = runOfficers(ids, { until, books, step, full: (r) => r.code === 'full', done: (id) => g.officers[id].int >= 80, what: (l) => t('batch.int_gain', { n: l.gain }) });
+  return res?.ok && res.books > 1 ? { ...res, msg: t('batch.study_total', { msg: res.msg, gold: spent }) } : res;
 }
 // gold: the 赏金 of each time (10–100); treasure: one 宝物 each time instead.
 export function rewardRun(g, cid, ids, { gold = 0, treasure = false, until = false, books = g.books } = {}) {
-  return runOfficers(ids, { until, books, step: (id) => reward(g, cid, id, gold, treasure), full: (r) => r.msg === '忠诚已高，无需赏赐',
-    done: (id) => g.officers[id].loyalty >= 90, what: (l) => `忠诚 +${l.gain}` });
+  return runOfficers(ids, { until, books, step: (id) => reward(g, cid, id, gold, treasure), full: (r) => r.code === 'full',
+    done: (id) => g.officers[id].loyalty >= 90, what: (l) => t('batch.loyalty_gain', { n: l.gain }) });
 }
 
 // n times in a row, stopping at the first that cannot be given (统治度已满, 金米不足).
@@ -54,7 +56,7 @@ export function charityRun(g, cid, gold, rice, n) {
   for (let i = 0; i < n; i++) { const r = charity(g, cid, gold, rice); if (!r.ok) { stop = r; break; } one ??= r; done++; gain += r.gain; }
   if (!done) return stop;
   if (n === 1) return one;
-  return { ok: true, books: done, gain, msg: `统治度 +${gain}（${done} 次${stop ? `，${stop.msg}，其余未执行` : ''}）` };
+  return { ok: true, books: done, gain, msg: stop ? t('batch.charity_stopped', { n: gain, times: done, why: stop.msg }) : t('batch.charity', { n: gain, times: done }) };
 }
 // The same rumour n times; one that fails does not stop the run, a target at 忠诚 0 does.
 export function sowRun(g, actor, id, n) {
@@ -65,10 +67,10 @@ export function sowRun(g, actor, id, n) {
     one ??= r; done++; if (!r.failed) hit++;
   }
   if (n === 1) return one;
-  const now = g.officers[id].loyalty, left = done < n ? `，${name(id)}忠诚已为0，其余未执行` : '';
+  const now = g.officers[id].loyalty, vars = { who: name(id), times: done, hit, n: before - now, now };
   return hit
-    ? { ok: true, books: done, gain: before - now, msg: `离间${name(id)} ${done} 次，成功 ${hit} 次：忠诚 −${before - now}（现${now}）${left}` }
-    : { ok: true, books: done, failed: true, msg: `离间${name(id)} ${done} 次，均失败` };
+    ? { ok: true, books: done, gain: before - now, msg: t(done < n ? 'batch.sow_hits_zero' : 'batch.sow_hits', vars) }
+    : { ok: true, books: done, failed: true, msg: t('batch.sow_all_failed', vars) };
 }
 // Until he comes over, at most n times.
 export function lureRun(g, cid, actor, id, n) {
@@ -79,8 +81,8 @@ export function lureRun(g, cid, actor, id, n) {
   }
   if (n === 1) return last;
   return last.joined != null
-    ? { ...last, books: done, msg: `${last.msg}（第 ${done} 次）` }
-    : { ...last, books: done, msg: `诱纳${name(id)} ${done} 次，均失败${done < n ? `，${last.msg}` : ''}` };
+    ? { ...last, books: done, msg: t('batch.lure_joined', { msg: last.msg, n: done }) }
+    : { ...last, books: done, msg: t(done < n ? 'batch.lure_failed_more' : 'batch.lure_failed', { who: name(id), times: done, msg: last.msg }) };
 }
 // At most n times by the same officer. Coin, rice and 宝物 are added up; the first time that turns up someone (who joins, names
 // a price or says no) ends the run, so whether to pay him is still the player's to answer. Resolves { books, steps, last, found }.
@@ -96,7 +98,27 @@ export function searchRun(g, cid, id, n) {
   return { books: steps.length, steps, last: steps.at(-1), found };
 }
 // What the coin, rice and 宝物 found came to: '金 73、米 64', or null for nothing.
-export const foundText = (f) => [f.gold && `金 ${f.gold}`, f.rice && `米 ${f.rice}`, f.treasure && `宝物 ${f.treasure} 件`].filter(Boolean).join('、') || null;
+export const foundText = (f) => [f.gold && t('batch.found_gold', { n: f.gold }), f.rice && t('batch.found_rice', { n: f.rice }), f.treasure && tn('batch.found_treasure', f.treasure)]
+  .filter(Boolean).join(t('rules.list_sep')) || null;
+// What a city's last 搜索 turned up, kept in the record (app.js noteSearch: g.searched[cid].what) as data and told in the page's
+// language when its panel shows it: joined, left (named a price, not paid) or refused { who }; nothing; one find, gold, rice,
+// much_gold or treasure { n } (search()'s code); several added up, found { gold, rice, treasure } (searchRun). A record written
+// before December 2026 holds the words themselves, in the language of the day: they are shown as they were written.
+export const searchNoteOf = (r) => (r.joined != null ? { kind: 'joined', who: r.joined } : r.refused != null ? { kind: 'refused', who: r.refused }
+  : r.nothing ? { kind: 'nothing' } : { kind: r.code, n: r.n });
+const FOUND_ONE = { gold: 'rules.found_gold', rice: 'rules.found_rice', much_gold: 'rules.found_much_gold' };
+export function searchNoteText(w) {
+  if (typeof w === 'string') return w;
+  switch (w?.kind) {
+    case 'joined': return t('act.search_note_joined', { who: name(w.who) });
+    case 'left': return t('act.search_note_left', { who: name(w.who) });
+    case 'refused': return t('rules.refused', { who: name(w.who) });
+    case 'nothing': return t('act.found_nothing');
+    case 'found': return t('act.found', { got: foundText(w) });
+    case 'treasure': return tn('rules.found_treasure', w.n);
+  }
+  return FOUND_ONE[w?.kind] ? t(FOUND_ONE[w.kind], { n: w.n }) : '';
+}
 
 // ---------- 计略 several times in a row (羽之@devblog, 2026-11-18; docs/战场计略连续施放方案_2026-11-18.md) ----------
 // Not in the ROM, which confirms and plays every cast on its own. Each time here is field.cast itself (core/field.js): its own
@@ -116,13 +138,13 @@ export function castRun(field, u, id, t, n) {
   for (let i = 0; i < n; i++) {
     if (i) {
       const last = steps[i - 1];
-      if (field.over) stop = { why: 'over', msg: '战斗已结束' };
-      else if (t?.gone) stop = { why: 'gone', msg: `${who()}${t.fate === 'captured' ? '被擒' : t.fate === 'dead' ? '阵亡' : '离场'}` };
-      else if (last.hit && UNTIL_HIT.includes(id)) stop = { why: 'took', msg: id === 8 ? `${who()}已倒戈` : `${S.name}已生效` };
-      else if (last.hit && last.hits.length && !last.hits.some((h) => h.soldiers || h.hp || h.rice)) stop = { why: 'nothing', msg: last.hits.some((h) => h.rice != null) ? '敌军米已尽' : last.hits.every((h) => h.soldiers != null && !field.O(h.u.id).soldiers) ? `${[...new Set(last.hits.map((h) => name(h.u.id)))].join('、')}兵尽` : '这次没有造成损失' };
-      else if (t && LONE_LOSS.includes(id) && !field.O(t.id).soldiers) stop = { why: 'nothing', msg: `${who()}兵尽` };
-      else if (t && id === 5 && !field.chest(t.side).rice) stop = { why: 'nothing', msg: '敌军米已尽' };
-      else if (!field.canCast(u, id, t)) stop = field.pool[u.side] < S.cost ? { why: 'pool', msg: '机动力不足' } : { why: 'illegal', msg: `${who()}已不符合${S.name}的条件` };
+      if (field.over) stop = { why: 'over', msg: tr('batch.war_over') };
+      else if (t?.gone) stop = { why: 'gone', msg: tr(t.fate === 'captured' ? 'batch.target_captured' : t.fate === 'dead' ? 'batch.target_dead' : 'batch.target_left', { who: who() }) };
+      else if (last.hit && UNTIL_HIT.includes(id)) stop = { why: 'took', msg: id === 8 ? tr('batch.defected', { who: who() }) : tr('batch.took', { name: S.name }) };
+      else if (last.hit && last.hits.length && !last.hits.some((h) => h.soldiers || h.hp || h.rice)) stop = { why: 'nothing', msg: last.hits.some((h) => h.rice != null) ? tr('batch.no_enemy_rice') : last.hits.every((h) => h.soldiers != null && !field.O(h.u.id).soldiers) ? tr('batch.no_troops', { who: [...new Set(last.hits.map((h) => name(h.u.id)))].join(tr('rules.list_sep')) }) : tr('batch.no_loss') };
+      else if (t && LONE_LOSS.includes(id) && !field.O(t.id).soldiers) stop = { why: 'nothing', msg: tr('batch.no_troops', { who: who() }) };
+      else if (t && id === 5 && !field.chest(t.side).rice) stop = { why: 'nothing', msg: tr('batch.no_enemy_rice') };
+      else if (!field.canCast(u, id, t)) stop = field.pool[u.side] < S.cost ? { why: 'pool', msg: tr('field.no_mobility') } : { why: 'illegal', msg: tr('batch.illegal', { who: who(), name: S.name }) };
       if (stop) break;
     }
     const r = field.cast(u, id, t); // checks canCast itself before it rolls anything

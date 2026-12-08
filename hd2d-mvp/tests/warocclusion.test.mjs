@@ -7,6 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { PLAIN_Y, CASTLE_Y, RIVER_BED_Y, hillTop } from '../src/war/heights.js';
+import { nameOf } from '../src/core/i18n.js';
 
 const D = JSON.parse(readFileSync(new URL('../data/game-data.json', import.meta.url), 'utf8'));
 const W = 32, H = 19, PITCH = 0.663, YAWS = [1, 3, 5, 7].map((k) => k * Math.PI / 4); // src/war/shared.js, src/core/field.js
@@ -44,7 +45,7 @@ test('on every battlefield and from every corner, the ground hides no general by
   let cells = 0, worst = 0;
   D.maps.forEach((map, c) => {
     if (!map.flat().includes(MOUNT) && !map.flat().includes(CASTLE)) return;
-    YAWS.forEach((yaw, k) => { for (const r of hidden(map, yaw)) { cells++; worst = Math.max(worst, r.hid); if (r.hid >= LIMIT) bad.push(`${D.cities[c]?.name ?? c} (${r.x},${r.y}) view ${k}: ${(r.hid * 100).toFixed(0)}%`); } });
+    YAWS.forEach((yaw, k) => { for (const r of hidden(map, yaw)) { cells++; worst = Math.max(worst, r.hid); if (r.hid >= LIMIT) bad.push(`${D.cities[c] ? nameOf('city', D.cities[c].key) : c} (${r.x},${r.y}) view ${k}: ${(r.hid * 100).toFixed(0)}%`); } });
   });
   assert.ok(cells > 50000, `${cells} cells × views measured`);
   assert.deepEqual(bad.slice(0, 20), [], `${bad.length} cells hidden by a fifth or more (worst ${(worst * 100).toFixed(0)}%)`);

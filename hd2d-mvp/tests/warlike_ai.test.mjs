@@ -25,31 +25,31 @@ import * as G from '../src/core/game.js';
 import { housekeeping } from '../src/core/ai.js';
 const D2 = JSON.parse(readFileSync(new URL('../data/game-data.json', import.meta.url)));
 G.setData(D2);
-const oid = (n) => D2.officers.findIndex((o) => o.name === n);
+const oid = (k) => { const i = D2.officers.findIndex((o) => o.key === k); assert.ok(i >= 0, `no officer ${k}`); return i; };
 // 荆州 in 194 for a faction that does not favour 徐庶; 伊籍/周仓 already out, so 徐庶 heads the queue.
 function searchWith(opt, draws) {
-  const g = G.newGame(4, opt.level, 1), jing = D2.cities.find((c) => c.name === '荆州').id;
+  const g = G.newGame(4, opt.level, 1), jing = D2.cities.find((c) => c.key === 'jing_zhou').id;
   g.warlike = !!opt.warlike;
-  const f = g.factions.findIndex((x, i) => i !== g.player && x && !(D2.rules.search_preference[String(i)] || []).includes(oid('徐庶')));
+  const f = g.factions.findIndex((x, i) => i !== g.player && x && !(D2.rules.search_preference[String(i)] || []).includes(oid('xu_shu')));
   for (const c of g.cities) if (c.faction === f) c.faction = G.NONE;
   const c = g.cities[jing]; c.faction = f; c.officers = c.officers.slice(0, 3);
   g.year = 194;
-  for (const n of ['伊籍', '周仓']) g.officers[oid(n)].status = G.SERVING;
-  for (const n of ['徐庶', '诸葛亮']) g.officers[oid(n)].status = G.UNAPPEARED;
+  for (const n of ['yi_ji', 'zhou_cang']) g.officers[oid(n)].status = G.SERVING;
+  for (const n of ['xu_shu', 'zhuge_liang']) g.officers[oid(n)].status = G.UNAPPEARED;
   const r = () => (draws.length ? draws.shift() : 99);
   housekeeping(g, f, r, () => true);
-  return ['徐庶'].filter((n) => c.officers.includes(oid(n)));
+  return ['xu_shu'].filter((n) => c.officers.includes(oid(n)));
 }
 test('上级 searches every city every pass, non-favoured success 40%', () => {
-  assert.deepEqual(searchWith({ warlike: true, level: 2 }, [99, 39]), ['徐庶']);
+  assert.deepEqual(searchWith({ warlike: true, level: 2 }, [99, 39]), ['xu_shu']);
   assert.deepEqual(searchWith({ warlike: true, level: 2 }, [99, 40]), []);
 });
 test('off keeps 10% / 10%', () => {
   assert.deepEqual(searchWith({ level: 2 }, [99, 30]), []);
-  assert.deepEqual(searchWith({ level: 2 }, [0, 5]), ['徐庶']);
+  assert.deepEqual(searchWith({ level: 2 }, [0, 5]), ['xu_shu']);
 });
 test('初级 searches 20%, non-favoured success 10%', () => {
-  assert.deepEqual(searchWith({ warlike: true, level: 0 }, [19, 9]), ['徐庶']);
+  assert.deepEqual(searchWith({ warlike: true, level: 0 }, [19, 9]), ['xu_shu']);
   assert.deepEqual(searchWith({ warlike: true, level: 0 }, [0, 10]), []);
   assert.deepEqual(searchWith({ warlike: true, level: 0 }, [20, 0]), []);
 });

@@ -271,9 +271,9 @@ test('上级 attacks when strong enough', async () => {
 test('empty cities collect tax like any other, as the original', () => {
   G.setData(original);
   const g = G.newGame(4, 0, 1), got = new Map(G.income(g, 'gold'));
-  const want = { 辽东: 104, 西安阳: 65, 徐州: 183, 新野: 125, 交州: 72, 郁林: 65, 荆州: 205, 衡阳: 121, 长沙: 132, 零陵: 112, 永昌: 99 };
+  const want = { liao_dong: 104, xi_an_yang: 65, xu_zhou: 183, xin_ye: 125, jiao_zhou: 72, yu_lin: 65, jing_zhou: 205, heng_yang: 121, chang_sha: 132, ling_ling: 112, yong_chang: 99 };
   for (const [n, v] of Object.entries(want)) {
-    const cid = original.cities.findIndex((c) => c.name === n);
+    const cid = original.cities.findIndex((c) => c.key === n);
     assert.equal(g.cities[cid].faction, G.NONE, `${n} starts empty`);
     assert.equal(got.get(cid), v, `${n} tax`);
   }

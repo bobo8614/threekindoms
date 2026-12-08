@@ -621,7 +621,7 @@ test('a rider who kills with his first action is seen on the cell his second act
       const b = window.__tq, v = window.__game.tview, foe = side === 'a' ? 'd' : 'a', sleep = (ms) => new Promise((r) => setTimeout(r, ms)), out = [];
       for (const [speed, kills] of [[2, true], [4, true], [0.5, true], [2, false]]) {
         b.map = Array.from({ length: 10 }, () => Array(16).fill(0)); b.over = null; b.r = () => 0;
-        for (const s of ['a', 'd']) { b.side[s].o.army = '平'; b.side[s].F = 78; }
+        for (const s of ['a', 'd']) { b.side[s].o.army = 'plain'; b.side[s].F = 78; }
         b.side[side].cmd.cav = 'advance';
         const cav = { side, kind: 'cav', idx: 1, x: side === 'a' ? 7 : 8, y: 5, hp: 100 };
         const target = { side: foe, kind: 'inf', idx: 1, x: side === 'a' ? 8 : 7, y: 5, hp: kills ? 1 : 100 };
@@ -664,7 +664,7 @@ async function d204(page, { hp, press, speed = 1 }) {
     const note = (tag, x = {}) => log.push({ tag, ms: Math.round(performance.now() - t0), ...state(), ...x });
     const space = (tag = 'space') => { note(tag); dispatchEvent(new KeyboardEvent('keydown', { code: 'Space', key: ' ', bubbles: true })); note(`${tag}:after`); };
     b.map = Array.from({ length: 10 }, () => Array(16).fill(0)); b.r = () => 0;
-    for (const s of ['a', 'd']) b.side[s].o.army = '平';
+    for (const s of ['a', 'd']) b.side[s].o.army = 'plain';
     b.side.a.F = 50; b.side.d.eq = { ...b.side.d.eq, def: 5 }; b.side.d.hp = hp;
     for (const k of Object.keys(b.side.a.cmd)) b.side.a.cmd[k] = 'advance';
     for (const k of Object.keys(b.side.d.cmd)) b.side.d.cmd[k] = 'wait';

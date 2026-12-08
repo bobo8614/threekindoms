@@ -18,13 +18,13 @@ function at(to, human) {
   if (city.faction === G.NONE || !city.officers.length) { city.faction = g.cities.find((c) => c.faction !== G.NONE && c.faction !== from.faction).faction; city.officers = [g.cities.find((c) => c.faction === city.faction && c.officers.length > 1).officers.pop()]; }
   const id = from.officers[0];
   const f = new Field(g, setupWar(g, { from: from.id, to, ids: [id], commander: id, gold: 50, rice: 400 }), human);
-  const shop = f.villages.find((v) => v.kind === '米店'), u = f.alive.find((x) => x.side === human);
+  const shop = f.villages.find((v) => v.kind === 'rice_shop'), u = f.alive.find((x) => x.side === human);
   Object.assign(f.chest(human), { gold: 50, rice: 400 });
   return { f, u, shop, ch: f.chest(human), put: () => { u.x = shop.x; u.y = shop.y; } };
 }
 
 for (const [city, gold] of [[2, 125], [4, 146], [12, 136]]) for (const side of ['att', 'def']) {
-  test(`${D.cities[city].name}, ${side}: 100 rice sold from 金50 米400 leaves 金${gold} 米300, as in the original`, () => {
+  test(`${G.cityName(city)}, ${side}: 100 rice sold from 金50 米400 leaves 金${gold} 米300, as in the original`, () => {
     const { f, u, ch, put } = at(city, side); put();
     assert.equal(f.sellRice(u, 100), '卖米 100');
     assert.deepEqual({ gold: ch.gold, rice: ch.rice }, { gold, rice: 300 });

@@ -2,7 +2,8 @@
 // Ported: deployment blocks and AI role sub-lists, movement costs (600-troop split), shared daily
 // mobility, rice per day, 30-day limit, castle capture, commander loss, retreat thresholds, field
 // hospital/rice shop, AI roles 0–4 with their decision order. Strategies (计略) are not ported yet.
-import { data, rng, NONE, DEAD, roads, addExp, takeLevelUps, equipBlock, wearEquip, spared, SPARED_HP, maxHp, recruitLoyalty } from './game.js';
+import { data, rng, NONE, DEAD, roads, addExp, takeLevelUps, equipBlock, wearEquip, spared, SPARED_HP, maxHp, recruitLoyalty, name, equipName } from './game.js';
+import { nameOf, t, t as tr, table } from './i18n.js'; // tr: where a target unit is called t
 import { Tactical } from './tactical.js';
 import { roll100, realChance } from './origrng.js';
 
@@ -10,33 +11,24 @@ const DIRS = [[0, -1], [0, 1], [-1, 0], [1, 0]]; // 上下左右
 export const W = 32, H = 19, FOREST = 0, SAND = 1, PLAIN = 2, RIVER = 3, MOUNT = 4, CASTLE = 5;
 export const ATTACK_COST = 2, MAX_DAY = 30;
 // The terrains by the manual's names (M p34), in the order of the constants above.
-export const TERRAIN_NAME = ['林', '沙地', '平地', '河', '山', '城'];
+// The terrain kinds by index (locales terrain.*): what ground() names a cell.
+export const TERRAIN_KEYS = ['forest', 'sand_ground', 'plain_ground', 'river', 'mountain', 'castle'];
+export const terrainName = (t) => nameOf('terrain', TERRAIN_KEYS[t]);
 
-// 16 计略 (6.3): name, player cost, AI cost (AI decides with the player table, then pays its own).
+// 16 计略 (6.3): name, player cost, AI cost (AI decides with the player table, then pays its own). The name is looked up when read
+// (locales field.strat_<key>), so STRATS[id].name is in the language shown.
+export const STRAT_KEYS = ['fire', 'trap', 'decoy', 'waylay', 'torrent', 'fire_arrows', 'feint_strike', 'wildfire',
+  'win_over', 'rockfall', 'chain', 'ten_ambush', 'flood', 'repeater', 'inferno', 'qimen'];
 export const STRATS = [
-  ['火计', 6, 6], ['陷阱', 5, 5], ['虚兵', 4, 4], ['要击', 6, 6], ['乱水', 7, 7], ['火箭', 8, 8], ['伪击转杀', 8, 8], ['共杀', 8, 12],
-  ['笼络', 10, 10], ['落石', 9, 9], ['连环', 9, 9], ['十面埋伏', 10, 15], ['水攻', 10, 14], ['连弩', 8, 15], ['劫火', 12, 25], ['奇门遁甲', 10, 20],
-].map(([name, cost, ai], id) => ({ id, name, cost, ai }));
+  [6, 6], [5, 5], [4, 4], [6, 6], [7, 7], [8, 8], [8, 8], [8, 12],
+  [10, 10], [9, 9], [9, 9], [10, 15], [10, 14], [8, 15], [12, 25], [10, 20],
+].map(([cost, ai], id) => ({ id, get name() { return t(`field.strat_${STRAT_KEYS[id]}`); }, cost, ai }));
 // What each 计略 does and where it can be cast (`legal` below, `cast` for the effect), for the 计略 menu's tips
-// (feedback R10, 2026-11-02): `does` is the effect, `where` the condition on the target or on the caster.
-export const STRAT_INFO = [
-  { does: '火攻敌军，损兵（看智力、等级）', where: '目标在森林或平地' },
-  { does: '敌将受伤，体力减少（看武力、智力）', where: '目标在森林或山地' },
-  { does: '敌军数日不能移动（我为攻方3日，守方2日）', where: '目标在森林或山地' },
-  { does: '伏击敌军，损兵（看武力）', where: '目标在森林或山地' },
-  { does: '水淹敌军，损兵（看智力）', where: '目标在河上' },
-  { does: '烧毁敌军携带的米', where: '目标是敌总大将' },
-  { does: '火攻守城的敌军，损兵（看智力、等级）', where: '目标在城中，与我相邻' },
-  { does: '火攻目标及其身边的友军，各自损兵', where: '目标在森林或山地，身边有其友军' },
-  { does: '劝敌将倒戈投向我军（看对方忠诚，71以上不会成功）', where: '目标不在城中' },
-  { does: '落石砸向敌军：敌将受伤并损兵', where: '自己在山地或城中，目标与我相邻且不在城中' },
-  { does: '锁住河上相连的敌军，数日不能移动', where: '目标在河上，身边有同在河上的友军' },
-  { does: '在林中设下伏兵（耗兵100），5日内敌军走进两格内的森林时遭伏击', where: '自己在森林，兵数100以上，我军尚无伏兵' },
-  { does: '水攻河上相连的敌军，各自损兵', where: '目标在河上，身边有同在河上的友军' },
-  { does: '以连弩射击相邻敌军，大量损兵', where: '自己在城中，目标与我相邻' },
-  { does: '火烧相连的敌军（城中的除外），各自大量损兵', where: '目标不在城中，身边有不在城中的友军' },
-  { does: '困敌于石阵：数日不能移动，诸葛亮在场时每日折兵', where: '目标不在河上和城中' },
-];
+// (feedback R10, 2026-11-02): `does` is the effect, `where` the condition on the target or on the caster (field.does_<key>,
+// field.where_<key>, looked up when read).
+export const STRAT_INFO = STRAT_KEYS.map((k) => ({ get does() { return t(`field.does_${k}`); }, get where() { return t(`field.where_${k}`); } }));
+// The condition on the target alone, for the two whose `where` starts with one on the caster (whyNot names only the target's).
+const TARGET_WHERE = { 9: 'field.target_rockfall', 13: 'field.target_repeater' };
 const SPECIAL = [ // unlock by level for named strategists (6.3 §1)
   [[161, 99, 167, 22, 196, 219, 234, 107, 206, 235, 183], [[4, 12]]],
   [[24, 55, 112, 213, 110, 103], [[4, 12], [5, 14]]],
@@ -49,7 +41,7 @@ export function stratCount(id, o) {
   for (const [ids, steps] of SPECIAL) if (ids.includes(id)) { let n = 0; for (const [lv, k] of steps) if (o.level >= lv) n = k; if (n) return n; }
   return o.int < 40 ? 2 : o.int < 60 ? 4 : o.int < 75 ? 6 : o.int < 85 ? 8 : 10;
 }
-const ARMY_IDX = { 平: 0, 山: 1, 水: 2 };
+const ARMY_IDX = { plain: 0, mountain: 1, water: 2 };
 
 // Role counts a/b/c/d for team sizes 2..10 (6.8 §2), by side and faction group.
 const ROLE_TABLE = {
@@ -101,6 +93,9 @@ export class Field {
     f.dep = D.deploy[war.city][war.from] || Object.values(D.deploy[war.city])[0];
     f.villages = D.villages[war.city] || [];
     Object.assign(f, { units: s.units, pool: s.pool, day: s.day, turn: s.turn, over: s.over, log: s.log ?? [], lastAmbush: null, resumed: true });
+    // A hold is told by the 计略 that set it (u.stopBy, its STRATS id); a suspension written before named it in 简体.
+    const zh = table('zh-Hans');
+    for (const u of f.units) if (typeof u.stopBy === 'string') { const id = STRAT_KEYS.findIndex((k) => zh[`field.strat_${k}`] === u.stopBy); u.stopBy = id >= 0 ? id : null; }
     if (s.commanderRetreat) f.commanderRetreat = s.commanderRetreat;
     if (s.ambush) f.ambush = Object.fromEntries(Object.entries(s.ambush).map(([k, a]) => [k, a && { ...a, u: f.units[a.u] }]));
     return f;
@@ -190,7 +185,7 @@ export class Field {
   }
   village(u) { return this.villages.find((v) => v.x === u.x && v.y === u.y); }
   // What a cell is to the player: a village (moved and judged as 平地) or its terrain's name.
-  ground(x, y) { const v = this.villages.find((q) => q.x === x && q.y === y); return v ? `村落（${v.kind}）` : TERRAIN_NAME[this.terr(x, y)]; }
+  ground(x, y) { const v = this.villages.find((q) => q.x === x && q.y === y); return v ? t('field.ground_village', { kind: nameOf('village', v.kind) }) : terrainName(this.terr(x, y)); }
 
   // Move along a precomputed path; returns false if the move ends the war (castle).
   move(u, x, y, spent) {
@@ -278,39 +273,39 @@ export class Field {
   // Field services (6.7 §5–6). Hospital: 50 gold, +35..45 HP up to the template. Rice shop: buy q rice.
   hospital(u) {
     const ch = this.chest(u.side), o = this.O(u.id);
-    if (ch.gold < 50) return '军资金不足';
+    if (ch.gold < 50) return t('field.no_chest_gold');
     ch.gold -= 50; const before = o.hp; o.hp = Math.min(maxHp(o), o.hp + 35 + this.r(11));
-    return `体力 +${o.hp - before}`;
+    return t('field.hp_up', { n: o.hp - before });
   }
   // Field weapon shop (村落 slot 1, `$9BA4`): the battle city's own field stock (`$C525`, not the city
   // shop), paid from the side's war gold; 狼牙枪/圣者之衣 need 武力/人德 90 on this path.
   shopStock() { return (data().cities[this.war.city].field_shop || []).map((e) => data().equipment[e]); }
   buyEquip(u, eq) {
-    if (this.village(u)?.kind !== '武器店' || !(data().cities[this.war.city].field_shop || []).includes(eq)) return { ok: false, msg: '此处不卖' };
+    if (this.village(u)?.kind !== 'weapon_shop' || !(data().cities[this.war.city].field_shop || []).includes(eq)) return { ok: false, msg: t('field.not_sold_here') };
     const block = equipBlock(this.g, u.id, eq, { field: true }), e = data().equipment[eq], ch = this.chest(u.side);
-    if (block) return { ok: false, msg: `${e.name}：${block}` };
-    if (ch.gold < e.price) return { ok: false, msg: '军资金不足' };
+    if (block) return { ok: false, msg: t('rules.equip_block', { item: equipName(eq), why: block }) };
+    if (ch.gold < e.price) return { ok: false, code: 'gold', msg: t('field.no_chest_gold') };
     ch.gold -= e.price;
     return { ok: true, msg: wearEquip(this.g, u.id, eq) };
   }
   buyRice(u, q) {
     const ch = this.chest(u.side), b = data().cities[this.war.city].rice_rate[1];
-    if (!b) return '无法买米';
+    if (!b) return t('field.cannot_buy_rice');
     q = Math.min(q, Math.floor((ch.gold * b) / 100), 9999 - ch.rice);
-    if (q <= 0) return '军资金不足';
+    if (q <= 0) return t('field.no_chest_gold');
     ch.gold -= Math.floor((q * 100) / b); ch.rice += q;
-    return `买米 ${q}`;
+    return t('rules.buy_rice_done', { n: q });
   }
   // 卖米 at the same shop (bank9 `$C0BB` state 2 → `$C2C0`, settled at `$C2F2`): q rice leaves the side's 军粮 and
   // floor(q × s / 100) gold joins its 军资金, capped at 9999 (research/war-maps-movement-evidence.md §5). s is the city's
   // selling rate, the first byte of its pair; buying uses the second.
   sellRice(u, q) {
     const ch = this.chest(u.side), s = data().cities[this.war.city].rice_rate[0];
-    if (!s || this.village(u)?.kind !== '米店') return '无法卖米';
+    if (!s || this.village(u)?.kind !== 'rice_shop') return t('field.cannot_sell_rice');
     q = Math.min(q, ch.rice);
-    if (!(q > 0)) return '军粮不足';
+    if (!(q > 0)) return t('field.no_army_rice');
     ch.rice -= q; ch.gold = Math.min(9999, ch.gold + Math.floor((q * s) / 100));
-    return `卖米 ${q}`;
+    return t('rules.sell_rice_done', { n: q });
   }
 
   // ---------- 计略 ----------
@@ -341,14 +336,18 @@ export class Field {
   }
   // Why this unit cannot cast this 计略 now, in words, or null when he can: the mobility, a condition on his own
   // place (十面埋伏, 落石, 连弩), else no foe within reach that meets the 计略's condition.
-  whyNot(u, id) {
+  whyNot(u, id) { return this.whyNotInfo(u, id)?.text ?? null; }
+  // The same as { code, text }, or null: code says which reason it is ('mobility', 'need_forest', 'need_soldiers', 'ambush_set',
+  // 'cannot', 'need_mount_castle', 'need_castle', 'no_target'), for a view that words it its own way; text is whyNot's.
+  whyNotInfo(u, id) {
     const S = STRATS[id], T = this.terr(u.x, u.y), o = this.O(u.id);
-    if (this.pool[u.side] < S.cost) return `机动力不足（需 ${S.cost}，剩 ${this.pool[u.side]}）`;
-    if (id === 11) return T !== FOREST ? '需自己位于森林' : o.soldiers < 100 ? '兵数不足100' : this.ambush?.[u.side] ? '我军已设下伏兵' : this.legal(u, 11) ? null : '现在无法施展';
-    if (id === 9 && T !== MOUNT && T !== CASTLE) return '需自己位于山地或城中';
-    if (id === 13 && T !== CASTLE) return '需自己位于城中';
+    const why = (code, vars) => ({ code, text: t(`field.why_${code}`, vars) });
+    if (this.pool[u.side] < S.cost) return why('mobility', { need: S.cost, left: this.pool[u.side] });
+    if (id === 11) return T !== FOREST ? why('need_forest') : o.soldiers < 100 ? why('need_soldiers') : this.ambush?.[u.side] ? why('ambush_set') : this.legal(u, 11) ? null : why('cannot');
+    if (id === 9 && T !== MOUNT && T !== CASTLE) return why('need_mount_castle');
+    if (id === 13 && T !== CASTLE) return why('need_castle');
     if (this.side(u.side === 'att' ? 'def' : 'att').some((e) => this.legal(u, id, e))) return null;
-    return `6格内没有符合条件的敌军（${STRAT_INFO[id].where.replace(/^自己在[^，]*，/, '')}）`;
+    return why('no_target', { cond: TARGET_WHERE[id] ? t(TARGET_WHERE[id]) : STRAT_INFO[id].where });
   }
   hitChance(u, t) {
     const d = this.dist(u, t); if (d >= 6) return 0;
@@ -382,47 +381,47 @@ export class Field {
   }
   cast(u, id, t, ai = false) {
     const S = STRATS[id], r = this.r, a = this.O(u.id), U = (n) => r(n), lines = [], hits = [];
-    if (!ai && !this.canCast(u, id, t)) return { ok: false, hit: false, name: S.name, lines: [this.pool[u.side] < S.cost ? '机动力不足' : `无法施展${S.name}`], hits };
+    if (!ai && !this.canCast(u, id, t)) return { ok: false, hit: false, name: S.name, lines: [this.pool[u.side] < S.cost ? tr('field.no_mobility') : tr('field.cannot_cast', { name: S.name })], hits };
     this.pool[u.side] = Math.max(0, this.pool[u.side] - (ai ? S.ai : S.cost));
     // Each general hurt pays at once: `$B68B` adds his loss to the cast's running total and hands that total to `$D7FB`, which
     // halves it into the caster's experience and checks his level, one level a call. So a cast on several may raise him more than
     // once, and the effects read his level anew for every target (`$B070`, `$B1E3`: record byte 0B), as L() does.
     let acc = 0;
     const L = () => a.level - 1;
-    const loss = (v, n) => { const o = this.O(v.id), d = Math.min(o.soldiers, Math.max(0, n)); o.soldiers -= d; acc += d; addExp(this.g, u.id, Math.floor(acc / 2)); hits.push({ u: v, soldiers: -d }); lines.push(`${nm(v)} 损兵 ${d}`); };
-    const hp = (v, n) => { const o = this.O(v.id), d = Math.min(o.hp, Math.max(0, n)); o.hp -= d; hits.push({ u: v, hp: -d }); lines.push(`${nm(v)} 体力 −${d}`); if (o.hp <= 0) fall(v); };
+    const loss = (v, n) => { const o = this.O(v.id), d = Math.min(o.soldiers, Math.max(0, n)); o.soldiers -= d; acc += d; addExp(this.g, u.id, Math.floor(acc / 2)); hits.push({ u: v, soldiers: -d }); lines.push(tr('field.line_loss', { who: nm(v), n: d })); };
+    const hp = (v, n) => { const o = this.O(v.id), d = Math.min(o.hp, Math.max(0, n)); o.hp -= d; hits.push({ u: v, hp: -d }); lines.push(tr('field.line_hp', { who: nm(v), n: d })); if (o.hp <= 0) fall(v); };
     // 0 HP: slain, or under 武将不战死 taken by the caster's side at SPARED_HP (a ruler too).
     const fall = (v) => {
       const o = this.O(v.id);
-      if (!spared(this.g, v.id)) { o.status = DEAD; v.gone = true; v.fate = 'dead'; lines.push(`${nm(v)} 阵亡`); return; }
-      o.hp = SPARED_HP; v.gone = true; v.fate = 'captured'; v.capturedBy = u.side; lines.push(`${nm(v)} 被擒`);
+      if (!spared(this.g, v.id)) { o.status = DEAD; v.gone = true; v.fate = 'dead'; lines.push(tr('field.line_dead', { who: nm(v) })); return; }
+      o.hp = SPARED_HP; v.gone = true; v.fate = 'captured'; v.capturedBy = u.side; lines.push(tr('field.line_captured', { who: nm(v) }));
     };
-    const nm = (v) => data().officers[v.id].name;
+    const nm = (v) => name(v.id);
     const fire = (v) => loss(v, ((Math.floor((a.int * (9 + U(5))) / 10) + 10 * L()) & 255) + 30);
     if (id === 11) {
       a.soldiers -= 100; (this.ambush ||= {})[u.side] = { u, x: u.x, y: u.y, days: 5 };
-      return { ok: true, hit: true, name: S.name, lines: [`${nm(u)} 在林中设下伏兵`], hits };
+      return { ok: true, hit: true, name: S.name, lines: [tr('field.line_ambush_set', { who: nm(u) })], hits };
     }
     const p = id === 8 ? this.lureChance(u, t) : this.hitChance(u, t);
-    if (roll100(r) >= p) return { ok: true, hit: false, name: S.name, lines: [`${S.name}失败`], hits };
+    if (roll100(r) >= p) return { ok: true, hit: false, name: S.name, lines: [tr('field.line_failed', { name: S.name })], hits };
     switch (id) {
       case 0: case 6: fire(t); break;
       case 1: hp(t, Math.floor((L() + Math.floor(((a.war + a.int) & 255) / 10)) * (5 + U(3)) / 10)); break;
-      case 2: t.stop = u.side === 'def' ? 2 : 3; t.stopBy = '虚兵'; lines.push(`${nm(t)} 中了虚兵之计，无法移动`); break;
+      case 2: t.stop = u.side === 'def' ? 2 : 3; t.stopBy = 2; lines.push(tr('field.line_decoy', { who: nm(t) })); break;
       case 3: loss(t, Math.floor((a.war * (14 + U(7))) / 10)); break;
       case 4: loss(t, Math.floor((a.int * (20 + U(7))) / 10) + L() + 7); break;
-      case 5: { const ch = this.chest(t.side), d = Math.min(ch.rice, Math.floor((ch.rice * (10 + U(5))) / 100) + Math.floor(a.int / 5)); ch.rice -= d; hits.push({ u: t, rice: -d }); lines.push(`烧毁敌军米 ${d}`); break; }
+      case 5: { const ch = this.chest(t.side), d = Math.min(ch.rice, Math.floor((ch.rice * (10 + U(5))) / 100) + Math.floor(a.int / 5)); ch.rice -= d; hits.push({ u: t, rice: -d }); lines.push(tr('field.line_rice_burnt', { n: d })); break; }
       case 7: fire(t); for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { const n = this.unitAt(t.x + dx, t.y + dy); if (n && n.side === t.side) fire(n); } break;
       case 8: {
         this.defect(t, u.side);
-        lines.push(`${nm(t)} 倒戈投向我军`); break;
+        lines.push(tr('field.line_defect', { who: nm(t) })); break;
       }
       case 9: hp(t, Math.floor((L() + Math.floor(((a.war + a.int) & 255) / 10)) * (5 + U(3)) / 10)); if (!t.gone) loss(t, Math.floor((a.war * (14 + U(7))) / 10)); break;
-      case 10: for (const v of this.component(t)) if (this.terr(v.x, v.y) === RIVER) { v.stop = 3 + U(2) + (u.side === 'att' ? 1 : 0); v.stopBy = '连环'; lines.push(`${nm(v)} 被连环锁住`); } break;
+      case 10: for (const v of this.component(t)) if (this.terr(v.x, v.y) === RIVER) { v.stop = 3 + U(2) + (u.side === 'att' ? 1 : 0); v.stopBy = 10; lines.push(tr('field.line_chained', { who: nm(v) })); } break;
       case 12: for (const v of this.component(t)) if (this.terr(v.x, v.y) === RIVER) loss(v, Math.floor((a.int * (20 + U(7))) / 10) + L() + 7); break;
       case 13: loss(t, 150 + U(200) + Math.floor(((a.war + a.int) & 255) / 2)); break;
       case 14: for (const v of this.component(t)) loss(v, Math.floor((a.int * (30 + U(6))) / 10)); break;
-      case 15: t.qimen = 5 + (r(256) & 3) + (u.side === 'att' ? 1 : 0); lines.push(`${nm(t)} 陷入奇门遁甲`); break;
+      case 15: t.qimen = 5 + (r(256) & 3) + (u.side === 'att' ? 1 : 0); lines.push(tr('field.line_qimen', { who: nm(t) })); break;
     }
     this.checkCommanders();
     return { ok: true, hit: true, name: S.name, lines, hits };
@@ -505,7 +504,7 @@ export class Field {
     const full = (u) => !u.mission && u.role >= 1 && u.role <= 4;
     const myRice = ch.rice, foeRice = this.chest(foe).rice;
     if (myRice >= need(s) * left && foeRice < need(foe) * left && foeRice < need(foe) * 5) { for (const u of mine) if (full(u) && (u.role === 1 || u.role === 2)) u.role = 4; return; }
-    const shop = this.villages.find((v) => v.kind === '米店'), hospital = this.villages.find((v) => v.kind === '病院');
+    const shop = this.villages.find((v) => v.kind === 'rice_shop'), hospital = this.villages.find((v) => v.kind === 'hospital');
     if (myRice < need(s) * left && shop && ch.gold >= 100) {
       if (!missions('rice').length) {
         const pick = [2, 4, 1, 3].map((role) => mine.find((u) => full(u) && u.role === role)).find(Boolean);
@@ -529,11 +528,11 @@ export class Field {
     if (m.kind === 'rice') {
       const price = data().cities[this.war.city].rice_rate[1] || 1, need = Math.floor((this.troops(u.side) * 4) / 1000), left = MAX_DAY - this.day;
       const cap = Math.floor((ch.gold * 7) / 10), gap = (need * left - ch.rice) & 65535, cost = Math.floor((gap * 100) / price);
-      if (ch.gold >= cost) { ch.gold -= cost; ch.rice += gap; log.push(`买米 ${gap}`); }
-      else { ch.gold -= cap; const got = Math.floor((cap * price) / 100); ch.rice += got; log.push(`买米 ${got}`); }
+      if (ch.gold >= cost) { ch.gold -= cost; ch.rice += gap; log.push(t('rules.buy_rice_done', { n: gap })); }
+      else { ch.gold -= cap; const got = Math.floor((cap * price) / 100); ch.rice += got; log.push(t('rules.buy_rice_done', { n: got })); }
     } else if (ch.gold >= 50) {
       ch.gold -= 50; let v; do v = r(256) & 15; while (v >= 11);
-      const o = this.O(u.id), before = o.hp; o.hp = Math.min(maxHp(o), o.hp + 35 + v); log.push(`治疗 体力+${o.hp - before}`);
+      const o = this.O(u.id), before = o.hp; o.hp = Math.min(maxHp(o), o.hp + 35 + v); log.push(t('field.line_treated', { n: o.hp - before }));
     }
     m.done = true; u.role = 7;
     return { type: 'mission', u, kind: m.kind, log };

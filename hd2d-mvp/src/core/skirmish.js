@@ -175,7 +175,7 @@ export class Duel {
   act(s, cmd) {
     const r = this.r, me = this.side[s], fs = s === 'a' ? 'd' : 'a', foe = this.side[fs];
     this.n++; this.last = CMD_CODE[cmd] ?? this.last;
-    if ((cmd === 'persuade' && !this.canScheme(s)) || (cmd === 'taunt' && !this.canTaunt(s)) || (cmd === 'surrender' && !this.canSurrender(s))) throw new Error(`单挑：${cmd} not allowed for ${s} now`);
+    if ((cmd === 'persuade' && !this.canScheme(s)) || (cmd === 'taunt' && !this.canTaunt(s)) || (cmd === 'surrender' && !this.canSurrender(s))) throw new Error(`duel: ${cmd} not allowed for ${s} now`);
     if (cmd === 'surrender') {
       const a = { by: me.id, cmd, hit: true, dmg: 0 }; this.actions.push(a);
       this.result = { dead: null, surrendered: me.id, winner: foe.id };

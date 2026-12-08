@@ -8,12 +8,12 @@ import * as G from '../src/core/game.js';
 import { Field, PLAIN, RIVER } from '../src/core/field.js';
 const D = JSON.parse(readFileSync(new URL('../data/game-data.json', import.meta.url)));
 G.setData(D);
-const JI = D.cities.findIndex((c) => c.name === '冀州'), oid = (n) => D.officers.findIndex((o) => o.name === n);
+const JI = D.cities.findIndex((c) => c.key === 'ji_zhou'), oid = (k) => { const i = D.officers.findIndex((o) => o.key === k); assert.ok(i >= 0, `no officer ${k}`); return i; };
 
 // 冀州 attacked from the south-west: 曹丕 commands with 田丰, six defenders stay in their castle (the player ended each day).
 function war(more = []) {
   const g = G.newGame(4, 1, 1);
-  const def = ['黄忠', '曹彰', '王双', '颜良', '周仓', '蒋干'].map(oid), att = ['曹丕', '田丰', ...more].map(oid);
+  const def = ['huang_zhong', 'cao_zhang', 'wang_shuang', 'yan_liang', 'zhou_cang', 'jiang_gan'].map(oid), att = ['cao_pi', 'tian_feng', ...more].map(oid);
   for (const id of def) g.officers[id].soldiers = 1100;
   for (const id of att) Object.assign(g.officers[id], { soldiers: 1000, hp: 100 });
   const f = new Field(g, { city: JI, from: 11, attacker: 2, defender: 3, att: { ids: att, gold: 0, rice: 866 }, def: { ids: def, gold: 6627, rice: 8351 } }, 'def');
@@ -29,8 +29,8 @@ function days(f, n = 3) {
     f.pool.att = 30; f.turn = 'att';
     for (const a of f.aiActions('att')) {
       if (a.type !== 'move') continue;
-      const k = `${a.u.x},${a.u.y}`; moves.push(`${D.officers[a.u.id].name}→${k}`);
-      if (seen.get(a.u).has(k)) back.push(`${D.officers[a.u.id].name}→${k}`);
+      const k = `${a.u.x},${a.u.y}`; moves.push(`${G.name(a.u.id)}→${k}`);
+      if (seen.get(a.u).has(k)) back.push(`${G.name(a.u.id)}→${k}`);
       seen.get(a.u).add(k);
     }
   }
@@ -54,7 +54,7 @@ for (const role of [3, 4]) {
 // The idle escort then steps off his line (makeWay()). Layouts: both ahead on his row; one ahead, one on the sidestep's row.
 for (const [name, a, b] of [['both ahead of him', [3, 14], [4, 14]], ['ahead and beside his way round', [3, 14], [3, 15]], ['ahead and above', [3, 14], [3, 13]]]) {
   test(`a commander with two escorts in his way (${name}) is not boxed in`, () => {
-    const { f, lead, aide, third, foe } = war(['许褚']);
+    const { f, lead, aide, third, foe } = war(['xu_chu']);
     Object.assign(lead, { x: 2, y: 14 }); Object.assign(aide, { x: a[0], y: a[1], role: 3 }); Object.assign(third, { x: b[0], y: b[1], role: 4 });
     const was = gap(lead, foe);
     const { moves } = days(f, 4);
