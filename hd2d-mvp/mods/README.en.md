@@ -56,7 +56,7 @@ The names go in `locales/<locale>.json`, for `zh-Hans`, `en` and `ja`:
 - Only these entries are allowed: `pack.name`, `pack.description`, and `city.<key>`, `seat.<key>` (a new city's seat), `officer.<key>` and `faction.<key>` for what the pack adds. A pack cannot rename the original cities, officers or houses; `check_pack.mjs` reports any other entry as a typo.
 - `pack.name` is required, and every new city, officer and house needs a name in at least one language.
 - A name missing in the player's language falls back to the Simplified Chinese one, then the English one, then the key itself. Write at least Simplified Chinese and English. Traditional Chinese needs nothing of its own: the game converts the Simplified names.
-- Names are 1–24 characters, a seat (`seat.<key>`) at most 80, `pack.description` at most 200; none may contain `< > & " \` \\`. An apostrophe is fine (`Chang'an`).
+- Names are 1–24 characters, a seat (`seat.<key>`) at most 200, `pack.description` at most 200; none may contain `< > & " \` \\`. An apostrophe is fine (`Chang'an`).
 
 ## References: a key or a number
 

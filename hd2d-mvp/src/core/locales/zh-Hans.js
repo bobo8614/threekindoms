@@ -1618,7 +1618,7 @@ export default {
 "pack.bad_style":"style 只能是 {list} 或不写（han）",
 "pack.bad_text_desc":"{k} 应为200 字以内的文字，不能含 < > & \" ` \\",
 "pack.bad_text_name":"{k} 应为1–24 字的文字，不能含 < > & \" ` \\",
-"pack.bad_text_seat":"{k} 应为1–80 字的文字，不能含 < > & \" ` \\",
+"pack.bad_text_seat":"{k} 应为1–200 字的文字，不能含 < > & \" ` \\",
 "pack.bad_tier":"tier 只能是 {list}",
 "pack.bad_troop_look":"troops 的 \"{k}\": {v} 不认识，可写 {how}",
 "pack.bad_troops":"troops 应为 { 兵种: 外观 }，可写 {how}",

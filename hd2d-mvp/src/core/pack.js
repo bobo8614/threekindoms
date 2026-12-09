@@ -49,7 +49,8 @@ export function withBaseMap(d, base) {
 // An apostrophe is fine (Chang'an): names go into text and into double-quoted attributes only, never a single-quoted one.
 const SAFE_NAME = /^[^<>&"`\\\u0000-\u001f\u007f]{1,24}$/u, SAFE_TEXT = /^[^<>&"`\\\u0000-\u001f\u007f]{0,200}$/u;
 // A seat's name is longer than a city's in a spelt-out language ('Xiangping (Liaodong Commandery seat)'): up to 80.
-const SAFE_SEAT = /^[^<>&"`\\\u0000-\u001f\u007f]{1,80}$/u;
+// A seat's text: up to 200, as format 1 took it (its `seat` was optional text of 0–200), so an older pack upgrades unchanged.
+const SAFE_SEAT = /^[^<>&"`\\\u0000-\u001f\u007f]{1,200}$/u;
 const SLUG = /^[a-z0-9][a-z0-9-]{0,39}$/, VERSION = /^\d{1,4}\.\d{1,4}(\.\d{1,4})?$/, COLOR = /^#[0-9a-fA-F]{6}$/;
 // A symbol: what the data calls a city, officer or faction (its name in each language is in the pack's locales/).
 export const KEY = /^[a-z][a-z0-9_]{0,59}$/;
@@ -96,19 +97,21 @@ export function legacySymbol(ns, name) {
 }
 export function fromLegacy(pack, symbolOf = legacySymbol) {
   const meta = pack.meta ?? {}, id = String(meta.id ?? 'pack').replace(/[^a-z0-9]/g, '_').replace(/^[^a-z]/, 'p$&');
-  const zh = {}, out = { meta: { ...meta, game: 2 }, legacy: true };
+  // where: each string's place in the files the author wrote, so a mistake in it is reported there (not in a locales/ file
+  // a format-1 pack does not have).
+  const zh = {}, where = {}, out = { meta: { ...meta, game: 2 }, legacy: true, where };
   delete out.meta.name; delete out.meta.description;
-  if (meta.name != null) zh['pack.name'] = meta.name;
-  if (meta.description != null) zh['pack.description'] = meta.description;
+  if (meta.name != null) { zh['pack.name'] = meta.name; where['pack.name'] = 'pack.json name'; }
+  if (meta.description != null) { zh['pack.description'] = meta.description; where['pack.description'] = 'pack.json description'; }
   const own = { officer: new Map(), city: new Map(), faction: new Map() };
   const isObj = (o) => o && typeof o === 'object' && !Array.isArray(o);
-  const keyFor = (ns, name, i, tag) => {
+  const keyFor = (ns, name, i, tag, at) => {
     if (typeof name !== 'string') return name; // left as written: the merge says what is wrong with it
     // A second thing of the same name gets the first one's key, which the merge refuses as a duplicate (format 1 did too).
     if (own[ns].has(name)) return own[ns].get(name);
     const k = symbolOf(ns, name) ?? `${id}_${tag}${i}`;
     if (!own[ns].has(name)) own[ns].set(name, k);
-    zh[`${ns}.${k}`] = name;
+    zh[`${ns}.${k}`] = name; where[`${ns}.${k}`] = `${at} name`;
     return k;
   };
   const ref = (ns, v) => (typeof v !== 'string' ? v : own[ns].get(v) ?? symbolOf(ns, v) ?? v);
@@ -116,12 +119,13 @@ export function fromLegacy(pack, symbolOf = legacySymbol) {
   // Names first (references may point at a thing added further down the same file, or in another file).
   const cities = isObj(pack.cities) ? structuredClone(pack.cities) : pack.cities, officers = isObj(pack.officers) ? structuredClone(pack.officers) : pack.officers;
   const factions = Array.isArray(pack.factions) ? structuredClone(pack.factions) : pack.factions;
-  if (Array.isArray(factions)) factions.forEach((f, i) => { if (isObj(f) && 'name' in f) { f.key = keyFor('faction', f.name, i, 'f'); delete f.name; } });
-  if (Array.isArray(officers?.add)) officers.add.forEach((o, i) => { if (isObj(o) && 'name' in o) { o.key = keyFor('officer', o.name, i, 'o'); delete o.name; } });
+  if (Array.isArray(factions)) factions.forEach((f, i) => { if (isObj(f) && 'name' in f) { f.key = keyFor('faction', f.name, i, 'f', `factions.json [${i}]`); delete f.name; } });
+  if (Array.isArray(officers?.add)) officers.add.forEach((o, i) => { if (isObj(o) && 'name' in o) { o.key = keyFor('officer', o.name, i, 'o', `officers.json add[${i}]`); delete o.name; } });
   if (Array.isArray(cities?.add)) cities.add.forEach((c, i) => {
     if (!isObj(c)) return;
-    if ('name' in c) { c.key = keyFor('city', c.name, i, 'c'); delete c.name; }
-    if (c.seat != null) { if (typeof c.key === 'string') zh[`seat.${c.key}`] = c.seat; delete c.seat; }
+    if ('name' in c) { c.key = keyFor('city', c.name, i, 'c', `cities.json add[${i}]`); delete c.name; }
+    // An empty seat was the same as none in format 1: the city's own name stands for it.
+    if (c.seat != null) { if (typeof c.key === 'string' && c.seat !== '') { zh[`seat.${c.key}`] = c.seat; where[`seat.${c.key}`] = `cities.json add[${i}] seat`; } delete c.seat; }
   });
   // Then every reference.
   if (Array.isArray(factions)) for (const f of factions) if (isObj(f)) {
@@ -202,7 +206,7 @@ export function mergePack(base, pack, opts = {}) {
     for (const [k, v] of Object.entries(m)) {
       const ns = k.split('.')[0];
       if (!STRING_NS.includes(ns) || !(ns === 'pack' ? ['pack.name', 'pack.description'].includes(k) : KEY.test(k.slice(ns.length + 1)))) err(file, t('pack.bad_string_key', { k, list: STRING_NS.map((n) => `${n}.<key>`).join(t('rules.list_sep')) }));
-      else if (typeof v !== 'string' || !(k === 'pack.description' ? SAFE_TEXT : ns === 'seat' ? SAFE_SEAT : SAFE_NAME).test(v)) err(file, t(k === 'pack.description' ? 'pack.bad_text_desc' : ns === 'seat' ? 'pack.bad_text_seat' : 'pack.bad_text_name', { k }));
+      else if (typeof v !== 'string' || !(k === 'pack.description' ? SAFE_TEXT : ns === 'seat' ? SAFE_SEAT : SAFE_NAME).test(v)) err(pack.where?.[k] ?? file, t(k === 'pack.description' ? 'pack.bad_text_desc' : ns === 'seat' ? 'pack.bad_text_seat' : 'pack.bad_text_name', { k }));
       else (strings[loc] ??= {})[k] = v;
     }
   }
@@ -227,7 +231,8 @@ export function mergePack(base, pack, opts = {}) {
     if (typeof k !== 'string' || !KEY.test(k)) { err(where, t('pack.key_required', { ns })); return; }
     if (byKey.has(k)) { err(where, t('pack.key_dup', { what: t(`pack.what_${ns}`), k })); return; }
     byKey.set(k, id); claimed.add(`${ns}.${k}`);
-    if (!named(ns, k)) err(where, t('pack.no_name', { ns, k }));
+    // A format-1 pack wrote its name in the data: if that name was refused above, that is the one thing to say.
+    if (!named(ns, k) && !pack.where?.[`${ns}.${k}`]) err(where, t('pack.no_name', { ns, k }));
   };
 
   // ---------- Factions: the 7 originals, a placeholder at NONE, then the pack's from 8 ----------

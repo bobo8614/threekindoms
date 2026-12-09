@@ -26,7 +26,7 @@
  "pack.bad_string_key": "「{k}」不是可写的名字（{list}，pack.name、pack.description）",
  "pack.bad_text_desc": "{k} 应为200 字以内的文字，不能含 < > & \" ` \\",
  "pack.bad_text_name": "{k} 应为1–24 字的文字，不能含 < > & \" ` \\",
- "pack.bad_text_seat": "{k} 应为1–80 字的文字，不能含 < > & \" ` \\",
+ "pack.bad_text_seat": "{k} 应为1–200 字的文字，不能含 < > & \" ` \\",
  "pack.name_required": "pack.name 必填：至少在一种语言里写包名",
  "pack.ref_missing": "{what}「{v}」不存在",
  "pack.ref_missing_orig": "{what}「{v}」不存在于原版",

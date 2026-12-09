@@ -26,7 +26,7 @@
  "pack.bad_string_key": "\"{k}\" is not a name a pack may give ({list}, pack.name, pack.description)",
  "pack.bad_text_desc": "{k} must be text of at most 200 characters, without < > & \" ` \\",
  "pack.bad_text_name": "{k} must be text of 1–24 characters, without < > & \" ` \\",
- "pack.bad_text_seat": "{k} must be text of 1–80 characters, without < > & \" ` \\",
+ "pack.bad_text_seat": "{k} must be text of 1–200 characters, without < > & \" ` \\",
  "pack.name_required": "pack.name is required: name the pack in at least one language",
  "pack.ref_missing": "{what} \"{v}\" does not exist",
  "pack.ref_missing_orig": "{what} \"{v}\" is not in the original game",

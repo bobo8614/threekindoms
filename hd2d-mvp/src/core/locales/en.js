@@ -1651,7 +1651,7 @@ export default {
 "pack.bad_style":"style must be {list} or left out (han)",
 "pack.bad_text_desc":"{k} must be text of at most 200 characters, without < > & \" ` \\",
 "pack.bad_text_name":"{k} must be text of 1–24 characters, without < > & \" ` \\",
-"pack.bad_text_seat":"{k} must be text of 1–80 characters, without < > & \" ` \\",
+"pack.bad_text_seat":"{k} must be text of 1–200 characters, without < > & \" ` \\",
 "pack.bad_tier":"tier must be {list}",
 "pack.bad_troop_look":"troops: \"{k}\": {v} is unknown; use {how}",
 "pack.bad_troops":"troops must be { kind: look }; use {how}",

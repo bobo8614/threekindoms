@@ -56,7 +56,7 @@ node hd2d-mvp/tools/check_pack.mjs --all --index
 - 能写的只有：`pack.name`、`pack.description`，以及本包新增的 `city.<key>`、`seat.<key>`（新城的治所说明）、`officer.<key>`、`faction.<key>`。不能给原版的城、武将、势力改名；写了不认识的条目，`check_pack.mjs` 会当成笔误报出来。
 - `pack.name` 必填，新增的城、武将、势力每个都要有名字，至少在一种语言里写。
 - 某种语言没写的名字，依次显示简体、英文的名字，都没有就显示 key 本身。最好简体和英文都写；繁體中文不用另写，游戏把简体名字转换后显示。
-- 名字 1–24 个字，治所 `seat.<key>` 80 字以内，`pack.description` 200 字以内，都不能含 `< > & " \` \\`。英文名可以带撇号（例如 `Chang'an`）。
+- 名字 1–24 个字，治所 `seat.<key>` 200 字以内，`pack.description` 200 字以内，都不能含 `< > & " \` \\`。英文名可以带撇号（例如 `Chang'an`）。
 
 ## 引用：写 key 或编号
 
