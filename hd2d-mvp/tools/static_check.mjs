@@ -4,8 +4,7 @@
 //      is listed separately and never counts as an edge.
 //   2. src/core/**/*.js imports only other files under src/core/ (no three, no bare package, nothing outside core/).
 //   3. The build and mirror hooks still hit: every WEBP entry of desktop/build-app.mjs (its `in` file exists and holds
-//      ref[0]) and every public.json rule of tools/opensource (file exists, is exported, `from` is found, same
-//      sequential semantics as export.mjs).
+//      ref[0]) and, in the private repository, every public.json rule of tools/opensource works in export order.
 //      Every relative specifier (static or dynamic) must resolve: to a .js under src/, or, for a target outside src/ or not
 //      a .js (../data/x.json, ../assets/...), to a file that exists. Otherwise: `broken import: <from> -> <spec>`.
 //   4. src/zhtable.js (繁體) has every character of the shipped text that 繁體 writes differently (checkZhHant).
@@ -22,11 +21,12 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseManifest, selected } from './opensource/export.mjs';
 import { checkDocRefs, checkThanks } from './doc_check.mjs';
 
 const HERE = fileURLToPath(new URL('.', import.meta.url));
 const MVP = resolve(HERE, '..');
+// The mirror omits this private directory. A broken exporter in the private tree still fails the gate.
+const mirrorTools = existsSync(new URL('./opensource/', import.meta.url)) ? await import('./opensource/export.mjs') : null;
 
 // Allowed import cycles, as the sorted member list (paths relative to src/) joined by ' | '.
 export const ALLOW_CYCLES = new Map([]);
@@ -133,29 +133,6 @@ export function checkWebp(mvp = MVP) {
   return errors;
 }
 
-// public.json `rename`, applied in order on in-memory copies exactly as export.mjs does: the file must be in the export
-// (manifest.txt selects it, or overlay/ supplies it), `json` rules need valid JSON, text rules need `from` to be found.
-export function checkMirror(mvp = MVP, repoRoot = resolve(mvp, '..')) {
-  const errors = [], dir = join(mvp, 'tools/opensource');
-  const pub = JSON.parse(readFileSync(join(dir, 'public.json'), 'utf8'));
-  const want = parseManifest(readFileSync(join(dir, 'manifest.txt'), 'utf8'));
-  const overlay = join(dir, 'overlay'), texts = new Map();
-  for (const r of pub.rename ?? []) {
-    const over = join(overlay, r.file), src = join(repoRoot, r.file);
-    if (!texts.has(r.file)) {
-      if (existsSync(over)) texts.set(r.file, readFileSync(over, 'utf8'));
-      else if (selected(want, r.file) && existsSync(src)) texts.set(r.file, readFileSync(src, 'utf8'));
-      else { errors.push(`public.json: ${r.file} is not in the export (missing, or manifest.txt does not select it)`); texts.set(r.file, null); }
-    }
-    const s = texts.get(r.file);
-    if (s === null) continue;
-    if (r.json) { try { JSON.parse(s); } catch (e) { errors.push(`public.json: ${r.file} is not valid JSON (${e.message})`); } continue; }
-    if (!s.includes(r.from)) errors.push(`public.json: "${r.from}" not found in ${r.file}`);
-    else texts.set(r.file, s.split(r.from).join(r.to));
-  }
-  return errors;
-}
-
 // 繁體 (系统 → 文字): every character of the shipped text that 繁體 writes differently has its entry in src/zhtable.js, so
 // new text never shows a 简体 character in 繁體. A new word the table lacks is not caught (characters convert one by one
 // there); rebuild the table before a release (docs/dev/release.md).
@@ -187,9 +164,18 @@ export function checkTemplateHp(srcDir, allow = ALLOW_TEMPLATE_HP) {
 }
 
 export function runAll(mvp = MVP) {
-  const files = readModules(join(mvp, 'src'));
+  const src = join(mvp, 'src'), root = resolve(mvp, '..');
+  const files = readModules(src);
   const dyn = [...files].flatMap(([f, m]) => m.dynamics.map((d) => `${f} -> ${d}`));
-  return { errors: [...checkImports(files, ALLOW_CYCLES, ALLOW_CORE, join(mvp, 'src')), ...checkTemplateHp(join(mvp, 'src')), ...checkWebp(mvp), ...checkMirror(mvp), ...checkThanks(resolve(mvp, '..')), ...checkDocRefs(resolve(mvp, '..'))], modules: files.size, dynamics: dyn };
+  const errors = [
+    ...checkImports(files, ALLOW_CYCLES, ALLOW_CORE, src),
+    ...checkTemplateHp(src),
+    ...checkWebp(mvp),
+    ...(mirrorTools ? mirrorTools.checkMirror(mvp) : []),
+    ...checkThanks(root),
+    ...checkDocRefs(root),
+  ];
+  return { errors, modules: files.size, dynamics: dyn };
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) {
@@ -197,6 +183,6 @@ if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToP
   errors.push(...(await checkZhHant()));
   if (process.argv.includes('--dynamic')) console.log(`dynamic imports (not edges):\n  ${dynamics.join('\n  ')}`);
   if (errors.length) { console.error(`static_check: ${errors.length} violation(s)\n${errors.map((e) => `  ✗ ${e}`).join('\n')}`); process.exit(1); }
-  console.log(`static_check ok: ${modules} modules, ${dynamics.length} dynamic imports, build and mirror hooks hit, no template 体力 read.`);
+  console.log(`static_check ok: ${modules} modules, ${dynamics.length} dynamic imports, build hooks hit${mirrorTools ? ', mirror hooks hit' : ''}, no template 体力 read.`);
   console.log('Not re-checked here: dock command completeness (tests/dockcommands.test.mjs, browser) and the Chromium 101 floor: color-mix(), :has(), @container (tests/csscompat.test.mjs, pure Node: run it when touching *.css or selectors).');
 }
