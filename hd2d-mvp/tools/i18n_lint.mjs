@@ -23,6 +23,7 @@ export const ALLOW = {
   'tools/zh_hant_table.mjs': 'builds the conversion table',
   'data/thanks.txt': 'credits: players\' own names, shown as written in every language',
   'tools/fixtures/packs/test-legacy/': 'a format-1 pack (names in 简体): the compatibility path is tested on it',
+  'tools/fixtures/records/': 'records as an older release wrote them (army 平/山/水): the save migration is tested on them',
   'tests/': 'tests assert what the zh-Hans screen shows',
   'tools/fixtures/war_look_pre_split.json': 'a recorded run of tools/war_look_check.mjs (a developer tool\'s own report)',
   'assets/ai/sandtable/board/board.json': 'baked sand-table metadata: its cities[].name (简体) is read by nothing at run time; the bake tools now find cities by key, so the next bake can drop it',

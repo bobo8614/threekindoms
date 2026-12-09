@@ -104,3 +104,37 @@ test('a version-1 record migrates on every path in: its slot\'s backup, the quic
   const odd = v1(g); odd.officers[0].army = 'mountain';
   assert.equal(G.upgrade(odd).officers[0].army, 'mountain');
 });
+
+// A record exported by main's save editor before the symbols (tools/fixtures/records/v1-main-export.json, version 1, army
+// 平/山/水) comes back in through a write that is not a load: the editor's 导入 hands it to G.save. Every write lifts a record
+// to the current layout before it stamps the version, so it is never stored as version 2 with 山 still in it, and a 山 officer
+// of it can take the field (Field.cost reads move_cost by army: an old value made it throw).
+test('a version-1 export written straight to a slot (the editor\'s 导入) is migrated before it is stamped', async () => {
+  const { Field } = await import('../src/core/field.js');
+  const { setupWar } = await import('../src/core/warcore.js');
+  const exported = readFileSync(new URL('../tools/fixtures/records/v1-main-export.json', import.meta.url), 'utf8');
+  const raw = JSON.parse(exported);
+  assert.equal(raw.version, 1);
+  const hill = raw.officers.findIndex((o) => o.army === '山');
+  assert.ok(hill >= 0, 'the export holds a 山 officer');
+  for (const write of [(r) => G.save(r, 4), (r) => G.saveAuto(r), (r) => G.saveQuick(r)]) {
+    const rec = JSON.parse(exported);
+    assert.equal(write(rec), true);
+    assert.equal(rec.version, G.SAVE_VERSION);
+    assert.ok(rec.officers.every((o) => ['plain', 'mountain', 'water'].includes(o.army)), 'every army is a symbol');
+  }
+  const stored = JSON.parse(store.get(`${KEY}:4`));
+  assert.equal(stored.version, G.SAVE_VERSION);
+  assert.equal(stored.officers[hill].army, 'mountain');
+  assert.deepEqual({ ...stored, officers: null, version: null, savedAt: null, slot: null }, { ...raw, officers: null, version: null, savedAt: null, slot: null }, 'nothing else changed');
+  assert.deepEqual(stored.officers.map(({ army, ...o }) => o), raw.officers.map(({ army, ...o }) => o));
+  // The 山 officer marches: the war map prices his moves without a throw.
+  const g = G.load(4), D = G.data();
+  const home = g.cities.find((c) => c.officers.includes(hill)) ?? g.cities.find((c) => c.faction === g.player);
+  if (!home.officers.includes(hill)) { for (const c of g.cities) c.officers = c.officers.filter((x) => x !== hill); home.officers.push(hill); g.officers[hill].status = G.SERVING; }
+  const to = D.cities[home.id].roads.map((r) => g.cities[r]).find((c) => c.faction !== home.faction) ?? g.cities[D.cities[home.id].roads[0]];
+  const f = new Field(g, setupWar(g, { from: home.id, to: to.id, ids: [hill], commander: hill, gold: 100, rice: 9000 }), 'att');
+  const u = f.units.find((x) => x.id === hill);
+  assert.ok(u, 'he is on the field');
+  assert.ok(f.reach(u).dist.size > 1, 'his moves are priced');
+});

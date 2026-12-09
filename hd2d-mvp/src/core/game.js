@@ -784,9 +784,12 @@ export function packMismatch(g) {
 }
 const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 const read = (k) => { try { return parse(localStorage.getItem(k)); } catch { return null; } };
+// Lift a record to the current layout in place (MIGRATIONS in order). Every write goes through it before it stamps
+// SAVE_VERSION, so a record read some other way (the editor's 导入 of an exported file) is never stamped current unmigrated.
+function lift(g) { g.version ??= 1; while (g.version < SAVE_VERSION) MIGRATIONS[g.version++](g); }
 export function upgrade(g) {
   if (!g || typeof g !== 'object') return null;
-  try { g.version ??= 1; while (g.version < SAVE_VERSION) MIGRATIONS[g.version++](g); } catch { return null; }
+  try { lift(g); } catch { return null; }
   const ok = g.version === SAVE_VERSION && Number.isInteger(g.year) && Number.isInteger(g.month) && Number.isInteger(g.player)
     && Array.isArray(g.officers) && Array.isArray(g.factions) && Array.isArray(g.cities) && g.cities.length === (D?.cities.length ?? 30) && g.cities.every((c) => Array.isArray(c?.officers))
     && samePack(g);
@@ -806,14 +809,14 @@ export function save(g, slot = g.slot ?? 1) {
   try {
     const k = slotKey(slot), prev = localStorage.getItem(k);
     if (prev && upgrade(parse(prev))) localStorage.setItem(bakKey(slot), prev);
-    g.slot = slot; g.savedAt = Date.now(); g.version = SAVE_VERSION; localStorage.setItem(k, JSON.stringify(g));
+    lift(g); g.slot = slot; g.savedAt = Date.now(); localStorage.setItem(k, JSON.stringify(g));
     return true;
   } catch { return false; }
 }
 // The phone's 自动续玩 (src/app.js): the campaign as it stood when the page went out of sight, kept apart from the eight records
 // and the quick one. It is written when the page is hidden and dropped when the page comes back, so it only outlives a page the
 // system threw away; continuing from it takes it. It is no record: nothing is spent, and it cannot be loaded a second time.
-export function saveAuto(g) { keys(); try { localStorage.setItem(AUTO_KEY, JSON.stringify({ ...g, savedAt: Date.now(), version: SAVE_VERSION })); return true; } catch { return false; } }
+export function saveAuto(g) { keys(); try { lift(g); localStorage.setItem(AUTO_KEY, JSON.stringify({ ...g, savedAt: Date.now() })); return true; } catch { return false; } }
 export function loadAuto() { keys(); const g = upgrade(read(AUTO_KEY)); if (g) { registerClones(g); g.auto = true; } return g; }
 export function dropAuto() { keys(); try { localStorage.removeItem(AUTO_KEY); } catch {} }
 // Why a numbered slot that holds something gives no record (load returns null): another pack's, an older major version, or damaged.
@@ -868,7 +871,8 @@ export function saveQuick(g) {
   keys();
   try {
     const id = g.quickId || newQuickId();
-    const text = JSON.stringify({ ...g, quickId: id, savedAt: Date.now(), version: SAVE_VERSION });
+    lift(g);
+    const text = JSON.stringify({ ...g, quickId: id, savedAt: Date.now() });
     if (!quickUpgrade(parse(text))) return false;
     const prev = localStorage.getItem(QUICK_KEY);
     if (prev && quickUpgrade(parse(prev))) localStorage.setItem(QUICK_BAK, prev);

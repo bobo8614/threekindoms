@@ -815,6 +815,9 @@ $('file').onchange = async () => {
 async function importRecord(fileName, text) {
   let rec; try { rec = JSON.parse(text); } catch { toast(t('editor.import_not_json'), 3000); return; }
   const err = checkRecord(rec); if (err) { toast(t('editor.import_bad', { why: esc(err) }), 3000); return; }
+  // A file exported by an older release is lifted to the current layout (and checked) as the game's own load does
+  // (G.upgrade: SAVE_VERSION 1 → 2 turns 平/山/水 into plain/mountain/water), before the editor shows or writes it.
+  if (!G.upgrade(rec)) { toast(t('editor.import_bad', { why: esc(t('saveedit.not_record')) }), 3000); return; }
   const list = G.saves();
   const n = await modal(t('editor.import_title'), (close) => [h('p', {}, t('editor.import_body', { file: fileName, date: dateOf(rec), house: G.factionName(rec, rec.player) })),
     h('div', { class: 'slots-rail', style: { gridTemplateColumns: 'repeat(4, minmax(0,1fr))', padding: 0 } }, list.map((s, i) => h('button', { class: 'slotc', onclick: () => close(i + 1) },

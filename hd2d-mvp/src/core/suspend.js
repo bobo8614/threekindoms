@@ -5,7 +5,7 @@
 //
 // The record: { version, savedAt, g, war, side, start, after, yaw, field } (yaw: which way the war map faced). `after` says what follows the settled war: the
 // player's own turn ({ kind: 'att' }), or the rest of the attacking AI's turn ({ kind: 'def', faction, pts }: ai.js aiDomestic).
-import { upgrade, registerClones, SAVE_VERSION, data } from './game.js';
+import { upgrade, registerClones, data } from './game.js';
 
 // A data pack's suspended war is kept under its own key (`haou-hd2d-suspend@<pack>`), as its records are (game.js).
 export const SUSPEND_KEY = 'haou-hd2d-suspend';
@@ -69,7 +69,8 @@ function valid(rec) {
 // Write the suspension (true when it is stored). The parts are copied as JSON, so the running game is not touched.
 export function suspend(g, war, field, { side, start, after, yaw = null }) {
   try {
-    const rec = { version: SUSPEND_VERSION, savedAt: Date.now(), g: { ...g, version: SAVE_VERSION }, war, side, start, after, yaw, field: field.snapshot() };
+    // The record keeps its own layout version (a game in play is current); valid() lifts an older one when it is read back.
+    const rec = { version: SUSPEND_VERSION, savedAt: Date.now(), g: { ...g, version: g.version ?? 1 }, war, side, start, after, yaw, field: field.snapshot() };
     const text = JSON.stringify(rec);
     if (!valid(parse(text))) return false;
     localStorage.setItem(key(), text);
