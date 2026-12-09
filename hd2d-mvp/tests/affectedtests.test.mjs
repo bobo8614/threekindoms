@@ -3,7 +3,7 @@
 // app.js, ui.js and ui.css the keyword map (APP_AREAS) is the only link from a change to its tests.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { selectTests, APP_AREAS } from '../tools/affected_tests.mjs';
 
 const pick = (file, lines = '') => [...selectTests(file, () => lines).keys()].sort();
@@ -86,6 +86,7 @@ test('the areas added after review: war UI, cut-ins, settle menu, nav, boot and 
 test('desktop/: the shell files and build-app.mjs select their tests, the rest select nothing', () => {
   assert.deepEqual(pick('hd2d-mvp/desktop/main.js'), ['desktopwindow', 'uiscale']);
   assert.deepEqual(pick('hd2d-mvp/desktop/uiscale.js'), ['desktopwindow', 'uiscale']);
-  assert.deepEqual(pick('hd2d-mvp/desktop/build-app.mjs'), ['opensource-export', 'staticcheck']);
+  const isPrivate = existsSync(new URL('../tools/opensource/', import.meta.url));
+  assert.deepEqual(pick('hd2d-mvp/desktop/build-app.mjs'), isPrivate ? ['opensource-export', 'staticcheck'] : ['staticcheck']);
   assert.deepEqual(pick('hd2d-mvp/desktop/package.json'), []);
 });

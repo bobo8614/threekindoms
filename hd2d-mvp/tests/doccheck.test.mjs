@@ -1,6 +1,10 @@
 // tools/doc_check.mjs: the thanks list and the agent docs' file names (both run inside tools/static_check.mjs).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { checkDocRefs, checkThanks, credits, hardRuleRefs, ruleCount, thanksFormat, thanksMissing, unresolvedRefs } from '../tools/doc_check.mjs';
 
@@ -43,9 +47,15 @@ test('a backticked file name in a doc must be tracked; paths, bare names and pla
   assert.deepEqual(unresolvedRefs(doc, tracked), ['tests/gone.test.mjs', 'vanished.js']);
 });
 
-test('an allow entry that no longer matches fails, so the list only shrinks', () => {
-  const errs = checkDocRefs(ROOT, new Map([['AGENTS.md: nowhere.json', 'test']]));
-  assert.ok(errs.includes('stale ALLOW_DOC_REFS entry (delete it): AGENTS.md: nowhere.json'), errs.join('\n'));
+test('an allow entry that no longer matches fails, so the list only shrinks', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'doc-check-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, 'docs/dev'), { recursive: true });
+  writeFileSync(join(root, 'AGENTS.md'), '# Test\n\n`nowhere.json`\n');
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  execFileSync('git', ['add', '-f', '--', 'AGENTS.md'], { cwd: root });
+  const allow = new Map([['AGENTS.md: nowhere.json', 'still used'], ['AGENTS.md: obsolete.json', 'stale']]);
+  assert.deepEqual(checkDocRefs(root, allow), ['stale ALLOW_DOC_REFS entry (delete it): AGENTS.md: obsolete.json']);
 });
 
 test('a 硬规则 N cited by a doc must exist in AGENTS.md', () => {
