@@ -101,7 +101,7 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
   text-shadow: 0 0 1px #000, 2px 2px 0 #1a0402, -1px -1px 0 #1a0402, 1px -1px 0 #1a0402, -1px 1px 0 #1a0402, 0 4px 12px #000;
   clip-path: inset(0 100% 0 0); transition: clip-path .7s cubic-bezier(.3,.6,.3,1); }
 .tt.sub-on .tt-sub { clip-path: inset(0 0 0 0); }
-:lang(en) .tt-sub { letter-spacing: .04em; } /* the Latin line under the painted 三国志 (titlescreen.js) is longer than 霸王的大陆 */
+:lang(en) .tt-sub { letter-spacing: .04em; } /* the Latin line under the painted 三国志 (titlescreen.js) is longer than the Chinese subtitle */
 :lang(en) :is(.tt-press, .boot-press) { letter-spacing: 3px; }
 /* The band opens from its centre line once the two blue rules have run out to the edges. */
 .tt-band { position: absolute; left: 0; right: 0; top: var(--band-top); height: var(--band-h); z-index: 1; }
