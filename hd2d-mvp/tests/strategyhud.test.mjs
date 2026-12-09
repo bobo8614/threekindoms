@@ -30,8 +30,8 @@ test('the city panel gives 武将 and 正规军, and the 市集 keeps its prices
   const want = await page.evaluate(() => { const { g, G } = window.__game, c = g.cities[g.factions[g.player].city]; return { id: c.id, n: c.officers.length, troops: G.troopsOf(g, c) }; });
   await clickCity(want.id);
   const stat = (k) => page.locator(`.citypanel .stats > div[data-k="${k}"] b`).textContent();
-  assert.equal(Number(await stat('武将')), want.n);
-  assert.equal(Number(await stat('正规军')), want.troops);
+  assert.equal(Number(await stat('officers')), want.n);
+  assert.equal(Number(await stat('troops')), want.troops);
   const facs = await page.locator('.citypanel .facs').textContent();
   assert.ok(!facs.includes('米价') && !facs.includes('米市'), facs);
   const market = await page.evaluate((id) => window.__game.G.data().cities[id].facilities.market, want.id);
@@ -50,7 +50,7 @@ test('the city panel gives 武将 and 正规军, and the 市集 keeps its prices
   assert.ok(txt.includes('未侦察') && !/\d将/.test(txt), txt);
   await page.evaluate((id) => { const { g } = window.__game; (g.scouted ||= {})[id] = g.year * 12 + g.month; }, foe);
   await clickCity(foe);
-  assert.equal(Number(await stat('武将')), await page.evaluate((id) => window.__game.g.cities[id].officers.length, foe), 'a scouted rival gives 武将 too');
+  assert.equal(Number(await stat('officers')), await page.evaluate((id) => window.__game.g.cities[id].officers.length, foe), 'a scouted rival gives 武将 too');
   await clickCity(want.id);
 });
 

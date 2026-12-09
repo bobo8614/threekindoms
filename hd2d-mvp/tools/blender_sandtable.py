@@ -38,6 +38,10 @@ import hashlib, json, math, os, subprocess, sys
 TOOLS = os.path.dirname(os.path.abspath(__file__))
 MVP = os.path.dirname(TOOLS)
 SRC = f'{MVP}/assets/ai/sandtable/source'
+# A city of the exported board (tools/export_strategy_board.mjs) or of a prepared layout, by its key: a layout prepared before
+# the data had keys names its cities in 简体 only, and those are the original 30, known by id (data/game-data.json).
+CITY_KEYS = [c['key'] for c in json.load(open(f'{MVP}/data/game-data.json'))['cities']]
+def city_key(c): return c.get('key') or CITY_KEYS[c['id']]
 # SANDTABLE_WORK / SANDTABLE_DEST: bake to the side, leaving the working files and the shipped board as they are.
 BOARD, MODELS, WORK = f'{SRC}/board', f'{SRC}/models', os.environ.get('SANDTABLE_WORK', f'{SRC}/work')
 RANGE_MODELS = f'{SRC}/mountains/models'  # Tripo originals stay read-only, outside the shared source/models symlink
@@ -798,7 +802,7 @@ def blender():
     except Exception as e: print('gpu', e)
     sc.view_settings.view_transform = 'AgX'; sc.view_settings.look = arg('--look', 'AgX - Medium High Contrast'); sc.view_settings.exposure = float(arg('--exposure', 0.6))
     if '--bake' in sys.argv: return bake(sc, ground, so, cache)
-    focus = next(c for c in b['cities'] if c['name'] == '兖州')
+    focus = next(c for c in b['cities'] if city_key(c) == 'yan_zhou')
     for nm in arg('--views', 'mid,near,far').split(','):
         if nm == 'top':   # straight down over the whole board, for checking the layout against the map
             cam = bpy.data.cameras.new(nm); cam.type = 'ORTHO'; cam.ortho_scale = X1 - X0; cam.sensor_fit = 'HORIZONTAL'; cam.clip_end = 400
@@ -1098,7 +1102,7 @@ def finish():
         roads.append({'a': near(v[0, 0], v[0, 2]), 'b': near(v[-1, 0], v[-1, 2]), 'p': r3(v.ravel())})
     # A lake's fan faces down after Blender's y↔z swap, and the double-sided material then lights it from below (black).
     water = [{'kind': w['kind'], 'v': r3(w['v']), 'i': w['i'][::-1] if w['kind'] == 'lake' else w['i'], **({'uv': r3([u for k in range(len(w['v']) // 3) for u in (k // 2 * 0.12, k % 2)]), 'f': r3(w['f'])} if w['kind'] == 'river' else {})} for w in pj['water']]
-    cities = [{k: c[k] for k in ('id', 'name', 'tier', 'x', 'y', 'z', 'mx', 'mz', 'ms')} for c in pj['cities']]
+    cities = [{k: c[k] for k in ('id', 'key', 'name', 'tier', 'x', 'y', 'z', 'mx', 'mz', 'ms') if k in c} for c in pj['cities']]  # key, or an older layout's name
     json.dump({'box': [X0, X1, Z0, Z1], 'sea': SEA_Y, 'grid': [G.shape[1], G.shape[0]], 'step': [DX * S, DZ * S], 'h': [float(glo), float(ghi)], 'h0': [float(hlo), float(hhi)],
                'size': SIZE, 'far': list(GAME_FAR), 'cities': cities, 'pieces': pieces, 'roads': roads, 'water': water},
               open(f'{DEST}/board.json', 'w'), separators=(',', ':'), default=float)

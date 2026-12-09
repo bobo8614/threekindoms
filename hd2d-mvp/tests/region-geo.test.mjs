@@ -63,7 +63,7 @@ test('japan and the north strip: towns on land, seas at sea, the two boards and 
   assert.ok(near(japan.box[0], LON1) && near(japan.box[2], LAT0) && near(japan.box[3], north.box[3]), 'japan starts at the original\'s east edge, from its south to the north strip\'s north');
   assert.ok(near(north.box[0], LON0) && near(north.box[1], LON1) && near(north.box[2], LAT1), 'the north strip sits on the original\'s north edge, as wide');
   assert.ok(japan.box[1] >= 145.8 && north.box[3] >= 45.5, 'all of 北海道 (知床, 稚内) is on the table');
-  for (const L of japan.lakes) assert.ok(land(L.lon, L.lat), `${L.name} lies inland`);
+  for (const L of japan.lakes) assert.ok(land(L.lon, L.lat), `${L.key} lies inland`);
 });
 
 // The two boards are eased into the original and into each other where they meet (src/regionseam.js): on the north seam (43°N) and

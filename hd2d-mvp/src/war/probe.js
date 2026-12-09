@@ -3,10 +3,10 @@
 // by units.js's declutter), cells and fx2d are read as wv.lastFigs, wv.cells and wv.fx2d at the moment they are asked for.
 import { cutEllipse, CUT_CORE } from '../seethrough.js';
 import { W, H } from '../core/field.js';
-import { YAWS } from './shared.js';
+import { YAWS, villageMark } from './shared.js';
 
 export function makeProbe(wv) {
-  const { field, camera, where, topY, dressed, LANDMARK_KEEP, cutout, VICON, views, look, qimenNote, holdNote, FIGURE, BASE_GEO, markCol, rangeCells, view,
+  const { field, camera, where, topY, dressed, LANDMARK_KEEP, cutout, views, look, qimenNote, holdNote, FIGURE, BASE_GEO, markCol, rangeCells, view,
     footprint, stepDist, coveringUnits, gtags, st } = wv;
   // The flat painted map (src/warmap2d.js) draws from this each frame (read-only): range and route cells,
   // where each general stands now (mid-ride too), his frame in the strip and which way he faces.
@@ -22,7 +22,7 @@ export function makeProbe(wv) {
         qimen: u.qimen > 0 ? { chip: qimenNote(u), spin: field.kongmingOn() } : null, hold: holdNote(u) };
     }),
     sel: st.sel && !st.sel.gone ? st.sel : null, hover: st.hoverCell,
-    fx: wv.fx2d, weather: where.weather, month: field.g.month, villages: field.villages.map((v) => ({ x: v.x, y: v.y, icon: VICON[v.kind] || '村' })),
+    fx: wv.fx2d, weather: where.weather, month: field.g.month, villages: field.villages.map((v) => ({ x: v.x, y: v.y, icon: villageMark(v.kind) })),
   });
   // What tools/war_look_check.mjs measures that the pixels alone do not tell (read-only).
   const probe = () => ({

@@ -12,7 +12,7 @@ import { fight } from './warcore.js';
 
 export const PHANTOM = 0xff;
 export const PHANTOM_ROADS = [1, 0, 3, 2]; // bank16 $9D72 + (FF×8 & FF): table bytes past city 29, then city 0's roads, up to FF
-export const PHANTOM_NAME = '王莆';
+// 王莆's name, where a view needs it: t('rules.phantom_city').
 export const phantomOf = (g) => (g.phantom ??= { owner: 0 }); // $7FE0 low 3 bits: 0 in every save the research read
 
 // One copy of 阿会喃 at a fresh id; registered in the static table so names and portraits resolve.

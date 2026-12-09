@@ -1,7 +1,7 @@
 // The 战略地图 as the game builds it (src/worldmap.js, src/strategy.js), exported for the Blender sand table
 // (tools/blender_sandtable.py): one source for the geography, so the baked board and the game always agree.
 //   node hd2d-mvp/tools/export_strategy_board.mjs [out_dir] [--url http://localhost:8677/hd2d-mvp/?mute]
-// Writes <out>/board.json (ground heightfield with its UVs, water, roads, cities with their tier, trees) and
+// Writes <out>/board.json (ground heightfield with its UVs, water, roads, cities with their key and tier, trees) and
 // <out>/ground.png / mask.png (the ground's painted texture and its vegetation mask: r grass, g forest, b farm,
 // a tone), all in the game's world units (x east, y up, z south).
 import { launchChrome } from './headless.mjs';
@@ -55,7 +55,7 @@ const res = await page.evaluate(() => {
     if (o.userData.city) {
       const c = o.userData.city, g = o.parent; seen.add(g);
       const flag = g.children.find((k) => k.isMesh && k.geometry.type === 'PlaneGeometry');
-      outp.cities.push({ id: c.id, name: c.name, x: r3(g.position.x), y: r3(g.position.y), z: r3(g.position.z), owner: '#' + flag.material.color.getHexString(), faction: window.__game.g.cities[c.id].faction });
+      outp.cities.push({ id: c.id, key: c.key, x: r3(g.position.x), y: r3(g.position.y), z: r3(g.position.z), owner: '#' + flag.material.color.getHexString(), faction: window.__game.g.cities[c.id].faction });
     }
     if (!o.isMesh || !o.visible) return;
     const m = o.material;
@@ -83,5 +83,5 @@ writeFileSync(join(out, 'ground.png'), b64(res.groundPng)); writeFileSync(join(o
 delete res.groundPng; delete res.maskPng;
 writeFileSync(join(out, 'board.json'), JSON.stringify(res));
 console.log(`ground ${res.ground.v.length / 3} verts, water ${res.water.length}, roads ${res.roads.length}, trees ${res.trees.length}, cities ${res.cities.length}`);
-console.log(res.cities.map((c) => `${c.name}:${c.tier}`).join(' '));
+console.log(res.cities.map((c) => `${c.key}:${c.tier}`).join(' '));
 if (errors.length) console.log('page errors:', errors);

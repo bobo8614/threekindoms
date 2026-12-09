@@ -2,6 +2,8 @@
 # An overseas region's geography for the sand table (docs/战略地图数据包扩展设计_2026-11-17.md §5.5), in the shape of
 # src/china.js: land polygons and rivers clipped to the region's box and thinned to the board's grain, its lakes and ranges
 # from the region's spec (tools/regions/<name>.json). Writes src/regions/<name>.js.
+# Names are symbols: each river, lake and range has a `key` whose display names are locales/<locale>/geo.json (geo.<key>), and
+# the region's title is locales/<locale>/region.json (region.<name>): nameOf('geo', r.key), nameOf('region', name) (src/core/i18n.js).
 #   python3 -I hd2d-mvp/tools/region_geo.py hd2d-mvp/tools/regions/<name>.json --land <ne_10m_land.geojson> --rivers <ne_10m_rivers_lake_centerlines.geojson>
 # The Natural Earth files (public domain, naturalearthdata.com) are inputs only; they are not kept in the repository.
 import json, math, os, sys
@@ -65,7 +67,7 @@ for f in json.load(open(arg('--rivers')))['features']:
     g = f['geometry']
     for line in (g['coordinates'] if g['type'] == 'MultiLineString' else [g['coordinates']]):
         pts = [p for p in line if cbox[0] <= p[0] <= cbox[1] and cbox[2] <= p[1] <= cbox[3]]  # past the box too: a river runs on into the next board
-        if len(pts) >= 2: rivers.append({'name': r['name'], 'w': r['w'], 'pts': [[round(x, 3), round(y, 3)] for x, y in simplify(pts, tol)]})
+        if len(pts) >= 2: rivers.append({'key': r['key'], 'w': r['w'], 'pts': [[round(x, 3), round(y, 3)] for x, y in simplify(pts, tol)]})
 # Natural Earth draws a river as pieces (through a reservoir, past a confluence) whose ends need not meet: joined where they nearly
 # do (joinRivers, degrees), so the board carves one course instead of a dashed one with a tapered gap at each break.
 J = spec.get('joinRivers', 0)
@@ -76,7 +78,7 @@ def join(rs):
         merged = False
         for i in range(len(rs)):
             for k in range(len(rs)):
-                if i == k or rs[i]['name'] != rs[k]['name']: continue
+                if i == k or rs[i]['key'] != rs[k]['key']: continue
                 a, b = rs[i]['pts'], rs[k]['pts']
                 for aa, bb in ((a, b), (a, b[::-1]), (a[::-1], b), (a[::-1], b[::-1])):
                     if math.hypot(aa[-1][0] - bb[0][0], aa[-1][1] - bb[0][1]) < J:
@@ -87,7 +89,7 @@ def join(rs):
 if J: rivers = join(rivers)
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'regions', f"{spec['name']}.js")
 os.makedirs(os.path.dirname(out), exist_ok=True)
-data = {'name': spec['name'], 'title': spec['title'], 'box': box, 'land': land, 'rivers': rivers, 'lakes': spec.get('lakes', []), 'ranges': spec.get('ranges', [])}
+data = {'name': spec['name'], 'box': box, 'land': land, 'rivers': rivers, 'lakes': spec.get('lakes', []), 'ranges': spec.get('ranges', [])}
 if 'coast' in spec: data['coast'] = spec['coast']  # worldmap.js coastRise
 if spec.get('china'): data['china'] = True  # worldmap.js: the original's dry country and uplands run on into it
 with open(out, 'w') as fh:

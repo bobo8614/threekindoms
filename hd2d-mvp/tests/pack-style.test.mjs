@@ -5,20 +5,10 @@
 // none of it.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url'; // not URL.pathname: that is /C:/… on Windows
-import { startGame, newCampaign } from './game.mjs';
+import { startGame, newCampaign, fixturePack } from './game.mjs';
 
 const MADE = ['city-capital-japan', 'city-major-japan', 'city-county-japan', 'pass-japan', 'city-capital-korea', 'city-county-korea', 'pass-korea'];
-const fixture = (id) => {
-  const dir = new URL(`../tools/fixtures/packs/${id}/`, import.meta.url);
-  return async (ctx) => {
-    await ctx.route(new RegExp(`/mods/${id}/[a-z]+\\.json$`), (r) => {
-      const f = new URL(r.request().url().split('/').pop(), dir);
-      return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
-    });
-  };
-};
+const fixture = (id) => (ctx) => fixturePack(ctx, id);
 // Every request for a city model or a town picture, by file name, from before the game boots.
 const watched = (seen, how) => async (ctx) => {
   await how?.(ctx);
@@ -60,7 +50,7 @@ test('3D: each styled town stands as its style\'s model, a style\'s tier not mad
         const e = o.matrixWorld.elements; // merged meshes sit at the origin; their vertices are in world units
         for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i) + e[12] - w.mx, p.getZ(i) + e[14] - w.mz) < 0.12) { ks.add(mat.get(o.material)); break; }
       }
-      return [w.name, [...ks].join(',') || null];
+      return [window.__game.G.cityName(w.id), [...ks].join(',') || null];
     });
   });
   assert.deepEqual(r, [['江户', 'capital/japan'], ['京都', 'major/japan'], ['仙台', 'county/japan'], ['箱根', 'pass/japan'],

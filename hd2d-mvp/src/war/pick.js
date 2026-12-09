@@ -3,7 +3,7 @@
 // terrainOn is reassigned by setTerrainView (the entry's api) and read here and by units.js: it is wv.terrainOn, never copied.
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
-import { W, H } from '../core/field.js';
+import { W, H, TERRAIN_KEYS } from '../core/field.js';
 
 export function makePick(wv) {
   const { field, human, scene, camera, wx, wz, inside, topY, APRON, GW, GH, tiles, views, figureBox } = wv;
@@ -89,7 +89,8 @@ export function makePick(wv) {
     for (const [key, o] of gtags) if (!want.has(key) && !costs.has(key)) { scene.remove(o); gtags.delete(key); }
     for (const key of want) if (!gtags.has(key)) {
       const [x, y] = key.split(',').map(Number), t = field.ground(x, y), el = document.createElement('div');
-      el.className = 'gtag'; el.dataset.terrain = t; el.textContent = t;
+      // The text names the ground; data-terrain holds its kind (a TERRAIN_KEYS symbol, or village), which ui.css colours the rim by.
+      el.className = 'gtag'; el.dataset.terrain = field.villages.some((v) => v.x === x && v.y === y) ? 'village' : TERRAIN_KEYS[field.terr(x, y)]; el.textContent = t;
       const o = new CSS2DObject(el); o.position.set(wx(x), topY(x, y) + 0.04, wz(y)); scene.add(o); gtags.set(key, o);
     }
     for (const [key, k] of costs) if (!gtags.has(key)) {

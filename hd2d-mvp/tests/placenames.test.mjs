@@ -7,54 +7,81 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as P from '../src/core/pack.js';
 import * as G from '../src/core/game.js';
+import { setLocale } from '../src/core/i18n.js';
 import { startGame, newCampaign } from './game.mjs';
 
 const MVP = fileURLToPath(new URL('..', import.meta.url));
 const json = (f) => JSON.parse(fs.readFileSync(MVP + f));
 const base = () => P.withBaseMap(json('data/game-data.json'), json('data/base-map.json'));
 const WANT = { 幽州: '北平', 并州: '晋阳', 冀州: '邺', 兖州: '陈留', 豫州: '许昌', 青州: '北海', 徐州: '下邳', 扬州: '寿春', 荆州: '南郡', 凉州: '武威', 交州: '南海', 西平关: '金城', 西安阳: '五原' };
+// A pack folder as the game reads it (core/pack.js readPack): the data files, and locales/<locale>.json for format 2.
 const readDir = (dir) => {
   const rd = (f) => (fs.existsSync(MVP + dir + f) ? json(dir + f) : undefined);
-  return { meta: rd('pack.json'), cities: rd('cities.json'), roads: rd('roads.json'), factions: rd('factions.json'), officers: rd('officers.json') };
+  const meta = rd('pack.json');
+  const locales = meta?.game === 1 ? undefined : Object.fromEntries(P.PACK_LOCALES.map((l) => [l, rd(`locales/${l}.json`)]).filter(([, m]) => m));
+  return { meta, cities: rd('cities.json'), roads: rd('roads.json'), factions: rd('factions.json'), officers: rd('officers.json'), locales };
 };
+const shownNames = (D) => D.cities.map((c) => G.cityName(c.id));
 
 test('off, the data is as loaded; on, thirteen cities change their name and nothing else; off again, they are back', () => {
-  const D = G.setData(base()), before = structuredClone(D), names = D.cities.map((c) => c.name);
+  const D = G.setData(base()), before = structuredClone(D), names = shownNames(D);
   assert.equal(G.placeNames(), false);
-  assert.deepEqual(D, before, 'nothing is touched while the switch has never been on');
   G.setPlaceNames(true);
-  assert.deepEqual(Object.fromEntries(D.cities.filter((c, i) => c.name !== names[i]).map((c, i) => [c.orig, c.name])), WANT);
-  assert.equal(new Set(D.cities.map((c) => c.name)).size, 30, 'no two cities share a name');
+  const now = shownNames(D);
+  assert.deepEqual(Object.fromEntries(D.cities.filter((c, i) => now[i] !== names[i]).map((c) => [G.cityOrigName(c.id), G.cityName(c.id)])), WANT);
+  assert.equal(new Set(now).size, 30, 'no two cities share a name');
   assert.equal(G.cityName(1), '北平'); assert.equal(G.cityOrigName(1), '幽州'); assert.equal(G.cityOrigName(0), null);
-  assert.deepEqual(G.placeNamePairs(), Object.entries(WANT).map(([a, b]) => [a, b]).sort((x, y) => names.indexOf(x[0]) - names.indexOf(y[0])));
-  for (const [i, c] of D.cities.entries()) { const { name, orig, ...rest } = c, { name: n0, ...was } = before.cities[i]; assert.deepEqual(rest, was, `${n0}: only the name`); }
+  assert.deepEqual(G.placeNamePairs(), Object.entries(WANT).sort((x, y) => names.indexOf(x[0]) - names.indexOf(y[0])));
+  assert.deepEqual(D, before, 'the switch touches no data: only the name shown changes');
+  // In English the switch shows the English of the same places.
+  setLocale('en');
+  try {
+    assert.equal(G.cityName(1), 'Beiping'); assert.equal(G.cityOrigName(1), 'Youzhou');
+    assert.equal(new Set(shownNames(D)).size, 30, 'no two cities share a name in English either');
+  } finally { setLocale('zh-Hans'); }
   G.setPlaceNames(false);
-  assert.deepEqual(D.cities.map((c) => c.name), names); assert.equal(G.cityOrigName(1), null);
+  assert.deepEqual(shownNames(D), names); assert.equal(G.cityOrigName(1), null);
   assert.equal(G.placeNamePairs().length, 13, 'the 说明 can list the pairs whichever way the switch stands');
   for (const n of ['北平', '陈留', '许昌']) assert.ok(G.placeNamePairs().some(([, b]) => b === n), `${n}: the 说明 names it as chosen for its fame (app.js PLACE_NOTE)`);
+  assert.deepEqual(D, before);
 });
 
 test('a new game\'s state holds no city name (cities go by id), so a record made under either setting reads under the other', () => {
-  G.setData(base()); G.setPlaceNames(true);
+  const D = G.setData(base()); G.setPlaceNames(true);
   const text = JSON.stringify(G.newGame(4, 1, 1));
-  for (const n of [...Object.keys(WANT), ...Object.values(WANT)]) assert.ok(!text.includes(`"${n}"`), n);
+  for (const n of [...Object.keys(WANT), ...Object.values(WANT), ...D.cities.flatMap((c) => [c.key, c.hist ?? c.key])]) assert.ok(!text.includes(`"${n}"`), n);
   G.setPlaceNames(false);
 });
 
-test('a pack is read against the original names with the switch on, and its own city keeps a name the switch would give', () => {
-  const B = base(), sample = readDir('mods/sample-cities/');
+test('a pack is read against the original symbols with the switch on, and its own city keeps a name the switch would give', () => {
+  const B = base(), sample = readDir('mods/sample-cities/'), yang = B.cities.findIndex((c) => c.key === 'yang_zhou');
   G.setData(structuredClone(B)); G.setPlaceNames(true);
-  const { data: D, errors } = P.mergePack(B, sample); // 会稽 like 建安, roads to 建业 and 建安: all by original name
+  const { data: D, errors } = P.mergePack(B, sample); // 会稽 like jian_an, roads to jian_ye and jian_an
   assert.deepEqual(errors, []);
   G.setData(D);
-  assert.equal(D.cities[1].name, '北平'); assert.equal(D.cities[30].name, '会稽');
-  const own = structuredClone(sample); own.cities.add[0] = { ...own.cities.add[0], name: '寿春', like: '扬州' }; own.roads = [['寿春', '建业'], ['寿春', '扬州'], ['豫章', '江夏']];
+  assert.equal(G.cityName(1), '北平'); assert.equal(G.cityName(30), '会稽'); assert.equal(G.cityName(yang), '寿春');
+  // A pack city whose symbol is the one the switch would show 扬州 under (base-map.json hist): 扬州 keeps its own name.
+  const own = structuredClone(sample), hist = B.cities[yang].hist;
+  own.cities.add[0] = { ...own.cities.add[0], key: hist, like: 'yang_zhou' };
+  own.roads = [[hist, 'jian_ye'], [hist, 'yang_zhou'], ['yu_zhang', 'jiang_xia']];
+  own.locales = { 'zh-Hans': { 'pack.name': '寿春样例', [`city.${hist}`]: '寿春', 'city.yu_zhang': '豫章' }, en: { 'pack.name': 'Shouchun', [`city.${hist}`]: 'Shouchun', 'city.yu_zhang': 'Yuzhang' } };
   const r = P.mergePack(B, own); assert.deepEqual(r.errors, []);
   G.setData(r.data);
-  assert.equal(r.data.cities[30].name, '寿春', 'the pack\'s city, made like 扬州, is not renamed');
-  assert.equal(r.data.cities[16].name, '扬州', 'and the original stays 扬州 beside it');
-  assert.equal(new Set(r.data.cities.map((c) => c.name)).size, r.data.cities.length);
+  assert.equal(G.cityName(30), '寿春', 'the pack\'s city, made like 扬州, is not renamed');
+  assert.equal(G.cityName(yang), '扬州', 'and the original stays 扬州 beside it'); assert.equal(G.cityOrigName(yang), null);
+  assert.equal(new Set(shownNames(r.data)).size, r.data.cities.length);
+  // The same pack written in format 1 (简体 names, core/pack.js fromLegacy) comes out the same way.
+  const legacy = readDir('tools/fixtures/packs/test-legacy/');
+  legacy.cities.add[0] = { ...legacy.cities.add[0], name: '寿春', like: '扬州' };
+  legacy.roads = legacy.roads.map((p) => p.map((n) => (n === '会稽' ? '寿春' : n))).concat([['寿春', '扬州']]);
+  legacy.officers.add = legacy.officers.add.map((o) => ({ ...o, ...(o.city === '会稽' ? { city: '寿春' } : {}) }));
+  G.setData(structuredClone(B));
+  const l = P.mergePack(B, legacy); assert.deepEqual(l.errors, []);
+  G.setData(l.data);
+  assert.equal(G.cityName(30), '寿春'); assert.equal(G.cityName(yang), '扬州');
   G.setPlaceNames(false);
+  assert.equal(G.cityName(30), '寿春'); assert.equal(G.cityName(yang), '扬州');
+  G.setData(structuredClone(B));
 });
 
 let game;

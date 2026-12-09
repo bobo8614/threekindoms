@@ -195,7 +195,7 @@ test('the 铁铺 list shows each officer\'s weapon and armour', async () => {
     const { g, G } = window.__game, home = g.factions[g.player].city;
     G.data().cities[home].facilities.weapons = true; window.__game.strategy.refresh(g);
     const id = g.cities[home].officers[0], o = g.officers[id], eq = G.data().equipment;
-    return { city: G.cityName(home), name: G.name(id), weapon: eq[o.weapon]?.name ?? '—', armor: eq[24 + o.armor]?.name ?? '—' };
+    return { city: G.cityName(home), name: G.name(id), weapon: (eq[o.weapon] && G.equipName(o.weapon)) || '—', armor: (eq[24 + o.armor] && G.equipName(24 + o.armor)) || '—' };
   });
   await page.evaluate((n) => [...document.querySelectorAll('.ctag')].find((e) => e.textContent.includes(n)).click(), want.city);
   await cmd(page, '町', '铁铺');

@@ -562,7 +562,7 @@ def prepare():
         d = np.maximum(np.abs(XX - mx), np.abs(ZZ - mz)); w = (1 - sst(d, hh * 1.02, hh * 1.35)) * (1 - WET)
         G = G * (1 - w) + (c['y'] - 0.012) * w
         cities.append({**c, 'mx': round(mx, 3), 'mz': round(mz, 3), 'ms': round(ms, 3)})
-        if (mx, mz, ms) != (c['x'], c['z'], 1.0): print(f"{c['name']}: model moved {math.hypot(mx - c['x'], mz - c['z']):.2f} off the water, scale {ms:.2f}")
+        if (mx, mz, ms) != (c['x'], c['z'], 1.0): print(f"{c.get('key') or c.get('name')}: model moved {math.hypot(mx - c['x'], mz - c['z']):.2f} off the water, scale {ms:.2f}")
     # -- the game's camera looks north, so ground rising just south of a city hides it (凉州 sat in a pit behind its
     # range): a valley opens southward from each city, up to the line of sight at the camera's lowest default tilt.
     def over_sight(G):

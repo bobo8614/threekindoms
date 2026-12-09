@@ -4,14 +4,10 @@
 //   node hd2d-mvp/tools/halfbody_prompts.mjs <officer_id>   → prints the full prompt
 // Used by gen_halfbody_codex.sh; the output is reduced and indexed by build_halfbody.py.
 import { fileURLToPath } from 'node:url';
-import { ICONIC, accent, officer, weaponRule } from './portrait_prompts.mjs';
-import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-
-const DATA = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), '../data/game-data.json'), 'utf8'));
+import { ICONIC, accent, officer, weaponRule, officerName, equipName } from './portrait_prompts.mjs';
 
 export function halfbodyPrompt(o) {
-  const look = ICONIC[o.name] || `${o.name} (Romance of the Three Kingdoms officer), carrying a ${DATA.equipment[o.weapon]?.name || 'sword'}`;
+  const look = ICONIC[officerName(o)] || `${officerName(o)} (Romance of the Three Kingdoms officer), carrying a ${equipName(o.weapon) || 'sword'}`;
   return `Standard waist-up character portrait for an HD-2D remake of the 1992 Namco Famicom game "Sangokushi II: Haou no Tairiku".
 Reference image 1 is this officer's approved portrait and reference image 2 his approved calm expression bust. Draw the SAME man in the SAME art style: identical face, hair, beard, headwear, skin tone, costume, colours and weapon. Only the framing and pose follow the rules below.
 Subject: ${look}.

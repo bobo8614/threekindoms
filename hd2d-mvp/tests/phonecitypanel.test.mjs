@@ -8,7 +8,7 @@ test('the folded phone city panel shows the full officer and troop counts', asyn
     const page = await game.open('&phone');
     await newCampaign(page);
     const panel = page.locator('.citypanel');
-    const counts = panel.locator('[data-k="武将"], [data-k="正规军"]');
+    const counts = panel.locator('[data-k="officers"], [data-k="troops"]');
     const clipped = () => counts.evaluateAll((nodes) => nodes.filter((node) => {
       const row = node.getBoundingClientRect(), panel = node.closest('.citypanel').getBoundingClientRect();
       return row.height === 0 || row.top < panel.top - 1 || row.bottom > panel.bottom + 1;

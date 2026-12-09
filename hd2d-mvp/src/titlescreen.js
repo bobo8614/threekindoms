@@ -7,6 +7,12 @@
 import { h } from './ui.js';
 import { pacer } from './framecap.js';
 import { shakeLevel } from './fx.js';
+import { t as tr } from './core/i18n.js'; // t is the title's clock below
+
+// The lettering is the game's logo, painted (assets/ai/title-logo.webp) or brushed in Ma Shan Zheng where that is missing: the
+// same 三国志 in every language, as art. The line under it is text (ui.title.subtitle: 霸王的大陆; in English it also reads
+// the logo out, Three Kingdoms).
+const LOGO_TEXT = '三国志';
 
 // Seconds on the title music's clock. Both the original track (NSF 1) and its remix enter in full at
 // 4.85 s; the FC boot recording fires the whoosh 0.43 s before that (promo/fc/boot.mkv 7.02 s → 7.45 s).
@@ -172,9 +178,9 @@ export function createTitle({ audio, menu, footnote, sys, intro = true }) {
   const fb = document.createElement('canvas'), fx = fb.getContext('2d');
   const cv = h('canvas', { class: 'tt-canvas' }), ctx = cv.getContext('2d');
   const flash = h('div', { class: 'tt-flash' });
-  const sub = h('div', { class: 'tt-sub' }, '霸王的大陆');
+  const sub = h('div', { class: 'tt-sub' }, tr('ui.title.subtitle'));
   const band = h('div', { class: 'tt-band' }, h('div', { class: 'tt-band-img' }), h('div', { class: 'tt-sun' }), h('div', { class: 'tt-motes' }));
-  const press = h('div', { class: 'tt-press' }, '— 按任意键 —');
+  const press = h('div', { class: 'tt-press' }, tr('ui.press_any_key'));
   const menuBox = h('div', { class: 'tt-menu' }, menu);
   const foot = h('div', { class: 'tt-foot' }, footnote);
   const stage = h('div', { class: 'tt-stage' }, band, cv, sub, press, menuBox);
@@ -352,7 +358,7 @@ export function createTitle({ audio, menu, footnote, sys, intro = true }) {
 
   // The painted lettering, or the brush-font one when it is missing (that one waits for its font); the stone fades in
   // once it is there.
-  const brush = () => Promise.race([document.fonts.load('112px "Ma Shan Zheng"', '三国志'), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).then(() => buildLogo('三国志', 56));
+  const brush = () => Promise.race([document.fonts.load('112px "Ma Shan Zheng"', LOGO_TEXT), new Promise((r) => setTimeout(r, 3000))]).catch(() => {}).then(() => buildLogo(LOGO_TEXT, 56));
   const ready = paintedLogo().then((p) => p || brush()).then((built) => {
     logo = built; two = buildTwo(Math.round(logo.lh * TWO_K)); LEN = Math.round(logo.lh * 0.95);
     layout(); addEventListener('resize', onResize); sizes.observe(menuBox); sizes.observe(foot);

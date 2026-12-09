@@ -65,11 +65,11 @@ def cells(m, x, z, r):
     return int(m[max(j0, 0):j1, max(k0, 0):k1].sum())
 bad = 0
 review_identity = review_figures = None
-print('城      模型偏移  缩放  脚下水格')
+print('city          moved  scale  wet cells')
 for c in pj['cities']:
     h = SIZE[TIER[c['tier']]] * 0.5 * c['ms'] * 0.92
     n = cells(WET, c['mx'], c['mz'], h); moved = math.hypot(c['mx'] - c['x'], c['mz'] - c['z'])
-    print(f"{c['name']:4}  {moved:6.2f}  {c['ms']:.2f}  {n:4d}{'  ✗' if n else ''}"); bad += n > 0
+    print(f"{ranges.city_key(c):12}  {moved:6.2f}  {c['ms']:.2f}  {n:4d}{'  ✗' if n else ''}"); bad += n > 0
 road = K > 0.5
 for k, r in (('massif', 0.36), ('hill', 0.28), ('hamlet', 0.12), ('grove', 0.11)):
     over = [p for p in pj['place'] if p['k'] == k and cells(WET, p['x'], p['z'], r * p['s']) > 2]
@@ -91,7 +91,7 @@ for c in pj['cities']:
         loop = np.concatenate([m0, m1[::-1]]); far = seat + np.array([1000.0, 0.37], dtype=np.float32)
         swept = crossings(loop, np.roll(loop, -1, 0), seat, far) % 2
         stepped = crossings(m1[:-1], m1[1:], seat, model) % 2
-        if swept != stepped: print(f"✗ {c['name']} is across river {i} from its seat on the sand table"); bad += 1
+        if swept != stepped: print(f"✗ {ranges.city_key(c)} is across river {i} from its seat on the sand table"); bad += 1
 print('banks checked')
 # No set piece stands in a city's square.
 for k, reach in ns['REACH'].items():
@@ -101,7 +101,7 @@ for k, reach in ns['REACH'].items():
         radius = SIZE[TIER[c['tier']]] * 0.5 * c['ms'] * math.sqrt(2) + ns['PAD_MARGIN'][c['tier']] + ns['PAD_NOISE'] * .5 + reach
         x, z = pts[:, 0] - c['mx'], pts[:, 1] - c['mz']
         n = int(((np.maximum(np.abs(x), np.abs(z)) < hh) | (np.hypot(x, z) < radius)).sum())
-        if n: print(f"✗ {n} {k} in {c['name']}'s pad clearance"); bad += 1
+        if n: print(f"✗ {n} {k} in {ranges.city_key(c)}'s pad clearance"); bad += 1
 print('footprints checked')
 # New models are long and rotated: checking a circle at their centres misses roads at their ends.
 if range_layout:
@@ -232,7 +232,7 @@ for c in pj['cities']:
     hh = SIZE[TIER[c['tier']]] * 0.5 * c['ms']; dz = ZZ - c['mz']
     m = (np.abs(XX - c['mx']) < hh + 0.35) & (dz > hh) & (dz < hh + 1.5)
     over = float((G - (c['y'] + 0.05 + (dz - hh) * ns['SIGHT']))[m].max())
-    if over > 0.1: print(f"✗ {c['name']} is hidden by ground {over:.2f} above the line of sight"); bad += 1
+    if over > 0.1: print(f"✗ {ranges.city_key(c)} is hidden by ground {over:.2f} above the line of sight"); bad += 1
 print('sight lines checked')
 # The exact wet spans which created the road bridges must still have a model at their crossing. The same road
 # centres later become board.json p, the live network, the bead trail, the war march and the flat projection.

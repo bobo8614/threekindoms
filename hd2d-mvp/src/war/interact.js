@@ -2,13 +2,14 @@
 // the HUD and the unit panel kept in step with it, a click on a cell, Esc, the 攻击 and 计略 questions and their answers, undo, 退却,
 // the village's shop and clinic, and the 布阵. What it sets playing (a march, a 白兵, a 计略) is play.js's, read as wv.name when used.
 // endDeploy and done are reassigned (play.js's loop and check): they are wv.endDeploy and wv.done, never copied.
-import { CASTLE, ATTACK_COST, MAX_DAY, STRATS, TERRAIN_NAME } from '../core/field.js';
+import { CASTLE, ATTACK_COST, MAX_DAY, STRATS, terrainName } from '../core/field.js';
 import { name, cityName, factionName, maxHp } from '../core/game.js';
 import { STRATEGY_FX } from '../fx.js';
 import { stage, fresh } from '../commitguard.js';
 import { PHONE, phoneTouch } from '../phone.js';
 import { UNTIL_HIT } from '../core/batch.js';
 import { genericArt } from '../core/pack.js';
+import { t } from '../core/i18n.js';
 
 export function makeInteract(wv) {
   const { field, audio, ui, human, scene, terr, inside, views, removeGone, mark, clearMarks, clearPreview, cursor, frameCast, keepInView, unframeCast } = wv;
@@ -31,12 +32,12 @@ export function makeInteract(wv) {
   };
   // the step ours is on, as ui.warUnit is told it (line 666's chain, unchanged)
   const stepOf = () => (st.strike ? 'strike' : st.atkList ? 'attacks' : st.confirm ? 'confirm' : st.cast != null ? 'targets' : st.menu ? 'strats' : 'cmds');
-  const sideLabel = (s) => `${factionName(field.g, field.faction(s))}军`;
+  const sideLabel = (s) => t('war.side', { house: factionName(field.g, field.faction(s)) });
   function hud() {
     const mine = human || 'att', foe = mine === 'att' ? 'def' : 'att';
     ui.warHud({
       day: field.day, max: MAX_DAY, myTurn: field.turn === human, deploying: st.deploying, canUndo: !!st.last, city: cityName(field.war.city),
-      me: { name: sideLabel(mine), pool: field.pool[mine], rice: field.chest(mine).rice, gold: field.chest(mine).gold, troops: field.troops(mine), role: mine === 'att' ? '攻' : '守' },
+      me: { name: sideLabel(mine), pool: field.pool[mine], rice: field.chest(mine).rice, gold: field.chest(mine).gold, troops: field.troops(mine), role: t(mine === 'att' ? 'war.role_att' : 'war.role_def') },
       foe: { name: sideLabel(foe), pool: field.pool[foe], rice: field.chest(foe).rice, troops: field.troops(foe) },
     });
   }
@@ -88,14 +89,14 @@ export function makeInteract(wv) {
   function select(u) { st.sel = u; st.peek = null; st.menu = false; st.confirm = null; st.ask = null; st.strike = null; st.atkList = false; showOptions(); }
   // The enemies he may strike now, beside him (攻击, D32 §6): the 攻击 command lists them when there is more than one.
   const attackTargets = (u) => (u && !u.gone && u.side === human && field.turn === human && !field.over && field.pool[human] >= ATTACK_COST ? field.adjacentEnemies(u).filter((t) => attackable(u, t)) : []);
-  const attackRows = (u) => attackTargets(u).map((t) => ({ u: t, o: field.O(t.id), ground: TERRAIN_NAME[field.terr(t.x, t.y)], commander: !!t.commander }));
+  const attackRows = (u) => attackTargets(u).map((t) => ({ u: t, o: field.O(t.id), ground: terrainName(field.terr(t.x, t.y)), commander: !!t.commander }));
   // What the 攻击 confirmation states, read off the board only (no battle is made and nothing is drawn before it is given):
   // the 白兵's ground (the struck one's cell, as Field.attack takes it), whether he holds a castle (he stands in its formation;
   // ours is chosen as ever), whether he is the enemy's 总大将, and the mobility left after it.
   function strikeInfo() {
     const s = st.strike; if (!s) return null;
     const left = field.pool[human] - ATTACK_COST, T = field.terr(s.t.x, s.t.y); // as Field.attack reads it
-    return { t: s.t, cost: ATTACK_COST, pool: field.pool[human], left, attacks: Math.max(0, Math.floor(left / ATTACK_COST)), ground: TERRAIN_NAME[T], castle: T === CASTLE, commander: !!s.t.commander, entering: !!s.entering, from: s.from };
+    return { t: s.t, cost: ATTACK_COST, pool: field.pool[human], left, attacks: Math.max(0, Math.floor(left / ATTACK_COST)), ground: terrainName(T), castle: T === CASTLE, commander: !!s.t.commander, entering: !!s.entering, from: s.from };
   }
   // What the panel's confirmation states: the caster, the 计略, its target, the odds, the cost and what the army has left after it.
   // n: how many times in a row (羽之@devblog, 2026-11-18; src/core/batch.js castRun), 1 to max = the pool ÷ the cost; the left and the
@@ -211,7 +212,7 @@ export function makeInteract(wv) {
     st.last = { u: s, x: s.x, y: s.y, spent, path, heading: views.get(s).heading.clone() };
     field.move(s, x, y, spent); hud();
     await wv.moveAlong(s, path);
-    if (field.lastAmbush) { const amb = field.lastAmbush; ui.log(`<em>中了${name(amb.by.id)}的十面埋伏！损兵 ${amb.damage}</em>`); audio.sfx('sfx-clash'); STRATEGY_FX.encircle(scene, views.get(s).g.position.clone().setY(1)); wv.tag(s); field.lastAmbush = null; await ui.stratResult?.('十面埋伏', `遭到敌方伏兵奇袭，士兵减少了 ${amb.damage} 人。`, s.id, 'grief'); await wv.tellLevelUps(); }
+    if (field.lastAmbush) { const amb = field.lastAmbush; ui.log(t('war.ambushed', { by: name(amb.by.id), strat: STRATS[11].name, n: amb.damage })); audio.sfx('sfx-clash'); STRATEGY_FX.encircle(scene, views.get(s).g.position.clone().setY(1)); wv.tag(s); field.lastAmbush = null; await ui.stratResult?.(STRATS[11].name, t('war.ambushed_told', { n: amb.damage }), s.id, 'grief'); await wv.tellLevelUps(); }
     st.busy = false; showOptions(); wv.check();
   }
   // 攻击 (D32 §6): the command lists the enemies beside him (straight to the question when there is one); a click on one of them
@@ -233,7 +234,7 @@ export function makeInteract(wv) {
     const s = st.strike;
     if (!s || s.entering || st.busy || field.over || !fresh(e)) return;
     const a = st.sel;
-    if (a !== s.a || !attackable(a, s.t)) { ui.log(`<em>无法攻击${name(s.t.id)}</em>`); st.strike = null; st.ask = null; return showOptions(); }
+    if (a !== s.a || !attackable(a, s.t)) { ui.log(t('war.cannot_attack', { who: name(s.t.id) })); st.strike = null; st.ask = null; return showOptions(); }
     s.entering = true; wv.lock(); st.last = null;
     const res = field.attack(a, s.t);
     await wv.playAttack(a, s.t, res); hud();
@@ -252,7 +253,7 @@ export function makeInteract(wv) {
     if (st.atkList) { st.atkList = false; showOptions(); return true; }
     if (st.peek) { st.peek = null; showOptions(); return true; }
     if (st.confirm) { const c = st.confirm; st.confirm = null; st.ask = null; if (!c.t) { st.cast = null; st.menu = true; } stage(); showOptions(); return true; }
-    if (st.cast != null) { const id = st.cast; st.cast = null; st.menu = true; st.chosen = id; st.hoverCell = null; st.through = null; cursor.visible = false; ui.log(`取消${STRATS[id].name}`); showOptions(); return true; } // the list's row may have pointed at a target: his card goes with it
+    if (st.cast != null) { const id = st.cast; st.cast = null; st.menu = true; st.chosen = id; st.hoverCell = null; st.through = null; cursor.visible = false; ui.log(t('war.strat_cancel', { strat: STRATS[id].name })); showOptions(); return true; } // the list's row may have pointed at a target: his card goes with it
     if (st.menu) { st.menu = false; showOptions(); return true; }
     if (st.sel) { st.sel = null; showOptions(); return true; }
     return false;
@@ -267,7 +268,7 @@ export function makeInteract(wv) {
     st.menu = false;
     if (!castable(u, id)) return refuse(u, id);
     if (id === 11) return askCast(u, 11, null);
-    st.cast = id; st.peek = null; st.confirm = null; st.ask = null; frameCast(u, id); stage(); showOptions(); ui.log(`选择${STRATS[id].name}的目标（紫色格或名单${document.body.dataset.input === 'pad' || PHONE ? '' : '；Esc 或右键返回'}）`); // (on a pad the panel's 返回 shows its button)
+    st.cast = id; st.peek = null; st.confirm = null; st.ask = null; frameCast(u, id); stage(); showOptions(); ui.log(t(document.body.dataset.input === 'pad' || PHONE ? 'war.pick_target' : 'war.pick_target_esc', { strat: STRATS[id].name })); // (on a pad the panel's 返回 shows its button)
   }
   // 再施: the 计略 the selected general cast last, again; its target is chosen and confirmed as for any other.
   function recast() { const l = recastOf(st.sel); if (l) chooseStrategy(l.id); }
@@ -276,7 +277,7 @@ export function makeInteract(wv) {
   // back to choosing a target for the same 计略 (十面埋伏, which has none, back to the unit's options).
   function refuse(u, id) {
     st.cast = null;
-    ui.log(field.pool[human] < STRATS[id].cost ? `机动力不足，无法施展${STRATS[id].name}（需 ${STRATS[id].cost}，剩 ${field.pool[human]}）` : `${name(u.id)}现在无法施展${STRATS[id].name}`);
+    ui.log(field.pool[human] < STRATS[id].cost ? t('war.strat_short', { strat: STRATS[id].name, cost: STRATS[id].cost, left: field.pool[human] }) : t('war.strat_cannot', { who: name(u.id), strat: STRATS[id].name }));
     showOptions();
   }
   // A target picked (t null for 十面埋伏): the action panel states the cast and asks for it (D32 §4–5). Nothing is spent until
@@ -302,7 +303,7 @@ export function makeInteract(wv) {
   async function undo() {
     const l = st.last; if (!l || st.busy || st.confirm || st.strike || field.turn !== human) return;
     l.u.x = l.x; l.u.y = l.y; field.pool[human] += l.spent; st.last = null;
-    ui.log(`撤销 ${name(l.u.id)} 的移动，退还机动力 ${l.spent}`); hud();
+    ui.log(t('war.undo', { who: name(l.u.id), n: l.spent })); hud();
     wv.lock();
     await wv.moveAlong(l.u, [...l.path.slice(0, -1).reverse(), [l.x, l.y]], { perCell: 100, face: l.heading });
     st.busy = false; select(l.u);
@@ -312,7 +313,7 @@ export function makeInteract(wv) {
   // here rather than trusted.
   function retreat(city, u = st.sel, { held = false } = {}) {
     if (!u || u.gone || u.side !== human || (st.busy && !held) || field.over || field.turn !== human || !field.retreatTargets(u).includes(city)) return false;
-    field.retreat(u, city); ui.log(`${name(u.id)} 退往${cityName(city)}`); removeGone(); st.sel = null; showOptions(); hud(); wv.check();
+    field.retreat(u, city); ui.log(t('war.retreat', { who: name(u.id), city: cityName(city) })); removeGone(); st.sel = null; showOptions(); hud(); wv.check();
     return true;
   }
   // Lock or release every field action (selection, moves, undo, end of day) while a dialog runs.
@@ -321,7 +322,7 @@ export function makeInteract(wv) {
   function shop(u, eq, { held = false } = {}) {
     if (!u || u.gone || u.side !== human || (st.busy && !held) || field.over || field.turn !== human) return;
     const before = genericArt('', field.O(u.id).weapon), res = field.buyEquip(u, eq);
-    ui.log(res.ok ? res.msg : `${name(u.id)}：${res.msg}`);
+    ui.log(res.ok ? res.msg : t('war.said', { who: name(u.id), msg: res.msg }));
     // A general riding as the generic one takes up the look of the new weapon's class at once (core/pack.js genericArt, war/units.js).
     if (res.ok && genericArt('', field.O(u.id).weapon) !== before && views.get(u)) { wv.drop(views.get(u).g); views.delete(u); wv.addUnit(u); }
     wv.tag(u); hud(); if (res.ok) st.flash = true;
@@ -331,9 +332,9 @@ export function makeInteract(wv) {
     const u = st.sel; if (!u || u.gone || u.side !== human || st.busy || field.over || field.turn !== human) return;
     // The original takes the 50 gold from a general at full HP too and heals 0 (research/war-maps-movement-evidence.md §5);
     // the rules keep that, the view does not offer it (feedback R03, 2026-11-02).
-    if (kind === 'hospital' && field.O(u.id).hp >= maxHp(field.O(u.id))) { ui.log(`${name(u.id)}体力已满，无需治疗`); return; }
+    if (kind === 'hospital' && field.O(u.id).hp >= maxHp(field.O(u.id))) { ui.log(t('war.hp_full', { who: name(u.id) })); return; }
     const msg = kind === 'hospital' ? field.hospital(u) : kind === 'sell' ? field.sellRice(u, q) : field.buyRice(u, q);
-    ui.log(`${name(u.id)}：${msg}`); wv.tag(u); hud(); showOptions();
+    ui.log(t('war.said', { who: name(u.id), msg })); wv.tag(u); hud(); showOptions();
   }
 
   wv.done = undefined;

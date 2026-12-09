@@ -163,7 +163,7 @@ for (let s = 1; s <= 20; s++) {
   const g = newGame(4, 1, 3), src = g.cities.find((c) => c.faction !== 7 && c.faction !== g.cities[6].faction && c.officers.length >= 2); // stock is by battle city, any road will do
   const ids = src.officers.slice(0, 2);
   const war = setupWar(g, { from: src.id, to: 6, ids, commander: ids[0], gold: 300, rice: 400 });
-  const f = new Field(g, war, null), u = f.units.find((x) => x.side === 'att'), shopAt = f.villages.find((v) => v.kind === '武器店');
+  const f = new Field(g, war, null), u = f.units.find((x) => x.side === 'att'), shopAt = f.villages.find((v) => v.kind === 'weapon_shop');
   const o = g.officers[u.id], cityGold = src.gold;
   if (f.buyEquip(u, 0).ok) fail('N02 bought away from the shop');
   u.x = shopAt.x; u.y = shopAt.y;

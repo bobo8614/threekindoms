@@ -1,1 +1,10 @@
-[["江户", "京都"], ["京都", "博多"], ["江户", "仙台"], ["仙台", "札幌"], ["博多", "汉城"], ["汉城", "辽东"], ["哈尔滨", "辽东"], ["锡林郭勒", "幽州"]]
+[
+  ["edo", "kyoto"],
+  ["kyoto", "hakata"],
+  ["edo", "sendai"],
+  ["sendai", "sapporo"],
+  ["hakata", "hanseong"],
+  ["hanseong", "liao_dong"],
+  ["harbin", "liao_dong"],
+  ["xilingol", "you_zhou"]
+]

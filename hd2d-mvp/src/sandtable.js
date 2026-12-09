@@ -198,7 +198,7 @@ export function buildSandtable(scene, S, opts = {}) {
       .replace('#include <map_fragment>', /* glsl */`
         vec3 c = texture2D(map, vMapUv).rgb;
         vec3 wn = normalize(vWNrm);
-        // The month's vegetation: grass, woods and fields tinted by their ramps' move from 季春 (autumn woods in
+        // The month's vegetation: grass, woods and fields tinted by their ramps' move from late spring (autumn woods in
         // patches of amber and crimson with evergreen stands, the far south green through the winter).
         vec4 msk = texture2D(uMask, vMapUv);
         float roadFill = max((msk.a - ${TERRITORY_ROAD_MASK_MIN.toFixed(6)}) / ${(1 - TERRITORY_ROAD_MASK_MIN).toFixed(6)}, 0.); // RGB masks sample alpha 1
@@ -211,7 +211,7 @@ export function buildSandtable(scene, S, opts = {}) {
           vec3 fn = mix(f, s_ramp(uSouthF, .5), sth); f = sqrt(fn / uRefF);
           vec3 fm = s_ramp(uFarm, .5);
           vec3 k = (g * msk.r + f * msk.g + sqrt(fm / uRefM) * msk.b) / vw;
-          // Far from 季春 (autumn gold, winter fallow) the hue follows the month's own colour at the texel's brightness.
+          // Far from late spring (autumn gold, winter fallow) the hue follows the month's own colour at the texel's brightness.
           vec3 now = (gn * msk.r + fn * msk.g + fm * msk.b) / vw, ref = (uRefG * msk.r + uRefF * msk.g + uRefM * msk.b) / vw;
           float lr = dot(ref, vec3(.2126, .7152, .0722)), away = clamp(length(now - ref) * 3., 0., .6);
           vec3 tinted = mix(c * clamp(k, .55, 1.6), dot(c, vec3(.2126, .7152, .0722)) / lr * now, away);
@@ -422,9 +422,9 @@ export function buildSandtable(scene, S, opts = {}) {
   // A pack's towns: their seats on the board, and the small pieces their walls would stand in lifted (a tree through a
   // roof). The long ranges and massifs stay; tools/check_pack.mjs warns a pack author off them.
   const extra = (opts.cities ?? []).slice(meta.cities.length).map((c) => {
-    if (opts.owns && !opts.owns(c)) { const { x, z } = opts.seat?.(c) ?? { x: toX(c.lon), z: toZ(c.lat) }; return { id: c.id, name: c.name, tier: c.tier, style: c.style, x, z, mx: x, mz: z, y: SEA_Y, ms: 1, mod: true, away: true }; }
+    if (opts.owns && !opts.owns(c)) { const { x, z } = opts.seat?.(c) ?? { x: toX(c.lon), z: toZ(c.lat) }; return { id: c.id, key: c.key, tier: c.tier, style: c.style, x, z, mx: x, mz: z, y: SEA_Y, ms: 1, mod: true, away: true }; }
     const { x, z, y } = townSeat(c, meta.size, heightAt);
-    return { id: c.id, name: c.name, tier: c.tier, style: c.style, x, z, mx: x, mz: z, y, ms: 1, mod: true };
+    return { id: c.id, key: c.key, tier: c.tier, style: c.style, x, z, mx: x, mz: z, y, ms: 1, mod: true };
   });
   const STAY = new Set(['range-a', 'range-b', 'massif', 'ridge']);
   const lifted = (kind, x, z) => !STAY.has(kind) && extra.some((c) => !c.away && Math.hypot(x - c.x, z - c.z) < meta.size[TIER[c.tier]] * 0.65 + (meta.size[kind] ?? 0) / 2);

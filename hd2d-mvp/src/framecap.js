@@ -2,17 +2,19 @@
 // every refresh). Phones always draw at 30. Elsewhere, 60 by default; 不限 draws on every display refresh as before. Animation and input go by real time
 // (each loop measures its own dt), so the cap changes how often a frame is drawn, never how fast anything moves.
 import { PHONE } from './phone.js';
+import { t } from './core/i18n.js';
 
 const KEY = 'hd2d-fps';
 const store = (v) => { try { if (v === undefined) return localStorage.getItem(KEY); localStorage.setItem(KEY, v); } catch {} return null; };
 const CAPS = ['60', '30', 'off'];
-const LABELS = { 60: '60', 30: '30 节能', off: '不限' };
+// Each cap's name in the 帧率 row (settings.fps.*).
+const LABELS = { 60: 'settings.fps.60', 30: 'settings.fps.30', off: 'settings.fps.off' };
 const saved = store();
 let cap = PHONE ? '30' : CAPS.includes(saved) ? saved : '60';
 
 export const frameCap = {
   get value() { return cap; },
-  get label() { return LABELS[cap]; },
+  get label() { return t(LABELS[cap]); },
   toggle() { if (PHONE) return; cap = CAPS[(CAPS.indexOf(cap) + 1) % CAPS.length]; store(cap); },
 };
 

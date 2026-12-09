@@ -1,130 +1,130 @@
 [
  {
   "id": 0,
-  "name": "短剑"
+  "key": "short_sword"
  },
  {
   "id": 1,
-  "name": "飞剑"
+  "key": "flying_sword"
  },
  {
   "id": 2,
-  "name": "长剑"
+  "key": "long_sword"
  },
  {
   "id": 3,
-  "name": "破斩剑"
+  "key": "breaker_sword"
  },
  {
   "id": 4,
-  "name": "大剑"
+  "key": "great_sword"
  },
  {
   "id": 5,
-  "name": "青釭剑"
+  "key": "qinggang_sword"
  },
  {
   "id": 6,
-  "name": "倚天剑"
+  "key": "yitian_sword"
  },
  {
   "id": 7,
-  "name": "七星剑"
+  "key": "seven_star_sword"
  },
  {
   "id": 8,
-  "name": "薙刀"
+  "key": "naginata"
  },
  {
   "id": 9,
-  "name": "眉尖刀"
+  "key": "brow_glaive"
  },
  {
   "id": 10,
-  "name": "三尖刀"
+  "key": "trident_glaive"
  },
  {
   "id": 11,
-  "name": "钩镰刀"
+  "key": "hook_glaive"
  },
  {
   "id": 12,
-  "name": "偃月刀"
+  "key": "crescent_glaive"
  },
  {
   "id": 13,
-  "name": "凤嘴刀"
+  "key": "phoenix_glaive"
  },
  {
   "id": 14,
-  "name": "龙牙刀"
+  "key": "dragon_fang_glaive"
  },
  {
   "id": 15,
-  "name": "关王刀"
+  "key": "guan_wang_glaive"
  },
  {
   "id": 16,
-  "name": "矛"
+  "key": "spear"
  },
  {
   "id": 17,
-  "name": "双戟"
+  "key": "twin_halberds"
  },
  {
   "id": 18,
-  "name": "单钩枪"
+  "key": "hook_spear"
  },
  {
   "id": 19,
-  "name": "战斧"
+  "key": "battle_axe"
  },
  {
   "id": 20,
-  "name": "双钩枪"
+  "key": "twin_hook_spear"
  },
  {
   "id": 21,
-  "name": "方天画戟"
+  "key": "sky_piercer"
  },
  {
   "id": 22,
-  "name": "狼牙枪"
+  "key": "wolf_fang_spear"
  },
  {
   "id": 23,
-  "name": "蛇矛"
+  "key": "serpent_spear"
  },
  {
   "id": 24,
-  "name": "纶巾"
+  "key": "silk_kerchief"
  },
  {
   "id": 25,
-  "name": "笼手"
+  "key": "gauntlets"
  },
  {
   "id": 26,
-  "name": "兜"
+  "key": "helmet"
  },
  {
   "id": 27,
-  "name": "硬皮"
+  "key": "hard_leather"
  },
  {
   "id": 28,
-  "name": "鹤氅"
+  "key": "crane_cloak"
  },
  {
   "id": 29,
-  "name": "甲胄"
+  "key": "plate_armor"
  },
  {
   "id": 30,
-  "name": "圣者之衣"
+  "key": "sage_robe"
  },
  {
   "id": 31,
-  "name": "龙鳞之铠"
+  "key": "dragon_scale_armor"
  }
 ]

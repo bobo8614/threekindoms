@@ -8,17 +8,24 @@
 // The engine is stepped by the UI (one event per call) or run to the end for AI-only battles.
 import { data, addExp, isRuler, spared, SPARED_HP } from './game.js';
 import { Duel } from './skirmish.js';
+import { t } from './i18n.js';
 
 export const GW = 16, GH = 10, KINDS = ['inf', 'arc', 'cav', 'gen'];
-export const COMMANDS = { advance: '前进', retreat: '后退', wait: '待机', surround: '包围' };
-export const TACTICS = [
-  { id: 'bind', name: '咒缚', cost: 3 }, { id: 'taunt', name: '挑发', cost: 5 }, { id: 'xbow', name: '强弩', cost: 7 },
-  { id: 'morale', name: '士气向上', cost: 8 }, { id: 'fire', name: '火矢', cost: 10 }, { id: 'blast', name: '爆炎', cost: 12 },
-];
-export const FORMATIONS = ['长蛇', '雁行', '锥行', '鱼鳞'];
+// The four standing orders by id, each to its name in the language shown (tacticalcore.cmd_<id>, looked up when read).
+export const COMMANDS = {
+  get advance() { return t('tacticalcore.cmd_advance'); }, get retreat() { return t('tacticalcore.cmd_retreat'); },
+  get wait() { return t('tacticalcore.cmd_wait'); }, get surround() { return t('tacticalcore.cmd_surround'); },
+};
+// The six tactics; name: tacticalcore.tactic_<id>, looked up when read.
+export const TACTICS = [['bind', 3], ['taunt', 5], ['xbow', 7], ['morale', 8], ['fire', 10], ['blast', 12]]
+  .map(([id, cost]) => ({ id, get name() { return t(`tacticalcore.tactic_${id}`); }, cost }));
+// The four formations by index (D.formations 0-3), each its name in the language shown (tacticalcore.formation_<key>).
+const FORMATION_KEYS = ['long_snake', 'wild_geese', 'wedge', 'fish_scale'];
+export const FORMATIONS = FORMATION_KEYS.map(() => '');
+FORMATION_KEYS.forEach((k, i) => Object.defineProperty(FORMATIONS, i, { get: () => t(`tacticalcore.formation_${k}`), enumerable: true }));
 const B = (h) => (h < 15 ? 20 : h < 35 ? 40 : h < 60 ? 50 : h < 80 ? 70 : h < 90 ? 85 : h < 100 ? 95 : 100);
 const C = (w) => (w < 65 ? 45 : w < 80 ? 50 : w < 87 ? 55 : w < 92 ? 60 : w < 97 ? 65 : 70);
-const PASS = { 平: [0], 山: [0, 2], 水: [0, 3, 4] }, ARROW = [0, 4, 5];
+const PASS = { plain: [0], mountain: [0, 2], water: [0, 3, 4] }, ARROW = [0, 4, 5];
 const CASTLE = 5;
 
 // 单挑斩杀的宝物 (bank24 $C30E→$C35D, research/death-succession-events-evidence.md §5): only a death in a 单挑.
@@ -112,7 +119,7 @@ export class Tactical {
       }
       return;
     }
-    if ((army === '山' && t === 4) || (army === '水' && t === 3)) { Object.assign(S.cmd, early ? { gen: 'wait', cav: 'advance', arc: 'advance', inf: 'advance' } : { gen: 'rnd', cav: 'advance', arc: 'advance', inf: 'advance' }); return; }
+    if ((army === 'mountain' && t === 4) || (army === 'water' && t === 3)) { Object.assign(S.cmd, early ? { gen: 'wait', cav: 'advance', arc: 'advance', inf: 'advance' } : { gen: 'rnd', cav: 'advance', arc: 'advance', inf: 'advance' }); return; }
     Object.assign(S.cmd, early ? { gen: 'wait', cav: 'rnd', arc: 'rnd', inf: 'advance' } : { gen: 'rnd', cav: 'advance', arc: 'advance', inf: 'advance' });
   }
 
@@ -253,7 +260,7 @@ export class Tactical {
   canTactic(s, id) { const S = this.side[s]; return (id === 'blast' || !Object.values(S.fx).some((v) => v > 0)) && !S.usedThisRound; }
   tactic(s, id) {
     const S = this.side[s], F = S.foe, T = TACTICS.find((t) => t.id === id), r = this.r;
-    if (!T || S.tp < T.cost || !this.canTactic(s, id)) return { type: 'tactic', side: s, id, ok: false, msg: '无法使用' };
+    if (!T || S.tp < T.cost || !this.canTactic(s, id)) return { type: 'tactic', side: s, id, ok: false, msg: t('tacticalcore.cannot_use') };
     S.tp -= T.cost;
     const ev = { type: 'tactic', side: s, id, name: T.name, ok: true };
     switch (id) {

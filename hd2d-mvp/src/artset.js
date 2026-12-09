@@ -6,9 +6,11 @@
 // officer never shows two styles between his portrait and his moods. The choice and the pack are this machine's, not a game's.
 import { setPortraits, setFaces, setHalfbody, setShipped, restyleArt } from './ui.js';
 import { zipEntries } from './unzip.js';
+import { t } from './core/i18n.js';
 
 export const ART_CHOICE = 'hd2d-art-set';
-export const ART_SETS = { v2: '工笔', classic: '旧版' };
+// The two sets by id; each name is read when shown (art.set.*).
+export const ART_SETS = { get v2() { return t('art.set.v2'); }, get classic() { return t('art.set.classic'); } };
 const MOODS = ['calm', 'angry', 'joy', 'grief'];
 const ID = /^\d{1,4}$/, FACE = /^(\d{1,4})-(calm|angry|joy|grief)$/;
 // A file of the pack, by its path inside classic-art/: the lists, and pictures named as the game names its own.
@@ -44,12 +46,12 @@ const wholeOfficers = (set) => Object.keys(mergeSets({ portraits: {}, faces: {} 
 // ---- the store: one database, the pack's pictures by path and its lists under 'pack' ----
 const DB = 'hd2d-classic-art';
 const db = () => new Promise((ok, no) => {
-  if (!globalThis.indexedDB) return no(new Error('这里不能保存旧版立绘'));
+  if (!globalThis.indexedDB) return no(new Error(t('art.err.no_store')));
   const r = indexedDB.open(DB, 1);
   r.onupgradeneeded = () => { r.result.createObjectStore('files'); r.result.createObjectStore('meta'); };
   r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
 });
-const done = (t) => new Promise((ok, no) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => no(t.error ?? new Error('保存失败')); });
+const done = (tx) => new Promise((ok, no) => { tx.oncomplete = () => ok(); tx.onerror = tx.onabort = () => no(tx.error ?? new Error(t('art.err.save_failed'))); });
 const req = (r) => new Promise((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 async function readMeta() { const d = await db(); try { return await req(d.transaction('meta').objectStore('meta').get('pack')); } finally { d.close(); } }
 async function readFiles() {
@@ -91,7 +93,8 @@ export async function loadArt({ desk = false } = {}) {
   show();
 }
 export const artLost = () => { const l = lost; lost = false; return l; };
-export const classicPack = () => (pack ? { name: pack.name, version: pack.version, officers: pack.officers, bytes: pack.bytes } : null);
+// name: the pack's own (its pack.json), else the classic pack's name in the player's language.
+export const classicPack = () => (pack ? { name: pack.name ?? t('art.classic_pack'), version: pack.version, officers: pack.officers, bytes: pack.bytes } : null);
 export const artSet = () => (choice === 'classic' && classic ? 'classic' : 'v2');
 export async function setArtSet(c) {
   choice = c === 'classic' && pack ? 'classic' : 'v2';
@@ -107,7 +110,7 @@ async function packFiles(picked) {
   if (picked.length === 1 && /\.zip$/i.test(picked[0].name)) all = await zipEntries(picked[0]);
   else all = [...picked].map((f) => ({ name: f.webkitRelativePath || f.name, size: f.size, blob: async (type) => new Blob([f], { type }) }));
   const packs = all.filter((e) => /(^|\/)pack\.json$/.test(e.name) && !/(^|\/)__MACOSX\//.test(e.name));
-  if (!packs.length) throw new Error('没有找到 pack.json：请选旧版立绘包的压缩包，或解压出来的 classic-art 文件夹');
+  if (!packs.length) throw new Error(t('art.err.no_pack'));
   const top = packs.sort((a, b) => a.name.length - b.name.length)[0].name.slice(0, -'pack.json'.length);
   return all.filter((e) => e.name.startsWith(top)).map((e) => ({ ...e, rel: e.name.slice(top.length) })).filter((e) => PACK_PATH.test(e.rel));
 }
@@ -115,14 +118,14 @@ const isWebp = async (b) => { const v = new Uint8Array(await b.slice(0, 12).arra
 
 // Imports the 旧版立绘包 from the files the player picked (a zip, or a folder's files), replacing any imported before.
 // progress(done, total) as the pictures are written. Resolves { officers } (officers it has whole); throws an Error whose message
-// is for the player when the pick is not a pack, a picture is not one, or the store will not take it. The set in use is not changed.
+// is for the player (art.err.*) when the pick is not a pack, a picture is not one, or the store will not take it. The set in use is not changed.
 export async function importArt(picked, progress = () => {}) {
   const files = await packFiles(picked);
   const by = new Map(files.map((f) => [f.rel, f]));
-  if (files.length > LIMIT.files || files.some((f) => f.size > LIMIT.file) || files.reduce((s, f) => s + f.size, 0) > LIMIT.total) throw new Error('这个文件夹太大，不像旧版立绘包');
+  if (files.length > LIMIT.files || files.some((f) => f.size > LIMIT.file) || files.reduce((s, f) => s + f.size, 0) > LIMIT.total) throw new Error(t('art.err.too_big'));
   const text = async (rel) => { try { return JSON.parse(await (await by.get(rel).blob('application/json')).text()); } catch { return null; } };
   const meta = await text('pack.json');
-  if (!meta || typeof meta !== 'object') throw new Error('pack.json 读不出来');
+  if (!meta || typeof meta !== 'object') throw new Error(t('art.err.bad_pack_json'));
   const lists = {};
   for (const k of ['portraits', 'faces', 'halfbody']) lists[k] = by.has(`${k}/index.json`) ? await text(`${k}/index.json`) : [];
   // Only what the lists name and the pick has, so a pack unzipped in part loses its broken officers, not its pictures' places.
@@ -130,37 +133,38 @@ export async function importArt(picked, progress = () => {}) {
   const have = new Set(wanted);
   const set = setOf((rel) => (have.has(rel) ? rel : null), lists);
   const officers = wholeOfficers(set);
-  if (!officers) throw new Error('压缩包里没有一位武将的立绘和四种表情都齐全');
+  if (!officers) throw new Error(t('art.err.no_officer'));
   const d = await db();
   try {
-    let t = d.transaction(['files', 'meta'], 'readwrite');
-    t.objectStore('files').clear(); t.objectStore('meta').delete('pack'); await done(t);
+    let tx = d.transaction(['files', 'meta'], 'readwrite');
+    tx.objectStore('files').clear(); tx.objectStore('meta').delete('pack'); await done(tx);
     let n = 0, bytes = 0;
     for (let i = 0; i < wanted.length; i += 40) {
       const batch = [];
       for (const rel of wanted.slice(i, i + 40)) {
         const b = await by.get(rel).blob('image/webp');
-        if (!(await isWebp(b))) throw new Error(`${rel} 不是 WebP 图片`);
+        if (!(await isWebp(b))) throw new Error(t('art.err.not_webp', { file: rel }));
         batch.push([rel, b]); bytes += b.size;
       }
-      t = d.transaction('files', 'readwrite');
-      for (const [rel, b] of batch) t.objectStore('files').put(b, rel);
-      await done(t);
+      tx = d.transaction('files', 'readwrite');
+      for (const [rel, b] of batch) tx.objectStore('files').put(b, rel);
+      await done(tx);
       progress(n += batch.length, wanted.length);
     }
-    const kept = { name: String(meta.name ?? '旧版立绘').slice(0, 24), version: String(meta.version ?? '').slice(0, 16), lists, officers, bytes, at: Date.now() };
-    t = d.transaction('meta', 'readwrite'); t.objectStore('meta').put(kept, 'pack'); await done(t);
+    // A pack.json without a name keeps none (classicPack names it in the player's language when shown).
+    const kept = { name: meta.name != null ? String(meta.name).slice(0, 24) : null, version: String(meta.version ?? '').slice(0, 16), lists, officers, bytes, at: Date.now() };
+    tx = d.transaction('meta', 'readwrite'); tx.objectStore('meta').put(kept, 'pack'); await done(tx);
     pack = kept;
   } catch (err) {
     await removeStored(d).catch(() => {}); pack = null;
-    throw /quota/i.test(err?.name ?? '') ? new Error('磁盘空间不足，导入没有完成') : err;
+    throw /quota/i.test(err?.name ?? '') ? new Error(t('art.err.quota')) : err;
   } finally { d.close(); }
   forget(); // a pack imported before: its addresses are gone
   await navigator.storage?.persist?.().catch(() => false);
   if (choice === 'classic') await setArtSet('classic');
   return { officers };
 }
-async function removeStored(d) { const t = d.transaction(['files', 'meta'], 'readwrite'); t.objectStore('files').clear(); t.objectStore('meta').delete('pack'); await done(t); }
+async function removeStored(d) { const tx = d.transaction(['files', 'meta'], 'readwrite'); tx.objectStore('files').clear(); tx.objectStore('meta').delete('pack'); await done(tx); }
 // Deletes the imported pack (the shipped set is shown again).
 export async function removeArt() {
   const d = await db(); try { await removeStored(d); } finally { d.close(); }
@@ -186,11 +190,9 @@ export function onlineArt() {
 }
 // The Android package, whether or not its shell can download: the pack's store is kept there as in the desktop window.
 export const nativeApp = () => typeof window !== 'undefined' && !!window.Capacitor?.isNativePlatform?.();
-const WHY = {
-  denied: '这个版本不能在线下载', busy: '已经在下载了', network: '网络连接失败，检查网络后再试', size: '下载的文件不完整，请重试',
-  hash: '下载的文件校验不对，请重试', space: '存储空间不足（要留出约 300 MB）', cancelled: '已取消下载',
-};
-const why = (e) => WHY[e] ?? (/^http-\d+$/.test(e) ? `下载地址暂时打不开（HTTP ${e.slice(5)}），稍后再试` : `下载没有完成（${e}）`);
+// Why a download stopped, for the player (art.download.*), by the shell's error code.
+const WHY = new Set(['denied', 'busy', 'network', 'size', 'hash', 'space', 'cancelled']);
+const why = (e) => (WHY.has(e) ? t(`art.download.${e}`) : /^http-\d+$/.test(e) ? t('art.download.http', { status: e.slice(5) }) : t('art.download.failed', { code: e }));
 class DownloadError extends Error { constructor(code) { super(why(code)); this.code = code; } }
 let cancelAndroid = null;
 async function fetchAndroid(spec, progress) {

@@ -10,6 +10,7 @@
 import { h } from './ui.js';
 import { pacer } from './framecap.js';
 import { keyTaken, paced, paceSpeed, ORIGINAL } from './pace.js';
+import { t, tn } from './core/i18n.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // How long an outcome told after the picture stays up when the show closes by itself (快速 / 最快; 原版 waits for a key).
@@ -20,18 +21,20 @@ try { enabled = localStorage.getItem('hd2d-vignettes') !== 'off'; } catch {}
 export const vignettesOn = () => enabled;
 export function setVignettes(on) { enabled = on; try { localStorage.setItem('hd2d-vignettes', on ? 'on' : 'off'); } catch {} }
 
-// Command → scene, with the 开发 field picking land / industry / pop. 调遣 (once 移动), 侦察 and 赈济 (once 施舍) have their own (feedback T12, 2026-10-30).
-// 出阵 plays depart (app.js expedition plays it and its phrase itself; #818). sortie is the AI war's first picture (warWindow).
-const SCENE_OF = { 出阵: 'depart', 防灾: 'disaster', 记录: 'record', 征兵: 'conscript', 调遣: 'march', 运输: 'move', 搜索: 'search', 侦察: 'scout', 赏赐: 'reward', 赈济: 'alms',
-  买米: 'rice-buy', 卖米: 'rice-sell', 卖宝: 'treasure', 医馆: 'hospital', 书馆: 'school', 铁铺: 'weapons', 同盟: 'ally', 诱纳: 'poach', 离间: 'discord' };
+// Command (its key, src/acts.js) → scene, with the 开发 field picking land / industry / pop. 调遣 (once 移动), 侦察 and 赈济 (once 施舍)
+// have their own (feedback T12, 2026-10-30). The scenes keep the names they were painted under: 调遣 (move) plays march, 运输
+// (transport) plays move. 出阵 plays depart (app.js expedition plays it and its phrase itself; #818). sortie is the AI war's first
+// picture (warWindow).
+const SCENE_OF = { march: 'depart', prevent: 'disaster', save: 'record', conscript: 'conscript', move: 'march', transport: 'move', search: 'search', scout: 'scout', reward: 'reward', alms: 'alms',
+  buy_rice: 'rice-buy', sell_rice: 'rice-sell', sell_treasure: 'treasure', hospital: 'hospital', school: 'school', smithy: 'weapons', alliance: 'ally', lure: 'poach', sow: 'discord' };
 // The phrase each command plays (the original's $04D6 writes, research/music-cues-evidence.md §5, and
 // research/music-cues.csv; assets/audio/*/cue-*.mp3 from tools/original_audio_placeholders.py). 侦察, 任命 and 分兵
 // have none in the original.
-const CUE_OF = { 防灾: 'cue-land', 赏赐: 'cue-industry', 赈济: 'cue-industry', 买米: 'cue-town', 卖米: 'cue-town', 卖宝: 'cue-town',
-  调遣: 'cue-move', 搜索: 'cue-move', 运输: 'cue-move', 同盟: 'cue-envoy', 诱纳: 'cue-envoy', 离间: 'cue-envoy', 记录: 'cue-record',
-  征兵: 'cue-conscript', 铁铺: 'cue-conscript', 医馆: 'cue-study', 书馆: 'cue-study' };
-export const cueFor = (act, sub) => (act === '开发' ? { land: 'cue-land', industry: 'cue-industry', pop: 'cue-town' }[sub] || 'cue-land' : CUE_OF[act]);
-export const sceneFor = (act, sub) => (act === '开发' ? { land: 'land', industry: 'industry', pop: 'pop' }[sub] || 'land' : SCENE_OF[act]);
+const CUE_OF = { prevent: 'cue-land', reward: 'cue-industry', alms: 'cue-industry', buy_rice: 'cue-town', sell_rice: 'cue-town', sell_treasure: 'cue-town',
+  move: 'cue-move', search: 'cue-move', transport: 'cue-move', alliance: 'cue-envoy', lure: 'cue-envoy', sow: 'cue-envoy', save: 'cue-record',
+  conscript: 'cue-conscript', smithy: 'cue-conscript', hospital: 'cue-study', school: 'cue-study' };
+export const cueFor = (act, sub) => (act === 'develop' ? { land: 'cue-land', industry: 'cue-industry', pop: 'cue-town' }[sub] || 'cue-land' : CUE_OF[act]);
+export const sceneFor = (act, sub) => (act === 'develop' ? { land: 'land', industry: 'industry', pop: 'pop' }[sub] || 'land' : SCENE_OF[act]);
 
 // ---------- assets ----------
 let index = null;
@@ -43,10 +46,14 @@ async function load(scene) {
   const storyImg = await img(S.story.src);
   return storyImg ? { ...S, storyImg } : null;
 }
-const CN = '〇一二三四五六七八九';
-const cnum = (n) => String(n).split('').map((d) => CN[d]).join('');
-const MONTH = ['正', '二', '三', '四', '五', '六', '七', '八', '九', '十', '十一', '十二'];
-export const recordText = (year, month, who) => [`${cnum(year)}年`, `${MONTH[month]}月`, who, '记'];
+// The scroll's columns. The digits and month names are the table's (vignette.record_digits / record_months, empty in a
+// language that writes numbers as digits); a name of several words (English) takes a column a word.
+export const recordText = (year, month, who) => {
+  const CN = t('vignette.record_digits'), MONTH = t('vignette.record_months').split(',');
+  const y = CN.length === 10 ? String(year).split('').map((d) => CN[d]).join('') : String(year);
+  const m = MONTH.length === 12 ? MONTH[month] : String(month + 1);
+  return [t('vignette.record_year', { y }), t('vignette.record_month', { m }), ...String(who).split(' '), t('vignette.record_mark')].filter(Boolean);
+};
 
 // One frame of a scene at time t (seconds since it opened).
 function paint(c, S, t, st) {
@@ -140,7 +147,7 @@ export async function playVignette({ scene, caption, onBook, books = 1, onShow, 
   const start = performance.now();
   let skip = false;
   // Played large in the middle of the screen (0.1.0 framed it over the small city panel).
-  const box = h('div', { class: 'vig floating', role: 'img', 'aria-label': caption.replace(/\u2060/g, ''), title: '点击跳过', 'data-scene': scene }), dim = h('div', { class: 'vig-dim' });
+  const box = h('div', { class: 'vig floating', role: 'img', 'aria-label': caption.replace(/\u2060/g, ''), title: t('vignette.click_skip'), 'data-scene': scene }), dim = h('div', { class: 'vig-dim' });
   const cv = h('canvas', { width: S.w, height: S.h }), cap = h('div', { class: 'vig-cap' });
   box.append(h('div', { class: 'vig-frame' }, cv), cap);
   // A 命令书 show holds the screen as the original does: other keys and clicks around the picture go to it, not
@@ -160,11 +167,11 @@ export async function playVignette({ scene, caption, onBook, books = 1, onShow, 
     const pip = [...document.querySelectorAll('.topbar .books i:not(.used)')].pop(), num = document.querySelector('.topbar .books + b');
     pip?.classList.add('blink'); num?.classList.add('blink');
     // The same beat told large in the middle, where the picture then opens: the books spent, then what is left (D63).
-    const left = h('small', {}), tag = h('div', { class: 'vig-book', role: 'status' }, h('i'), h('span', {}, `消耗命令书 ${books} 张`), left);
+    const left = h('small', {}), tag = h('div', { class: 'vig-book', role: 'status' }, h('i'), h('span', {}, tn('vignette.books_spent', books)), left);
     document.body.append(tag); requestAnimationFrame(() => tag.classList.add('in'));
     await wait(paced(ORIGINAL.command / 2)); pip?.classList.remove('blink'); onBook();
     const now = Number(num?.textContent);
-    tag.classList.add('spent'); if (num && Number.isFinite(now)) left.replaceChildren(...(now ? ['剩 ', h('b', {}, now), ' 张'] : ['本月命令书用尽']));
+    tag.classList.add('spent'); if (num && Number.isFinite(now)) left.replaceChildren(...(now ? tn('vignette.books_left', now, { n: '\u0000' }).split('\u0000').flatMap((s, i) => (i ? [h('b', {}, now), s] : [s])) : [t('vignette.books_out')]));
     await wait(paced(ORIGINAL.command / 2)); num?.classList.remove('blink');
     tag.remove();
   }
@@ -227,7 +234,7 @@ export async function warWindow({ avoid = [] } = {}) {
   const S = await Promise.all(WAR_SCENES.map(load));
   if (S.some((s) => !s)) return null;
   const cv = h('canvas', { width: S[0].w, height: S[0].h }), cap = h('div', { class: 'vig-cap aiwar' });
-  const box = h('div', { class: 'vig aiwin', role: 'img', title: '按 Enter／空格跳过' }, h('div', { class: 'vig-frame' }, cv), cap);
+  const box = h('div', { class: 'vig aiwin', role: 'img', title: t('vignette.key_skip') }, h('div', { class: 'vig-frame' }, cv), cap);
   document.body.append(box);
   const pts = avoid.filter(Boolean), away = pts[0] && pts[0].x < innerWidth / 2 ? 'right' : 'left', other = away === 'left' ? 'right' : 'left';
   const places = [[away, 'mid'], [other, 'mid'], [away, 'top'], [away, 'bottom'], [other, 'top'], [other, 'bottom']];

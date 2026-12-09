@@ -6,6 +6,7 @@
 import { roll100 } from './origrng.js';
 import { withBaseMap, mergePack, readPack } from './pack.js';
 import { aiIncome } from './warliketiers.js';
+import { nameOf, namesOf, setExtra, t, tn, locale } from './i18n.js';
 export const NONE = 7; // city owner value for "no faction"; with a pack's factions (8 on, core/pack.js) its slot is a placeholder
 export const DEAD = 3, SERVING = 2, UNAPPEARED = 1, RONIN = 0;
 export const FACTION_COLORS = ['#5a5a66', '#c8402f', '#7a4ad0', '#e0a020', '#3f8f4f', '#c060a0', '#2f9fb0'];
@@ -27,26 +28,34 @@ export async function loadData(url = 'data/game-data.json') {
   BASE = structuredClone(withBaseMap(d, map)); D = d; nameCities(); return D;
 }
 export const setData = (d) => { D = d; nameCities(); return D; };
+// The data holds symbols only (core/pack.js, locales/): what each one is called in the language shown is core/i18n.js's.
+// A pack's own names go over the base tables while its data is in play.
 // 地名 原版／考据 (佛砸米兰@qq, 2026-11-18): thirteen of the original thirty are named after a 州 or a 关 (幽州, 荆州, 西平关…); with
 // the switch on each shows a more particular name (data/base-map.json `hist`): for most the 郡 or 县 its seat stands in (南郡, 金城, 寿春…), for three the better known name of a place one or two hundred km off (北平 for 蓟, 陈留 for 昌邑, 许昌 for 谯). The name shown
 // is all that changes: seats, roads, tables and records go by id, and a pack is still read against the original names (BASE is
 // never renamed), so a pack written with either setting loads with both. A pack's own city of the same name keeps it: the
 // original city then stays under its original name.
 export const PLACE_NAMES = 'hd2d-place-names';
-let histNames = false;
+let histNames = false, packKeys = new Set(), packNames = { loc: null, set: null };
 export const placeNames = () => histNames;
 export function setPlaceNames(on) { histNames = !!on; nameCities(); }
+// The symbol whose name a city shows: its own key, or its `hist` key while the switch is on (unless a pack city has that key).
 function nameCities() {
   if (!D) return;
-  const own = new Set(D.cities.filter((c) => c.mod).map((c) => c.name));
-  for (const c of D.cities) if (c.hist != null && !c.mod) {
-    if (histNames && !own.has(c.hist)) { c.orig ??= c.name; c.name = c.hist; } else if (c.orig != null) c.name = c.orig; // untouched while off: the data as loaded
-  }
+  packKeys = new Set(D.cities.filter((c) => c.mod).map((c) => c.key));
+  packNames = { loc: null, set: null };
+  setExtra(D.strings ?? null);
 }
+// What the pack's own cities are called in the language shown (a pack city may be named as a 考据 name is without having its key).
+const packCityNames = () => {
+  if (packNames.loc !== locale()) packNames = { loc: locale(), set: new Set(D.cities.filter((c) => c.mod).map((c) => nameOf('city', c.key))) };
+  return packNames.set;
+};
+const shownKey = (c) => (histNames && c.hist != null && !c.mod && !packKeys.has(c.hist) && !(packKeys.size && packCityNames().has(nameOf('city', c.hist))) ? c.hist : c.key);
 // The original name of a city shown under another, null when it shows its own.
-export const cityOrigName = (cid) => { const c = D.cities[cid]; return !c.mod && c.orig != null && c.orig !== c.name ? c.orig : null; };
+export const cityOrigName = (cid) => { const c = D.cities[cid]; return shownKey(c) !== c.key ? nameOf('city', c.key) : null; };
 // [original, 考据] of every city the switch renames, in city order (the 说明 lists them whichever way the switch stands).
-export const placeNamePairs = () => D.cities.filter((c) => c.hist != null && !c.mod).map((c) => [c.orig ?? c.name, c.hist]);
+export const placeNamePairs = () => D.cities.filter((c) => c.hist != null && !c.mod).map((c) => [nameOf('city', c.key), nameOf('city', c.hist)]);
 // Play on a data pack (mods/<id>/, core/pack.js): merged over the unchanged base data, so nothing of an earlier pack or of a
 // session's 阿会喃 copies stays behind. Returns the problems found; on any, the data is left as it was.
 export async function usePack(id, { regions, fetchJson = fetchOptional } = {}) {
@@ -96,7 +105,7 @@ export function rng(g) {
 
 // ---------- New game ----------
 export function newGame(playerFaction, level, seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0) {
-  const g = { version: 1, level, player: playerFaction, year: 189, month: 0, seed, turnIdx: -1, monthDone: false, current: null, books: 0, over: null };
+  const g = { version: SAVE_VERSION, level, player: playerFaction, year: 189, month: 0, seed, turnIdx: -1, monthDone: false, current: null, books: 0, over: null };
   const r = rng(g);
   g.order = r(5); // 新游戏随机0–4 (5.2)
   g.cities = D.cities.map((c) => ({
@@ -132,14 +141,27 @@ export const citiesOf = (g, f) => g.cities.filter((c) => c.faction === f);
 export const alive = (g, f) => g.factions[f].ruler != null;
 export const isRuler = (g, id) => g.factions.some((f) => f.ruler === id);
 export const roads = (cid) => D.cities[cid].roads;
-export const name = (id) => D.officers[id].name;
-export const cityName = (cid) => D.cities[cid].name;
+export const name = (id) => nameOf('officer', D.officers[id].key);
+// A search box finds an officer by his name in any language (曹操, Cao Cao, the Japanese release's 韋康), case, accents and the
+// apostrophe's form aside ('Lu Bu' finds Lü Bu, "Hu Che'er" finds Hu Che’er).
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2018\u2019]/g, "'").toLowerCase();
+export const nameMatches = (id, typed) => { const q = fold(typed).trim(); return !q || namesOf('officer', D.officers[id].key).some((n) => fold(n).includes(q)); };
+export const cityName = (cid) => nameOf('city', shownKey(D.cities[cid]));
+export const equipName = (eq) => (D.equipment[eq] ? nameOf('equip', D.equipment[eq].key) : '');
+export const armyName = (army) => nameOf('army', army);
+export const villageName = (kind) => nameOf('village', kind);
+// A city's seat as the 说明 shows it (locales seat.<key>), or its name when the data has none (a pack city written without).
+// The pack in play by its name in the language shown (its locales' pack.name), or its id.
+export const packName = () => (D?.pack ? (t('pack.name') === 'pack.name' ? D.pack.id : t('pack.name')) : '');
+// A pack in the title's list (mods/index.json): its name is { locale: text } (format 2) or text (format 1).
+export const listedPackName = (p) => (p?.name && typeof p.name === 'object' ? p.name[locale()] ?? p.name['zh-Hans'] ?? Object.values(p.name)[0] ?? p.id : p?.name ?? p?.id);
+export const seatName = (cid) => { const c = D.cities[cid]; return c.seat != null ? nameOf('seat', c.seat) : cityName(cid); };
 // A house goes by its ruler of the day; a fallen one by the ruler it fell under (the scenario's name for an older
 // record that has no note of him).
 export const factionName = (g, f) => {
-  if (f == null || f === NONE) return '无主';
+  if (f == null || f === NONE) return t('rules.no_owner');
   const who = g.factions[f].ruler ?? g.factions[f].fallen;
-  return who != null ? name(who) : D.factions[f].name;
+  return who != null ? name(who) : nameOf('faction', D.factions[f].key);
 };
 export const troopsOf = (g, c) => c.officers.reduce((a, id) => a + g.officers[id].soldiers, 0);
 // The table ends at 30 cities (13 books); a pack's realm past that keeps the last entry.
@@ -505,8 +527,8 @@ export const disasterCostRange = (g, executor) => { const b = [10, 13, 16][bandI
 export function develop(g, cid, executor, field, cost) {
   const c = g.cities[cid], r = rng(g);
   const cap = field === 'pop' ? 9999 : 999;
-  if (c[field] >= cap) return { ok: false, msg: '已经达到上限' };
-  if (c.gold < cost) return { ok: false, msg: '金不足' };
+  if (c[field] >= cap) return { ok: false, code: 'full', msg: t('rules.at_cap') };
+  if (c.gold < cost) return { ok: false, code: 'gold', msg: t('rules.no_gold') };
   c.gold -= cost;
   const q = Math.floor((cost * g.officers[executor].int) / 100);
   const d = Math.max(1, Math.floor((q * (r(8) + 10)) / 10));
@@ -514,61 +536,61 @@ export function develop(g, cid, executor, field, cost) {
   const before = c[field]; c[field] = Math.min(cap, before + want);
   const a = c[field] - before;
   c.gov = Math.min(100, c.gov + 1 + (a >= 31 ? 1 : 0));
-  return { ok: true, gain: a, msg: `${{ land: '土地', industry: '产业', pop: '人口' }[field]} +${field === 'pop' ? a * 100 : a}` };
+  return { ok: true, gain: a, msg: t(`rules.dev_${field}`, { n: field === 'pop' ? a * 100 : a }) };
 }
 export function disasterCost(g, executor) { const r = rng(g); return [10, 13, 16][bandI(g.officers[executor].int)] + r(4); }
 export function prevent(g, cid, executor, cost) {
   const c = g.cities[cid], r = rng(g);
-  if (c.disaster >= 99) return { ok: false, msg: '防灾已满' };
-  if (c.gold < cost) return { ok: false, msg: '金不足' };
+  if (c.disaster >= 99) return { ok: false, code: 'full', msg: t('rules.prevent_full') };
+  if (c.gold < cost) return { ok: false, code: 'gold', msg: t('rules.no_gold') };
   c.gold -= cost;
   const q = Math.floor((cost * g.officers[executor].int) / 100), d = Math.max(1, Math.floor((q * (6 + r(5))) / 10));
   const before = c.disaster; c.disaster = Math.min(99, before + d);
-  return { ok: true, gain: c.disaster - before, msg: `防灾 +${c.disaster - before}` };
+  return { ok: true, gain: c.disaster - before, msg: t('rules.prevent_done', { n: c.disaster - before }) };
 }
 export function reward(g, cid, target, gold, treasure = false) {
   const c = g.cities[cid], o = g.officers[target], r = rng(g);
-  if (o.loyalty >= 90) return { ok: false, msg: '忠诚已高，无需赏赐' };
+  if (o.loyalty >= 90) return { ok: false, code: 'full', msg: t('rules.loyalty_high') };
   const V = g.officers[g.factions[c.faction].ruler].virtue;
   let inc;
-  if (treasure) { if (c.treasure < 1) return { ok: false, msg: '没有宝物' }; c.treasure--; inc = Math.floor(((Math.floor(V / 10) + 3) * (10 + r(7))) / 10); }
-  else { if (gold < 10 || c.gold < gold) return { ok: false, msg: '金不足' }; c.gold -= gold; inc = Math.floor(((Math.floor(V / 10) + Math.floor(gold / 20)) * (7 + r(4))) / 10); }
+  if (treasure) { if (c.treasure < 1) return { ok: false, code: 'treasure', msg: t('rules.no_treasure') }; c.treasure--; inc = Math.floor(((Math.floor(V / 10) + 3) * (10 + r(7))) / 10); }
+  else { if (gold < 10 || c.gold < gold) return { ok: false, code: 'gold', msg: t('rules.no_gold') }; c.gold -= gold; inc = Math.floor(((Math.floor(V / 10) + Math.floor(gold / 20)) * (7 + r(4))) / 10); }
   const before = o.loyalty; o.loyalty = Math.min(99, before + inc);
-  return { ok: true, gain: o.loyalty - before, msg: `${name(target)} 忠诚 +${o.loyalty - before}` };
+  return { ok: true, gain: o.loyalty - before, msg: t('rules.reward_done', { who: name(target), n: o.loyalty - before }) };
 }
 export function charity(g, cid, gold, rice) {
   const c = g.cities[cid], r = rng(g);
-  if (c.gov >= 100) return { ok: false, msg: '统治度已满' };
-  if ((!gold && !rice) || c.gold < gold || c.rice < rice) return { ok: false, msg: '金米不足' };
+  if (c.gov >= 100) return { ok: false, code: 'full', msg: t('rules.gov_full') };
+  if ((!gold && !rice) || c.gold < gold || c.rice < rice) return { ok: false, code: 'gold', msg: t('rules.no_gold_rice') };
   c.gold -= gold; c.rice -= rice;
   const Vg = g.officers[c.officers[0]].virtue;
   const q = Math.floor(((gold + rice) * Vg) / 2000), d = Math.floor((q * (10 + r(7))) / 10);
   const before = c.gov; c.gov = Math.min(100, before + d);
-  return { ok: true, gain: c.gov - before, msg: `统治度 +${c.gov - before}` };
+  return { ok: true, gain: c.gov - before, msg: t('rules.gov_up', { n: c.gov - before }) };
 }
 // 武将不能读书 (g.noStudy, an option off by default and absent from older records; not in the ROM): no officer, the
 // player's or the computer's, raises 智力 by study. 书馆 is greyed out in the city menu, and the AI's study draw
 // (ai.js domestic) finds no one, as when every officer is outside 50–79.
-export const NO_STUDY = '已开启「武将不能读书」';
+// Its refusal reads t('rules.no_study') (study() below, and the dock).
 // 书馆's fee and the least it raises 智力 (+0–4 on top), by the 智力 before (`0x386AD`: 80, then 30 / 60).
 export const studyFee = (int) => (int <= 30 ? [30, 5] : int <= 60 ? [20, 8] : [10, 6]);
 export function study(g, cid, id) {
   const c = g.cities[cid], o = g.officers[id], r = rng(g);
-  if (g.noStudy) return { ok: false, msg: NO_STUDY };
-  if (!D.cities[cid].facilities.school) return { ok: false, msg: '此城没有书馆' };
-  if (o.int >= 80) return { ok: false, msg: '智力80以上无法再学' };
+  if (g.noStudy) return { ok: false, code: 'off', msg: t('rules.no_study') };
+  if (!D.cities[cid].facilities.school) return { ok: false, code: 'facility', msg: t('rules.no_school') };
+  if (o.int >= 80) return { ok: false, code: 'full', msg: t('rules.int_cap') };
   const [cost, base] = studyFee(o.int);
-  if (c.gold < cost) return { ok: false, msg: '金不足' };
+  if (c.gold < cost) return { ok: false, code: 'gold', msg: t('rules.no_gold') };
   c.gold -= cost; const inc = base + r(5); o.int += inc;
-  return { ok: true, gain: inc, cost, msg: `${name(id)} 智力 +${inc}（花费${cost}金）` };
+  return { ok: true, gain: inc, cost, msg: t('rules.study_done', { who: name(id), n: inc, cost }) };
 }
 export function heal(g, cid, id) {
   const c = g.cities[cid], o = g.officers[id], r = rng(g), max = maxHp(o);
-  if (!D.cities[cid].facilities.hospital) return { ok: false, msg: '此城没有医馆' };
-  if (o.hp >= max) return { ok: false, msg: '体力已满' };
-  if (c.gold < 50) return { ok: false, msg: '金不足' };
+  if (!D.cities[cid].facilities.hospital) return { ok: false, code: 'facility', msg: t('rules.no_hospital') };
+  if (o.hp >= max) return { ok: false, code: 'full', msg: t('rules.hp_full') };
+  if (c.gold < 50) return { ok: false, code: 'gold', msg: t('rules.no_gold') };
   c.gold -= 50; const before = o.hp; o.hp = Math.min(max, o.hp + 35 + r(11));
-  return { ok: true, gain: o.hp - before, cost: 50, msg: `${name(id)} 体力 +${o.hp - before}` };
+  return { ok: true, gain: o.hp - before, cost: 50, msg: t('rules.heal_done', { who: name(id), n: o.hp - before }) };
 }
 export const conscriptMax = (c) => Math.floor(Math.min(Math.max(0, 10000 - c.reserve), Math.floor(c.gold / 20) * 100) / 100);
 // What the city's officers can still lead (1000 each, as 分兵 fills them) beyond the soldiers they have and the
@@ -582,9 +604,9 @@ export function conscriptNeed(g, c) {
 }
 export function conscript(g, cid, hundreds) {
   const c = g.cities[cid];
-  if (hundreds < 1 || hundreds > conscriptMax(c)) return { ok: false, msg: '无法征兵' };
+  if (hundreds < 1 || hundreds > conscriptMax(c)) return { ok: false, msg: t('rules.cannot_conscript') };
   c.gold -= 20 * hundreds; c.reserve += 100 * hundreds;
-  return { ok: true, msg: `征兵 ${hundreds * 100}` };
+  return { ok: true, msg: t('rules.conscript_done', { n: hundreds * 100 }) };
 }
 // 分兵 (5.9 §8): round to 100, +100 while ≤999 (so 1000 max), −100 keeps reserve ≤10000. No book.
 export function assignTroops(g, cid, id, delta) {
@@ -596,76 +618,77 @@ export function assignTroops(g, cid, id, delta) {
 }
 export function moveOfficers(g, from, to, ids) {
   const a = g.cities[from], b = g.cities[to];
-  if (!roads(from).includes(to)) return { ok: false, msg: '只能调往道路相连的城' };
-  if (b.faction !== a.faction && b.faction !== NONE) return { ok: false, msg: '只能调往己方或无主城' };
-  if (b.officers.length + ids.length > 10) return { ok: false, msg: '目标城武将已满10人' };
+  if (!roads(from).includes(to)) return { ok: false, msg: t('rules.move_road') };
+  if (b.faction !== a.faction && b.faction !== NONE) return { ok: false, msg: t('rules.move_own') };
+  if (b.officers.length + ids.length > 10) return { ok: false, msg: t('rules.move_full') };
   const f = a.faction, ruler = g.factions[f].ruler;
   a.officers = a.officers.filter((x) => !ids.includes(x));
   b.officers.push(...ids);
   if (ids.includes(ruler)) { b.officers = [ruler, ...b.officers.filter((x) => x !== ruler)]; g.factions[f].city = to; }
   if (!a.officers.length) a.faction = NONE;
   b.faction = f;
-  return { ok: true, msg: `${ids.map(name).join('、')} 调往${cityName(to)}` };
+  return { ok: true, msg: t('rules.move_done', { who: ids.map(name).join(t('rules.list_sep')), city: cityName(to) }) };
 }
 export function transport(g, from, to, gold, rice, treasure) {
   const a = g.cities[from], b = g.cities[to];
-  if (!roads(from).includes(to) || b.faction !== a.faction) return { ok: false, msg: '只能运往相邻己方城' };
+  if (!roads(from).includes(to) || b.faction !== a.faction) return { ok: false, msg: t('rules.transport_road') };
   gold = Math.min(gold, a.gold, 9999 - b.gold); rice = Math.min(rice, a.rice, 9999 - b.rice); treasure = Math.min(treasure, a.treasure, 99 - b.treasure);
-  if (!gold && !rice && !treasure) return { ok: false, msg: '没有可运输的物资' };
+  if (!gold && !rice && !treasure) return { ok: false, msg: t('rules.transport_none') };
   a.gold -= gold; b.gold += gold; a.rice -= rice; b.rice += rice; a.treasure -= treasure; b.treasure += treasure;
-  return { ok: true, msg: `运往${cityName(to)}：金${gold} 米${rice}${treasure ? ` 宝${treasure}` : ''}` };
+  return { ok: true, msg: t('rules.transport_done', { city: cityName(to), gold, rice, treasure: treasure ? t('rules.transport_treasure', { n: treasure }) : '' }) };
 }
 export function appoint(g, cid, id) {
   const c = g.cities[cid];
-  if (c.officers.includes(g.factions[c.faction].ruler)) return { ok: false, msg: '君主所在城由君主任太守' };
+  if (c.officers.includes(g.factions[c.faction].ruler)) return { ok: false, msg: t('rules.appoint_ruler') };
   c.officers = [id, ...c.officers.filter((x) => x !== id)];
-  return { ok: true, msg: `${name(id)} 任${cityName(cid)}太守`, noBook: true };
+  return { ok: true, msg: t('rules.appoint_done', { who: name(id), city: cityName(cid) }), noBook: true };
 }
 export function buyRice(g, cid, rice) {
   const c = g.cities[cid], [, buy] = D.cities[cid].rice_rate;
-  if (!buy) return { ok: false, msg: '此城没有市集' };
+  if (!buy) return { ok: false, code: 'facility', msg: t('rules.no_market') };
   const max = Math.ceil((c.gold * buy) / 100); rice = Math.min(rice, max, 9999 - c.rice);
-  if (rice <= 0) return { ok: false, msg: '金不足' };
+  if (rice <= 0) return { ok: false, code: 'gold', msg: t('rules.no_gold') };
   c.gold = Math.max(0, c.gold - Math.floor((rice * 100) / buy)); c.rice += rice;
-  return { ok: true, msg: `买米 ${rice}` };
+  return { ok: true, msg: t('rules.buy_rice_done', { n: rice }) };
 }
 export function sellRice(g, cid, rice) {
   const c = g.cities[cid], [sell] = D.cities[cid].rice_rate;
-  if (!sell) return { ok: false, msg: '此城没有市集' };
-  rice = Math.min(rice, c.rice); if (rice <= 0) return { ok: false, msg: '没有米' };
+  if (!sell) return { ok: false, code: 'facility', msg: t('rules.no_market') };
+  rice = Math.min(rice, c.rice); if (rice <= 0) return { ok: false, code: 'rice', msg: t('rules.no_rice') };
   c.rice -= rice; c.gold = Math.min(9999, c.gold + Math.floor((rice * sell) / 100));
-  return { ok: true, msg: `卖米 ${rice}` };
+  return { ok: true, msg: t('rules.sell_rice_done', { n: rice }) };
 }
 export function sellTreasure(g, cid, n) {
   const c = g.cities[cid]; n = Math.min(n, c.treasure);
-  if (n <= 0) return { ok: false, msg: '没有宝物' };
+  if (n <= 0) return { ok: false, code: 'treasure', msg: t('rules.no_treasure') };
   c.treasure -= n; c.gold = Math.min(9999, c.gold + 100 * n);
-  return { ok: true, msg: `卖宝 ${n} 件，得金 ${100 * n}` };
+  return { ok: true, msg: tn('rules.sell_treasure_done', n, { gold: 100 * n }) };
 }
 // Special items in the strategy shop (`0x38A7B`): owner or stat gate, plus a one-time global bought
 // flag (`$6FE1`) written only when the purchase goes through. 狼牙枪/圣者之衣 compare against 91 here.
-const SPECIAL = { 15: { bit: 0x02, ok: (o) => o.id === 38, need: '关羽专用' }, 23: { bit: 0x04, ok: (o) => o.id === 153, need: '张飞专用' },
-  22: { bit: 0x08, ok: (o) => o.war >= 91, need: '需武力91' }, 30: { bit: 0x10, ok: (o) => o.virtue >= 91, need: '需人德91' } };
+// need: the refusal's message key and its numbers (rules.*), looked up when it is told.
+const SPECIAL = { 15: { bit: 0x02, ok: (o) => o.id === 38, need: ['rules.only_guan_yu'] }, 23: { bit: 0x04, ok: (o) => o.id === 153, need: ['rules.only_zhang_fei'] },
+  22: { bit: 0x08, ok: (o) => o.war >= 91, need: ['rules.need_war', { n: 91 }] }, 30: { bit: 0x10, ok: (o) => o.virtue >= 91, need: ['rules.need_virtue', { n: 91 }] } };
 // The battlefield shop entry (file 0x1274B) compares 武力/人德 with 90 (BCC on #$5A); the city entry uses 91.
-const FIELD_SPECIAL = { 22: { ok: (o) => o.war >= 90, need: '需武力90' }, 30: { ok: (o) => o.virtue >= 90, need: '需人德90' } };
+const FIELD_SPECIAL = { 22: { ok: (o) => o.war >= 90, need: ['rules.need_war', { n: 90 }] }, 30: { ok: (o) => o.virtue >= 90, need: ['rules.need_virtue', { n: 90 }] } };
 export function equipBlock(g, id, eq, { field = false } = {}) {
   const sp = SPECIAL[eq]; if (!sp) return null;
-  if ((g.specialBought || 0) & sp.bit) return '已售出';
+  if ((g.specialBought || 0) & sp.bit) return t('rules.sold_out');
   const test = (field && FIELD_SPECIAL[eq]) || sp;
-  return test.ok(g.officers[id]) ? null : test.need;
+  return test.ok(g.officers[id]) ? null : t(...test.need);
 }
 // Put a bought item on (no refund for the old one) and mark a special piece as sold for the rest of the game.
 export function wearEquip(g, id, eq) {
   const e = D.equipment[eq], o = g.officers[id];
   if (SPECIAL[eq]) g.specialBought = (g.specialBought || 0) | SPECIAL[eq].bit;
   if (e.kind === 'weapon') o.weapon = eq; else o.armor = eq - 24;
-  return `${name(id)} 装备了${e.name}`;
+  return t('rules.wear_done', { who: name(id), item: equipName(eq) });
 }
 export function buyEquip(g, cid, id, eq) {
   const c = g.cities[cid], e = D.equipment[eq];
-  if (!D.cities[cid].facilities.weapons || !D.cities[cid].shop.includes(eq)) return { ok: false, msg: '此城不卖' };
-  const block = equipBlock(g, id, eq); if (block) return { ok: false, msg: `${e.name}：${block}` };
-  if (c.gold < e.price) return { ok: false, msg: '金不足' };
+  if (!D.cities[cid].facilities.weapons || !D.cities[cid].shop.includes(eq)) return { ok: false, msg: t('rules.not_sold') };
+  const block = equipBlock(g, id, eq); if (block) return { ok: false, msg: t('rules.equip_block', { item: equipName(eq), why: block }) };
+  if (c.gold < e.price) return { ok: false, code: 'gold', msg: t('rules.no_gold') };
   c.gold -= e.price;
   return { ok: true, msg: wearEquip(g, id, eq) };
 }
@@ -685,7 +708,7 @@ export function search(g, cid, executor) {
   if (head?.ready) {
     const v = g.visits ||= {};
     v[head.id] = (v[head.id] || 0) + 1;
-    if (v[head.id] >= SANGU_VISITS) { join(g, cid, head.id); return { ok: true, msg: `${name(head.id)} 感于三顾之诚，愿意出仕`, joined: head.id }; }
+    if (v[head.id] >= SANGU_VISITS) { join(g, cid, head.id); return { ok: true, msg: t('rules.sangu_join', { who: name(head.id) }), joined: head.id }; }
   }
   let res = row[r(8)];
   let cand = null;
@@ -697,18 +720,19 @@ export function search(g, cid, executor) {
   }
   if (full) while (res >= 5) res = row[r(8)];
   const extra = () => { let v; do v = r(256); while (v >= 41); return v; };
-  if (res === 1) { const v = 30 + extra(); c.gold = Math.min(9999, c.gold + v); return { ok: true, msg: `发现了金 ${v}` }; }
-  if (res === 2) { const v = 50 + extra(); c.rice = Math.min(9999, c.rice + v); return { ok: true, msg: `发现了米 ${v}` }; }
-  if (res === 3) { const v = 80 + extra(); c.gold = Math.min(9999, c.gold + v); return { ok: true, msg: `发现了大量的金 ${v}` }; }
-  if (res === 4) { const v = 1 + r(3); c.treasure = Math.min(99, c.treasure + v); return { ok: true, msg: `发现了宝物 ${v} 件` }; }
-  if (res === 8) return { ok: true, msg: '什么也没有找到' };
-  const t = g.officers[cand];
-  if (res === 5) { join(g, cid, cand); return { ok: true, msg: `${name(cand)} 愿意出仕`, joined: cand }; }
-  if (res === 6) return { ok: true, offer: cand, price: Math.floor((t.hp + t.war + t.int) / 3), msg: `${name(cand)} 要求 ${Math.floor((t.hp + t.war + t.int) / 3)} 金` };
+  // code and n: what was found, as data (the city's 上次搜索 note keeps it: batch.js searchNoteOf); msg tells it.
+  if (res === 1) { const v = 30 + extra(); c.gold = Math.min(9999, c.gold + v); return { ok: true, code: 'gold', n: v, msg: t('rules.found_gold', { n: v }) }; }
+  if (res === 2) { const v = 50 + extra(); c.rice = Math.min(9999, c.rice + v); return { ok: true, code: 'rice', n: v, msg: t('rules.found_rice', { n: v }) }; }
+  if (res === 3) { const v = 80 + extra(); c.gold = Math.min(9999, c.gold + v); return { ok: true, code: 'much_gold', n: v, msg: t('rules.found_much_gold', { n: v }) }; }
+  if (res === 4) { const v = 1 + r(3); c.treasure = Math.min(99, c.treasure + v); return { ok: true, code: 'treasure', n: v, msg: tn('rules.found_treasure', v) }; }
+  if (res === 8) return { ok: true, nothing: true, msg: t('rules.found_nothing') };
+  const who = g.officers[cand];
+  if (res === 5) { join(g, cid, cand); return { ok: true, msg: t('rules.will_serve', { who: name(cand) }), joined: cand }; }
+  if (res === 6) return { ok: true, offer: cand, price: Math.floor((who.hp + who.war + who.int) / 3), msg: t('rules.asks_price', { who: name(cand), n: Math.floor((who.hp + who.war + who.int) / 3) }) };
   const pf = preferOf(g, cand);
   const accept = c.faction === pf ? r(16) >= 2 : r(16) >= 13;
-  if (accept) { join(g, cid, cand); return { ok: true, msg: `${name(cand)} 被您的仁德打动，愿意出仕`, joined: cand }; }
-  return { ok: true, msg: `${name(cand)} 拒绝了出仕`, refused: cand };
+  if (accept) { join(g, cid, cand); return { ok: true, msg: t('rules.virtue_join', { who: name(cand) }), joined: cand }; }
+  return { ok: true, msg: t('rules.refused', { who: name(cand) }), refused: cand };
 }
 function searchCandidate(g, cid) {
   const head = queueHead(g, searchQueue(cid));
@@ -718,9 +742,9 @@ function searchCandidate(g, cid) {
 }
 export function hire(g, cid, id, price) {
   const c = g.cities[cid];
-  if (c.gold < price) return { ok: false, msg: '金不足' };
+  if (c.gold < price) return { ok: false, code: 'gold', msg: t('rules.no_gold') };
   c.gold -= price; join(g, cid, id);
-  return { ok: true, msg: `${name(id)} 出仕`, joined: id };
+  return { ok: true, msg: t('rules.hired', { who: name(id) }), joined: id };
 }
 function join(g, cid, id) {
   const c = g.cities[cid], o = g.officers[id];
@@ -736,8 +760,11 @@ function join(g, cid, id) {
 // checks out (a cut-off write, a hand edit) loads that one instead; restored() tells the game so it can say so.
 // g.version is the record's layout: MIGRATIONS[n] lifts a version-n record to n + 1 when it loads, and a record
 // written by a newer release is refused rather than misread.
-export const SLOTS = 8, SAVE_VERSION = 1;
-const MIGRATIONS = {};
+export const SLOTS = 8, SAVE_VERSION = 2;
+const MIGRATIONS = {
+  // 1 → 2: the data went over to symbols (locales/); an officer's 兵种 is 'plain' / 'mountain' / 'water', no longer 平 / 山 / 水.
+  1: (g) => { const A = { '平': 'plain', '山': 'mountain', '水': 'water' }; for (const o of g.officers ?? []) if (o && A[o.army]) o.army = A[o.army]; },
+};
 // A pack's records live under their own keys (`haou-hd2d-save@<pack>:1` …), so the original's slots never see them; a record
 // carries its pack ({ id, version }) and loads while the pack's major version is the same (design §5.3).
 let KEY = 'haou-hd2d-save', QUICK_KEY = `${KEY}:quick`, QUICK_BAK = `${QUICK_KEY}:bak`, AUTO_KEY = `${KEY}:auto`;
@@ -751,15 +778,18 @@ export const samePack = (g) => (g.pack?.id ?? null) === (D?.pack?.id ?? null) &&
 // Why a record cannot be played with the data in use, for the load screen and the editor (null when it can).
 export function packMismatch(g) {
   if (!g || typeof g !== 'object' || samePack(g)) return null;
-  if (!g.pack) return '这是本体（未装数据包）的记录';
-  if (!D?.pack || g.pack.id !== D.pack.id) return `这是数据包「${g.pack.id}」的记录`;
-  return `这是数据包「${g.pack.id}」${g.pack.version} 版的记录，与当前 ${D.pack.version} 版的主版本号不同`;
+  if (!g.pack) return t('rules.save_base');
+  if (!D?.pack || g.pack.id !== D.pack.id) return t('rules.save_other_pack', { pack: g.pack.id });
+  return t('rules.save_pack_version', { pack: g.pack.id, version: g.pack.version, current: D.pack.version });
 }
 const parse = (s) => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
 const read = (k) => { try { return parse(localStorage.getItem(k)); } catch { return null; } };
+// Lift a record to the current layout in place (MIGRATIONS in order). Every write goes through it before it stamps
+// SAVE_VERSION, so a record read some other way (the editor's 导入 of an exported file) is never stamped current unmigrated.
+function lift(g) { g.version ??= 1; while (g.version < SAVE_VERSION) MIGRATIONS[g.version++](g); }
 export function upgrade(g) {
   if (!g || typeof g !== 'object') return null;
-  try { g.version ??= 1; while (g.version < SAVE_VERSION) MIGRATIONS[g.version++](g); } catch { return null; }
+  try { lift(g); } catch { return null; }
   const ok = g.version === SAVE_VERSION && Number.isInteger(g.year) && Number.isInteger(g.month) && Number.isInteger(g.player)
     && Array.isArray(g.officers) && Array.isArray(g.factions) && Array.isArray(g.cities) && g.cities.length === (D?.cities.length ?? 30) && g.cities.every((c) => Array.isArray(c?.officers))
     && samePack(g);
@@ -779,14 +809,14 @@ export function save(g, slot = g.slot ?? 1) {
   try {
     const k = slotKey(slot), prev = localStorage.getItem(k);
     if (prev && upgrade(parse(prev))) localStorage.setItem(bakKey(slot), prev);
-    g.slot = slot; g.savedAt = Date.now(); g.version = SAVE_VERSION; localStorage.setItem(k, JSON.stringify(g));
+    lift(g); g.slot = slot; g.savedAt = Date.now(); localStorage.setItem(k, JSON.stringify(g));
     return true;
   } catch { return false; }
 }
 // The phone's 自动续玩 (src/app.js): the campaign as it stood when the page went out of sight, kept apart from the eight records
 // and the quick one. It is written when the page is hidden and dropped when the page comes back, so it only outlives a page the
 // system threw away; continuing from it takes it. It is no record: nothing is spent, and it cannot be loaded a second time.
-export function saveAuto(g) { keys(); try { localStorage.setItem(AUTO_KEY, JSON.stringify({ ...g, savedAt: Date.now(), version: SAVE_VERSION })); return true; } catch { return false; } }
+export function saveAuto(g) { keys(); try { lift(g); localStorage.setItem(AUTO_KEY, JSON.stringify({ ...g, savedAt: Date.now() })); return true; } catch { return false; } }
 export function loadAuto() { keys(); const g = upgrade(read(AUTO_KEY)); if (g) { registerClones(g); g.auto = true; } return g; }
 export function dropAuto() { keys(); try { localStorage.removeItem(AUTO_KEY); } catch {} }
 // Why a numbered slot that holds something gives no record (load returns null): another pack's, an older major version, or damaged.
@@ -796,7 +826,7 @@ export function unreadable(slot) {
   let raw = null; try { raw = localStorage.getItem(slotKey(slot)); } catch {}
   if (!raw || load(slot)) return null;
   const g = parse(raw);
-  return packMismatch(g) ?? (Number.isInteger(g?.version) && g.version > SAVE_VERSION ? '这是更新版本的游戏的记录' : '记录已损坏');
+  return packMismatch(g) ?? (Number.isInteger(g?.version) && g.version > SAVE_VERSION ? t('rules.save_newer') : t('rules.save_damaged'));
 }
 export function load(slot) {
   migrate();
@@ -841,7 +871,8 @@ export function saveQuick(g) {
   keys();
   try {
     const id = g.quickId || newQuickId();
-    const text = JSON.stringify({ ...g, quickId: id, savedAt: Date.now(), version: SAVE_VERSION });
+    lift(g);
+    const text = JSON.stringify({ ...g, quickId: id, savedAt: Date.now() });
     if (!quickUpgrade(parse(text))) return false;
     const prev = localStorage.getItem(QUICK_KEY);
     if (prev && quickUpgrade(parse(prev))) localStorage.setItem(QUICK_BAK, prev);
@@ -910,49 +941,49 @@ export function reseed(g, seed = (Date.now() ^ (Math.random() * 1e9)) >>> 0) { g
 // moving cursor, those of 100 and over thrown away (core/origrng.js), which comes under p more often than p in 100.
 export function allianceOffer(g, cid, actor, target) {
   const r = rng(g), me = g.cities[cid].faction, a = g.officers[actor], tr = g.officers[g.factions[target].ruler];
-  const t = Math.max(a.int + a.virtue - tr.int, 0);
-  let p = Math.floor(t / 4) + Math.max(citiesOf(g, me).length - citiesOf(g, target).length, 0);
+  const sum = Math.max(a.int + a.virtue - tr.int, 0);
+  let p = Math.floor(sum / 4) + Math.max(citiesOf(g, me).length - citiesOf(g, target).length, 0);
   if (p & 128) p = 0;
-  if (roll100(r) >= p) return { ok: true, msg: `${factionName(g, target)}拒绝了同盟` };
+  if (roll100(r) >= p) return { ok: true, msg: t('rules.ally_refused', { house: factionName(g, target) }) };
   const c = g.cities[cid], thr = c.gold > c.rice ? 3 : c.gold === c.rice ? 5 : 7;
-  return { ok: true, quote: 4 * (100 - p), kind: r(10) < thr ? 'gold' : 'rice', target, msg: `${factionName(g, target)}愿意结盟` };
+  return { ok: true, quote: 4 * (100 - p), kind: r(10) < thr ? 'gold' : 'rice', target, msg: t('rules.ally_willing', { house: factionName(g, target) }) };
 }
 export function payAlliance(g, cid, target, kind, amount) {
   const c = g.cities[cid], me = c.faction;
-  if (c[kind] < amount) return { ok: false, msg: `${kind === 'gold' ? '金' : '米'}不足，同盟未成`, noBook: true };
+  if (c[kind] < amount) return { ok: false, code: kind, msg: t(kind === 'gold' ? 'rules.ally_no_gold' : 'rules.ally_no_rice'), noBook: true };
   c[kind] -= amount;
   const dst = officerCity(g, g.factions[target].ruler);
   if (dst) dst[kind] = Math.min(9999, dst[kind] + amount);
   g.factions[me].alliance[target] = 12; g.factions[target].alliance[me] = 12;
-  return { ok: true, msg: `与${factionName(g, target)}结成同盟（12个月）`, noBook: true };
+  return { ok: true, msg: t('rules.ally_made', { house: factionName(g, target) }), noBook: true };
 }
 // 废除同盟 (bank 28 $CD0A→$CEAD→$CEC7): an ally chosen under 同盟 skips the envoy and asks only for the book;
 // 是 clears both sides' timers through $D508 and nothing else — no envoy, payment, loyalty or reply. $0473=$80
 // skips the officer picture ($D186), so the result is the bare message $44.
 export function breakAlliance(g, me, target) {
   g.factions[me].alliance[target] = 0; g.factions[target].alliance[me] = 0;
-  return { ok: true, msg: `与${factionName(g, target)}的同盟已经废除`, plain: true };
+  return { ok: true, msg: t('rules.ally_broken', { house: factionName(g, target) }), plain: true };
 }
 const LURE = [[30, 5000, 250], [40, 4000, 450], [50, 3000, 900], [60, 2000, 1300], [70, 1000, 2000], [75, 0, 2400]];
 export function lure(g, cid, actor, id) {
   const r = rng(g), c = g.cities[cid], a = g.officers[actor], o = g.officers[id];
-  if (c.officers.length >= 10) return { ok: false, msg: '本城武将已满' };
-  if (isRuler(g, id)) return { ok: false, msg: '无法诱纳君主' };
+  if (c.officers.length >= 10) return { ok: false, msg: t('rules.city_full') };
+  if (isRuler(g, id)) return { ok: false, msg: t('rules.lure_ruler') };
   const row = LURE.find(([l]) => o.loyalty <= l);
   const p = row ? Math.floor((a.int * a.virtue + row[1] + 100 * (a.level - 1)) / row[2]) : 0;
-  if (roll100(r) >= p) return { ok: true, msg: `诱纳${name(id)}失败`, failed: true };
+  if (roll100(r) >= p) return { ok: true, msg: t('rules.lure_failed', { who: name(id) }), failed: true };
   const from = officerCity(g, id);
   from.officers = from.officers.filter((x) => x !== id); if (!from.officers.length) from.faction = NONE;
   c.officers.push(id); o.loyalty = recruitLoyalty(g.officers[g.factions[c.faction].ruler].virtue, o.loyalty);
-  return { ok: true, msg: `${name(id)}接受诱纳，加入我军`, joined: id };
+  return { ok: true, msg: t('rules.lure_done', { who: name(id) }), joined: id };
 }
 export function sow(g, actor, id) {
   const r = rng(g), a = g.officers[actor], o = g.officers[id];
-  if (isRuler(g, id)) return { ok: false, msg: '无法离间君主' };
+  if (isRuler(g, id)) return { ok: false, msg: t('rules.sow_ruler') };
   const p = Math.floor((((a.int + a.virtue) & 255) * Math.max(98 - o.loyalty, 0)) / 100);
-  if (roll100(r) >= p) return { ok: true, msg: `离间${name(id)}失败`, failed: true };
+  if (roll100(r) >= p) return { ok: true, msg: t('rules.sow_failed', { who: name(id) }), failed: true };
   const loss = Math.floor(a.int / 20) + (r(256) & 3);
-  if (!loss) return { ok: true, msg: `离间${name(id)}失败`, failed: true };
+  if (!loss) return { ok: true, msg: t('rules.sow_failed', { who: name(id) }), failed: true };
   o.loyalty = Math.max(0, o.loyalty - loss);
-  return { ok: true, gain: loss, msg: `${name(id)}忠诚 −${loss}（现${o.loyalty}）` };
+  return { ok: true, gain: loss, msg: t('rules.sow_done', { who: name(id), n: loss, now: o.loyalty }) };
 }
