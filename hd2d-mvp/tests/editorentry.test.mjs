@@ -347,11 +347,11 @@ test('导入 of a version-1 export migrates it before it is written to the slot'
   assert.ok(stored.officers.every((o) => ['plain', 'mountain', 'water'].includes(o.army)), 'every army is a symbol');
   assert.equal(stored.officers[hill].army, 'mountain');
   assert.equal(await p.evaluate((id) => window.__editor.g.officers[id].army, hill), 'mountain', 'the editor shows the migrated record');
-  // Back in the game: the record loads, and the 山 officer can march and be priced on a war map.
-  assert.deepEqual(p.errors, []);
-  await p.context().close();
-  const q = await game.open();
-  const priced = await q.evaluate(async (id) => {
+  // Back in the game (the same browser profile, so the same slots): the record loads, and the 山 officer can march and be
+  // priced on a war map.
+  await p.goto(new URL('index.html?mute', p.url()).href);
+  await p.waitForFunction(() => window.__game?.debug, null, { timeout: 60000 });
+  const priced = await p.evaluate(async (id) => {
     const { G } = window.__game, g = G.load(3), D = G.data();
     const { Field } = await import('./src/core/field.js'), { setupWar } = await import('./src/core/warcore.js');
     const home = g.cities.find((c) => c.faction === g.player);
@@ -361,7 +361,7 @@ test('导入 of a version-1 export migrates it before it is written to the slot'
     const f = new Field(g, setupWar(g, { from: home.id, to, ids: [id], commander: id, gold: 100, rice: 9000 }), 'att');
     return f.reach(f.units.find((u) => u.id === id)).dist.size;
   }, hill);
-  assert.ok(priced > 0, 'his moves are priced');
-  assert.deepEqual(q.errors, []);
-  await q.context().close();
+  assert.ok(priced > 1, 'his moves are priced');
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
 });
