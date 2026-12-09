@@ -193,8 +193,9 @@ function disasterK(c, r) {
   if (Dv >= 20) c.disaster = Math.max(0, Dv - (b + r(6)));
   return k;
 }
-const qLoss = (v, k) => (k === 0 ? Math.floor(v / 4) : Math.floor((Math.floor(v / 4) * k) / 10));
-const hLoss = (v, k) => (k === 0 ? Math.floor(v / 2) : Math.floor((Math.floor(v / 2) * k) / 10));
+// k is the mitigation share in tenths (0, 2, 4, 6, 8, 10); the remaining (10 - k) / 10 of the base loss applies.
+const qLoss = (v, k) => Math.floor((Math.floor(v / 4) * (10 - k)) / 10);
+const hLoss = (v, k) => Math.floor((Math.floor(v / 2) * (10 - k)) / 10);
 export function disaster(g, kind) {
   const r = rng(g), list = kind === 'drought' ? D.rules.drought_cities : D.rules.flood_cities, hit = [];
   for (const cid of [...list, null]) {
