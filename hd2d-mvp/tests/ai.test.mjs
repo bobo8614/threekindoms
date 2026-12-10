@@ -314,6 +314,6 @@ test('the AI takes about as many empty cities as the original in five years', as
     }
     taken.sort((a, b) => a - b);
     const med = taken[SEEDS / 2], want = o.changes.空城占领;
-    assert.ok(med >= want - 2, `${o.run}: AI took ${med} empty cities (median of 10), the original ${want}`);
+    assert.ok(med >= want - 2, `${o.run}: AI took ${med} empty cities (median of ${SEEDS}), the original ${want}`);
   }
 });
