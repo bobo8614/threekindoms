@@ -50,4 +50,21 @@ for (const kind of ['drought', 'flood']) {
       else assert.ok(s.after.industry < s.before.industry && s.after.rice < s.before.rice, `city ${cid} lost industry and rice`);
     }
   });
+  test(`${kind} loss shrinks monotonically across every 防灾 tier (10 - k tenths)`, () => {
+    for (const [level, wantK, m] of [[0, 0, 10], [10, 2, 8], [30, 4, 6], [60, 6, 4], [98, 8, 2], [99, 10, 0]]) {
+      const hit = strikes(kind, level);
+      assert.ok(hit.size >= 3, `struck ${hit.size} cities at 防灾 ${level}`);
+      for (const [cid, s] of hit) {
+        assert.equal(s.k, wantK, `city ${cid} k at 防灾 ${level}`);
+        assert.equal(s.before.pop - s.after.pop, 100 * m, `city ${cid} pop loss at 防灾 ${level}`);
+        if (kind === 'drought') {
+          assert.equal(s.before.land - s.after.land, 20 * m, `city ${cid} land loss at 防灾 ${level}`);
+          assert.deepEqual(s.after.soldiers, s.before.soldiers.map((n) => n - 50 * m), `city ${cid} soldier loss at 防灾 ${level}`);
+        } else {
+          assert.equal(s.before.industry - s.after.industry, 20 * m, `city ${cid} industry loss at 防灾 ${level}`);
+          assert.equal(s.before.rice - s.after.rice, 200 * m, `city ${cid} rice loss at 防灾 ${level}`);
+        }
+      }
+    }
+  });
 }
