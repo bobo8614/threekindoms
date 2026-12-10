@@ -1991,6 +1991,7 @@ function placeStrategyHud() {
   const bar = $('.topbar'), panel = $('.citypanel'), dock = $('.dock'), end = $('.endturn');
   const els = [bar, panel, dock, end].filter(Boolean);
   if (hudWatch && (els.length !== hudWatched.length || els.some((e, i) => e !== hudWatched[i]))) { hudWatch.disconnect(); for (const e of els) hudWatch.observe(e); hudWatched = els; }
+  if (bar && !PHONE) fitTopbar(bar, GAP, EDGE);
   const top = visibleRect(bar);
   if (top) document.body.style.setProperty('--hud-top', `${Math.round(top.bottom + 12)}px`); else document.body.style.removeProperty('--hud-top');
   if (panel) panel.style.maxHeight = '';
@@ -2023,6 +2024,19 @@ function placeFly() {
   pv?.classList.toggle('flip', !onLeft && onRight); pv?.classList.toggle('none', !onLeft && !onRight);
 }
 addEventListener('resize', () => placeStrategyHud());
+// The top bar stays one line in the middle unless that would run under the 系统 button or off the left edge: the bar is as wide
+// as its text, and English is much wider than Chinese (at 1280 its line ran under ☰ System and covered Roster). It then starts at
+// the left and keeps short of the button, wrapping when it must (ui.css .topbar.wrap); the panels under it follow (--hud-top).
+// Measured each time on its one-line layout, so it goes back to the middle as soon as there is room. The bound is the ☰ 系统
+// button itself, not its .sysbtns wrapper: the open menu sits in that wrapper and widens it leftward and down, and a placement while
+// it is open (a resize, the bar's own text changing) would have fitted the bar to the menu and left it so once the menu closed.
+function fitTopbar(bar, GAP, EDGE) {
+  bar.classList.remove('wrap');
+  const sys = visibleRect($('.sysmenu-btn')), r = visibleRect(bar);
+  if (!sys || !r || (r.left >= EDGE && (r.right <= sys.left - GAP || r.top >= sys.bottom))) return;
+  bar.style.setProperty('--bar-room', `${Math.max(0, Math.floor(sys.left - GAP - EDGE))}px`);
+  bar.classList.add('wrap');
+}
 hud.log = [];
 function addLog(x) { hud.log.push(x); if (hud.log.length > 80) hud.log.shift(); log(x); }
 
