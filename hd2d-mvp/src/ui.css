@@ -984,6 +984,9 @@ body.h-tq #ui-top.h-shade { z-index: 15; }
   .rulers { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } body:not(.phone) .rulers { flex: none; min-height: 0; } .ruler { height: 200px; } .ruler img { height: 145px; }
 }
 @media (max-width: 1100px) { body[data-screen="strategy"] .topbar { max-width: calc(100% - 120px); } }
+/* A bar whose line would reach the 系统 button or the left edge (English, up to about 1500 wide) starts at the left, keeps short
+   of the button and wraps when it must (app.js fitTopbar measures it and sets --bar-room). */
+body[data-screen="strategy"] .topbar.wrap { left: 12px; transform: none; max-width: var(--bar-room, calc(100% - 120px)); flex-wrap: wrap; gap: 4px 14px; }
 /* Just above that breakpoint the one-row bar, with its three view buttons, would reach the 系统 button: it closes up instead. */
 @media (min-width: 1101px) and (max-width: 1200px) {
   body[data-screen="strategy"] .topbar { gap: 11px; padding: 6px 12px; }
