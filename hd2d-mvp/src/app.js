@@ -2027,10 +2027,12 @@ addEventListener('resize', () => placeStrategyHud());
 // The top bar stays one line in the middle unless that would run under the 系统 button or off the left edge: the bar is as wide
 // as its text, and English is much wider than Chinese (at 1280 its line ran under ☰ System and covered Roster). It then starts at
 // the left and keeps short of the button, wrapping when it must (ui.css .topbar.wrap); the panels under it follow (--hud-top).
-// Measured each time on its one-line layout, so it goes back to the middle as soon as there is room.
+// Measured each time on its one-line layout, so it goes back to the middle as soon as there is room. The bound is the ☰ 系统
+// button itself, not its .sysbtns wrapper: the open menu sits in that wrapper and widens it leftward and down, and a placement while
+// it is open (a resize, the bar's own text changing) would have fitted the bar to the menu and left it so once the menu closed.
 function fitTopbar(bar, GAP, EDGE) {
   bar.classList.remove('wrap');
-  const sys = visibleRect($('.sysbtns')), r = visibleRect(bar);
+  const sys = visibleRect($('.sysmenu-btn')), r = visibleRect(bar);
   if (!sys || !r || (r.left >= EDGE && (r.right <= sys.left - GAP || r.top >= sys.bottom))) return;
   bar.style.setProperty('--bar-room', `${Math.max(0, Math.floor(sys.left - GAP - EDGE))}px`);
   bar.classList.add('wrap');

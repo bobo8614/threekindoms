@@ -33,7 +33,7 @@ async function campaign(lang) {
 
 const look = (page) => page.evaluate(() => {
   const R = (s) => { const e = document.querySelector(s); return e && e.getClientRects().length ? e.getBoundingClientRect() : null; };
-  const bar = R('.topbar'), sys = R('.sysbtns'), city = R('.citypanel'), right = R('.rightcol');
+  const bar = R('.topbar'), sys = R('.sysmenu-btn'), city = R('.citypanel'), right = R('.rightcol');
   const ov = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
   const covered = [...document.querySelectorAll('.topbar button')].filter((b) => {
     const r = b.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -61,3 +61,23 @@ for (const lang of Object.keys(LANGS)) {
     } finally { await page.context().close(); }
   });
 }
+
+// The open menu sits in the System button's wrapper (.sysbtns) and widens it leftward. A placement while it is open (here the window
+// resized) must still fit the bar to the button: once the menu closes, nothing places the HUD again, so a bar fitted to the open menu
+// stayed wrapped at the left on a 1920-wide screen where its line fits in the middle (review of PR #9).
+test('en: a placement while the System menu is open leaves the bar as it is with the menu closed', async () => {
+  const page = await campaign('en');
+  try {
+    await page.setViewportSize({ width: 1920, height: 1080 }); await page.waitForTimeout(150);
+    assert.ok((await look(page)).centred, 'one line in the middle before the menu opens');
+    await page.locator('.sysmenu-btn').click();
+    await page.waitForFunction(() => !document.querySelector('.sysmenu-list').hidden);
+    await page.setViewportSize({ width: 1920, height: 1079 }); await page.waitForTimeout(150); // the resize event places the HUD
+    await page.locator('.sysmenu-btn').click();
+    await page.waitForFunction(() => document.querySelector('.sysmenu-list').hidden);
+    await page.waitForTimeout(150);
+    const r = await look(page), wrapped = await page.evaluate(() => document.querySelector('.topbar').classList.contains('wrap'));
+    assert.ok(r.centred && r.oneLine && !wrapped, JSON.stringify({ ...r, wrapped }));
+    assert.deepEqual(page.errors, []);
+  } finally { await page.context().close(); }
+});
