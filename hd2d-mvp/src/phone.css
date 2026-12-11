@@ -171,7 +171,10 @@ body.phone[data-screen="war"].h-roster .toast { left: calc(var(--g) + var(--rost
 body.phone.h-actpanel .unitpanel:not(.compare) { display: none; }
 body.phone .actpanel .ap-head > b { font-size: 18px; }
 body.phone .actpanel .ap-body .btn { min-height: 40px; font-size: 15px; padding: 2px 8px; }
-body.phone .actpanel .ap-info { min-height: 3em; font-size: 12px; line-height: 1.4; }
+/* Reserve three lines beside 返回 so reading a different 计略 cannot move or clip the row between taps. */
+body.phone .actpanel.strats .ap-foot { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+body.phone .actpanel.strats .ap-info { height: 4.2em; min-height: 0; overflow-y: auto; overscroll-behavior: contain; font-size: 12px; line-height: 1.4; }
+body.phone .actpanel.strats .ap-btns { display: flex; }
 body.phone .actpanel .ap-sum p { font-size: 12.5px; line-height: 1.4; }
 body.phone .actpanel .ap-btns .btn { min-height: var(--hit); }
 

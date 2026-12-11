@@ -41,7 +41,7 @@ import { warFate } from './warreport.js';
 import { setupWar, occupyEmpty, resolveWar, loserQueue, winnerQueue, retreatOptions } from './core/warcore.js';
 import { Field, STRAT_INFO } from './core/field.js';
 import { $, $$, keyName, h, pressable, clear, root, layer, modal, message, toast, banner, officerRow, officerTable, pickOfficers, sliders, confirmBox, face, avatar, figure, blocking } from './ui.js';
-import { loadArt, classicPack, artSet, setArtSet, importArt, removeArt, artLost, ART_SETS, CLASSIC_ONLINE, onlineArt, nativeApp, downloadArt, cancelDownload } from './artset.js';
+import { loadArt, classicPack, artSet, setArtSet, importArt, removeArt, artLost, ART_SETS, CLASSIC_ONLINE, onlineArt, nativeApp, downloadArt, cancelDownload, artUnchosen, artSample } from './artset.js';
 import { MONTH_NAMES, SEASON_OF, WEATHER_OF } from './seasons.js';
 import { ORIGINAL, PACES, paceSpeed, paceLabel, setPace, paced, hold } from './pace.js';
 import { shakeLevel, setShakeLevel, onShake } from './fx.js';
@@ -722,11 +722,15 @@ const pad = createPad({
     // Up and down in the city's command list go round its ends, as the keys do (the dock's own handler): from the first command ↑ is the
     // last (记录, feedback D61), not the roster that happens to lie above it.
     if (zone.contains(el) && dy && !dx && el?.matches?.('.dock .acts .cmd') && sendKey(dy > 0 ? 'ArrowDown' : 'ArrowUp')) return;
+    // A list in a row of filters (the 人物志's 势力 and 城市, feedback D210) steps through its options up and down: left and right
+    // walk on along the row, else the first list would stand in the way of the next.
+    const stepList = (d) => { const i = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + d)); if (i !== el.selectedIndex) { el.selectedIndex = i; el.dispatchEvent(new Event('change', { bubbles: true })); } };
+    if (zone.contains(el) && dy && !dx && el.matches('select[data-pad-updown]')) return stepList(dy);
     if (zone.contains(el) && dx && !dy) {
       // Across a range or an amount, left and right set the value (as the arrow keys do); a list steps through its options.
       if (el.matches('input[type=range]')) { if (!sendKey(dx > 0 ? 'ArrowRight' : 'ArrowLeft')) { dx > 0 ? el.stepUp() : el.stepDown(); el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); } return; }
       if (el.matches('input.amount')) { sendKey(dx > 0 ? 'ArrowUp' : 'ArrowDown'); return; }
-      if (el.matches('select')) { const i = Math.max(0, Math.min(el.options.length - 1, el.selectedIndex + dx)); if (i !== el.selectedIndex) { el.selectedIndex = i; el.dispatchEvent(new Event('change', { bubbles: true })); } return; }
+      if (el.matches('select:not([data-pad-updown])')) return stepList(dx);
     }
     walk(zone, dx, dy);
   },
@@ -1101,8 +1105,8 @@ function artDialog() {
   const btn = (text, onclick, cls = '') => h('button', { class: `btn ${cls}`, onclick }, text);
   // 在线下载 where the shell can fetch the pack (artset.js onlineArt: the 0.4.6 desktop package or APK on); by hand (a zip, an
   // unzipped folder) in the desktop window, which an older package updated online is left with. The Android package has no
-  // picker for either.
-  const via = onlineArt(), byHand = !!desk;
+  // picker for either. An APK that carries the 旧版 itself (classicPack().bundled) has neither: only the choice.
+  const own = !!classicPack()?.bundled, via = own ? null : onlineArt(), byHand = !!desk && !own;
   const bar = ([phase, n, total]) => {
     const k = total ? n / total : 0;
     return [h('p', { class: 'update-kicker' }, phase === 'download' ? t('title.art_downloading') : t('title.art_importing')),
@@ -1120,14 +1124,15 @@ function artDialog() {
     }));
     body.replaceChildren(...[
       ...(progress ? bar(progress) : []),
-      !progress && p ? h('p', {}, t('title.art_imported', { name: p.name, version: p.version ? ` ${p.version}` : '', n: p.officers, size: mb(p.bytes) })) : null,
+      !progress && p && own ? h('p', {}, t('title.art_bundled', { n: p.officers })) : null,
+      !progress && p && !own ? h('p', {}, t('title.art_imported', { name: p.name, version: p.version ? ` ${p.version}` : '', n: p.officers, size: mb(p.bytes) })) : null,
       !progress && !p ? h('p', {}, (via ? t('title.art_about_online', { size: mb(CLASSIC_ONLINE.size) }) : t('title.art_about'))
         + (byHand ? t('title.art_by_hand') : '')) : null,
       note,
       h('p', { class: 'hint' }, t(desk ? 'title.art_local_pc' : 'title.art_local_device')),
     ].filter(Boolean));
     foot.replaceChildren(...[
-      p ? btn(t('title.art_remove'), async () => {
+      p && !own ? btn(t('title.art_remove'), async () => {
         if (!(await confirmBox(t('title.art_remove'), t('title.art_remove_confirm', { name: p.name, size: mb(p.bytes) })))) return;
         await removeArt().catch(() => {}); note = null; render(); syncArtRows();
       }, 'art-remove') : null,
@@ -1166,6 +1171,16 @@ function artDialog() {
   zip.onchange = () => take(zip); dir.onchange = () => take(dir);
   modal(t('title.art'), (c) => { close = c; return [now, pick, body, foot, zip, dir]; }, { label: t('title.art'), id: 'art' });
   render();
+}
+// The APK carries both sets (artset.js artUnchosen): its first start asks which, once, with the same officer in each; the answer
+// is kept as the 立绘 dialog keeps it and changes there later. No way past without a choice: neither is put on for the player.
+const ART_SAMPLE = 131; // 曹操
+async function chooseArtFirst() {
+  const s = artSample(ART_SAMPLE);
+  await modal(t('title.art'), (close) => [h('div', { class: 'art-first' }, ...Object.entries(ART_SETS).map(([k, label]) =>
+    h('button', { class: 'btn art-choice', 'data-set': k, onclick: async () => { await setArtSet(k); close(k); } },
+      s[k] ? h('img', { src: s[k], alt: '' }) : null, h('b', {}, label))))], { forced: true, label: t('title.art_choose') });
+  syncArtRows();
 }
 if (artLost()) setTimeout(() => toast(t('title.art_lost'), 6000), 2500);
 const SHAKES = [[1, 'title.shake_standard'], [0.4, 'title.shake_weak'], [0, 'title.shake_off']], shakeText = () => t((SHAKES.find(([v]) => v === shakeLevel()) ?? SHAKES[0])[1]);
@@ -2233,9 +2248,9 @@ async function roster({ city = null } = {}) {
   const counts = Object.fromEntries(STATES.map(([k]) => [k, k === 'all' ? all.length : all.filter((id) => statusOf(id) === k).length]));
   const hidden = g.officers.length - all.length;
   const table = h('table', { class: 'otable wikitable' }), total = h('span', { class: 'hint count' });
-  const chips = h('div', { class: 'tabs wikistates' }), fsel = h('select', { 'aria-label': t('game.filter_house'), onchange: (e) => { f.fac = e.target.value; draw(); } },
+  const chips = h('div', { class: 'tabs wikistates' }), fsel = h('select', { 'aria-label': t('game.filter_house'), 'data-pad-updown': '', onchange: (e) => { f.fac = e.target.value; draw(); } },
     h('option', { value: 'all' }, t('game.all_houses')), ...g.factions.map((x) => h('option', { value: x.id }, x.ruler == null ? t('game.house_fallen', { house: factionName(x.id) }) : factionName(x.id))));
-  const csel = h('select', { 'aria-label': t('game.filter_city'), onchange: (e) => { f.city = e.target.value === 'all' ? 'all' : Number(e.target.value); draw(); } },
+  const csel = h('select', { 'aria-label': t('game.filter_city'), 'data-pad-updown': '', onchange: (e) => { f.city = e.target.value === 'all' ? 'all' : Number(e.target.value); draw(); } },
     h('option', { value: 'all' }, t('game.all_cities')), ...D.cities.map((c) => h('option', { value: c.id, selected: c.id === city ? true : null }, cityName(c.id))));
   const q = h('input', { type: 'search', placeholder: t('game.find_placeholder'), 'aria-label': t('game.find_label'), oninput: (e) => { f.typed = e.target.value.trim(); f.q = toHans(f.typed); draw(); } });
   const draw = () => {
@@ -2717,7 +2732,11 @@ function confirmCount(act, max, text) {
   const say = h('p', {}), num = h('b', {}, '1');
   const less = h('button', { class: 'btn', 'aria-label': t('cmd.count_less'), onclick: () => set(n - 1) }, '−'), more = h('button', { class: 'btn', 'aria-label': t('cmd.count_more'), onclick: () => set(n + 1) }, t('cmd.plus'));
   const set = (v) => {
+    const was = document.activeElement;
     n = Math.max(1, Math.min(max, v)); num.textContent = n; less.disabled = n <= 1; more.disabled = n >= max;
+    // ＋ pressed up to the most (− down to 1) goes out under the focus: it moves to the other one. Lost, the pad's next A would put it
+    // on 确定 (focusFirst) and the one after would spend the books (D210).
+    if (was === more && more.disabled) less.focus(); else if (was === less && less.disabled) more.focus();
     say.replaceChildren(text(n), ...(n >= g.books ? [h('em', { class: 'runout' }, t('cmd.runout'))] : []));
   };
   set(1);
@@ -3542,7 +3561,12 @@ function actPanel(info, was) {
     const cannot = (x) => t('actpanel.cannot_now', { why: x.why || t('actpanel.cannot_cast') });
     const tell = (x) => { if (!x) { info2.textContent = idle; return; } const i = STRAT_INFO[x.id]; info2.replaceChildren(h('b', {}, x.name), t('actpanel.does_where', { does: i.does, where: i.where }), x.usable ? (phoneTouch() ? h('i', { class: 'again' }, t('actpanel.tap_again')) : '') : h('em', {}, cannot(x))); };
     // (the second tap of a quick pair is the pick: it does not pass fresh2, which refuses the second click of a double click)
-    const arm = (x, e) => { stratArmed = x.id; for (const b of e.currentTarget.parentNode.children) b.classList.toggle('on', b === e.currentTarget); tell(x); };
+    const arm = (x, e) => {
+      stratArmed = x.id;
+      for (const b of e.currentTarget.parentNode.children) b.classList.toggle('on', b === e.currentTarget);
+      tell(x);
+      info2.scrollTop = 0;
+    };
     // The row says it short (the foot has the whole reason): no mobility, no target in reach, or his own place. The kind of
     // reason is the field's (whyNotInfo's code); a field without it still tells the mobility from the pool.
     const short = (x) => {
@@ -4118,6 +4142,7 @@ window.__game = { qualityIdle, get g() { return g; }, get mode() { return docume
   if (pending) begin(pending.state, true, null, pending);
   else {
     if (!titleSeen && (window.__splash ?? !navigator.webdriver)) { document.body.dataset.screen = 'boot'; await bootSplash({ audio }).done; }
+    if (artUnchosen()) await chooseArtFirst();
     title();
   }
 }

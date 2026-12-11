@@ -15,18 +15,13 @@ import { t, tn } from './core/i18n.js';
 // who keeps to one formation deploys with one press, as before. For this game only (app.js begin clears it).
 const lastForm = new Map();
 let armyForm = null;
-// The sound a 单挑's end plays (null: none). A death plays the original's result phrase 113 whoever falls (bank24 $C22D, mode 13;
-// 武将不战死's capture is the same fall to 0); a retreat, chased or not, plays none. Surrender, 说得 and 双方收兵 are not traced on
-// the ROM and keep the remake's victory / war-start phrase.
-export function duelEndSound(r, won) {
-  if (r.dead != null || r.captured != null) return 'sfx-victory';
-  if (r.retreated != null) return null;
-  return won ? 'sfx-victory' : 'sfx-horn';
+
+// FC bank24 $C22D plays 113 when a general falls to 0 HP, including a capture with 武将不战死.
+// 说得 keeps the duel theme through the exit; 主动降参 has already played its capture phrase.
+export function duelEndSound(r) {
+  return r.dead != null || r.captured != null ? 'sfx-victory' : null;
 }
-// A 白兵 won by encirclement (core/tactical.js endRound, S19): the original stops the theme and plays its result phrase 108
-// once (bank15 $D275 $E57F, $D278 LDA #$6C; JSR $E683), before it writes the capture; the 白兵 theme does not come back
-// (D201, 82游戏电影圈的TONY老师@devblog #892). Only this path: a general spared at 0 HP, taken in a pursuit or in a 单挑 is
-// another exit of the ROM's. Without the phrase file, the theme stops and the result phrase's stand-in plays.
+// Encirclement (bank15 $D275) and voluntary duel surrender (bank23 $BD33) both stop the theme and play 108×5 once.
 export function captureSound(audio) {
   if (audio.cue('cue-capture', { resume: false })) return;
   audio.stopBgm(); audio.sfx('sfx-victory');
@@ -461,6 +456,7 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
       const after = { [hs]: duel.side[hs].hp, [es]: duel.side[es].hp };
       const shown = { ...before };
       const reveal = (id, dmg) => { const s = sideOf(id); shown[s] = Math.max(after[s], shown[s] - dmg); cards[s].show(shown[s]); if (dmg > 0) cards[s].hit(); };
+      if (act.cmd === 'surrender') captureSound(audio); // FC $BD33–$BD38, as the general yields
       await stage.view.act(act, { hp: { [duel.side[hs].id]: after[hs], [duel.side[es].id]: after[es] }, onHit: reveal, onSelf: reveal });
       cards[hs].show(after[hs]); cards[es].show(after[es]);
       say(act);
@@ -481,7 +477,7 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
       await sleep(900);
     }
     const outcome = r.dead != null ? t('duel.out_slay', { who: name(r.winner), foe: name(r.dead) }) : r.captured != null ? t('duel.out_capture', { who: name(r.winner), foe: name(r.captured) }) : r.surrendered != null ? t('duel.out_surrender', { who: name(r.surrendered) }) : r.retreated != null ? t('duel.out_routed', { who: name(r.retreated) }) : r.endSkirmish ? t('duel.out_both') : t('duel.out_end');
-    const endSound = duelEndSound(r, won); if (endSound) audio.sfx(endSound);
+    const endSound = duelEndSound(r); if (endSound) audio.sfx(endSound);
     await banner(outcome, won ? (looks[hs] === 'attacker' ? '#6ab8ff' : '#ff8a70') : '#a0a0a0');
     // 原版：斩杀特定武将或君主后，胜者得到宝物，留在单挑画面上以讯息窗告知（core/tactical.js duelLoot）；
     // the duel's last line and buttons go first, so the window is the only thing on the bottom of the frame.
@@ -493,6 +489,7 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
     }
     panel.remove(); root.classList.remove('dueling'); con.inert = false; setTimeout(frame, 350);
     await stage.view.pullBack();
+    if (r.ended || r.defected != null) audio.stopBgm(); // 说得 results 2–4 stop the duel theme at the scene change ($E57F).
     await stage.exit();
     await view.play(end, hooks);
     if (r.dead != null) log(t('duel.log_slain', { who: name(r.dead) }));
@@ -500,7 +497,8 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
     else if (r.captured != null) log(t('duel.log_captured', { who: name(r.captured) }));
     else if (r.surrendered != null) log(t('duel.log_surrendered', { who: name(r.surrendered) }));
     else if (r.retreated != null) log(t('duel.log_left', { who: name(r.retreated) }));
-    audio.playBgm('bgm-skirmish'); drawTop(); drawConsole();
+    if (r.surrendered == null && !r.endSkirmish) audio.playBgm('bgm-skirmish');
+    drawTop(); drawConsole();
   }
   async function answerTaunt(ev) {
     // Asked even under 自动: whether our general rides out is the player's call, never taken for them (T09).

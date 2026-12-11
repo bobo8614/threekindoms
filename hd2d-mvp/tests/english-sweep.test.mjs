@@ -123,15 +123,17 @@ test('English: the title, ☰ System and the Guide', async () => {
   await skipIntro(page);
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'en');
   const names = ['title', 'title-system', 'guide'];
-  await look('title', { settle: 1500, allowCjk: ['.maker'] });
+  // The title credits remain visible behind the System menu and the Guide.
+  const allowCjk = ['.tt-foot .maker'];
+  await look('title', { settle: 1500, allowCjk });
   await page.click('.sysmenu-btn'); await page.waitForSelector('.sysmenu-list:not([hidden])');
-  await look('title-system');
+  await look('title-system', { allowCjk });
   await page.locator('.sysmenu-list button', { hasText: /^Guide$/ }).click();
   await page.waitForSelector('.help');
-  await look('guide');
+  await look('guide', { allowCjk });
   for (const f of [0.25, 0.5, 0.75, 1]) {
     if (!(await scrollTo('.help', f))) break;
-    names.push(`guide-${f * 100}`); await look(`guide-${f * 100}`);
+    names.push(`guide-${f * 100}`); await look(`guide-${f * 100}`, { allowCjk });
   }
   await page.locator('.modal .foot .btn', { hasText: 'Close' }).click();
   assert.deepEqual(problems(names), {});

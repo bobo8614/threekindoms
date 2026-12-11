@@ -6,7 +6,7 @@
 // string always does; HTML is read as markup (text and attribute values) plus its inline <script> and <style>; CSS by rule:
 // a declaration with Chinese (content: '…') passes when the rule has its English twin (`:lang(en) <selector>`) or is itself
 // the 繁體 twin (`:lang(zh-Hant) …`); Chinese in a selector never does. JSON is parsed, so \u escapes count too.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -35,6 +35,10 @@ export const ALLOW_STRINGS = {
   'src/core/game.js': ['平', '山', '水'], // SAVE_VERSION 1 → 2 migration of older records
   'src/core/pack.js': ['平', '山', '水'], // format-1 packs (fromLegacy)
 };
+// The upstream repository also keeps its own credit handles and package metadata.
+// Those labels are replaced when it is exported and are absent from the mirror.
+const upstreamLabels = join(MVP, 'tools/opensource/i18n-lint-labels.json');
+const upstreamStrings = existsSync(upstreamLabels) ? JSON.parse(readFileSync(upstreamLabels, 'utf8')) : {};
 const SKIP_DIR = new Set(['node_modules', 'release', 'app', '.git', 'research', 'analysis']);
 // A pack's own locales/ (mods/<id>/locales/, the test packs') are display tables too, and so is the pack list's names.
 const allowed = (rel) => /(^|\/)locales\//.test(rel) || rel === 'mods/index.json' || Object.keys(ALLOW).some((k) => (k.endsWith('/') ? rel.startsWith(k) : rel === k));
@@ -150,7 +154,7 @@ export function lintFile(file) {
   else if (file.endsWith('.html')) hits = htmlHits(src);
   else if (file.endsWith('.json')) hits = jsonHits(src);
   else hits = [];
-  const ok = new Set(ALLOW_STRINGS[rel] ?? []);
+  const ok = new Set([...(ALLOW_STRINGS[rel] ?? []), ...(upstreamStrings[rel] ?? [])]);
   return hits.filter((h) => !ok.has(h.text)).map((h) => ({ file: rel, ...h }));
 }
 
@@ -160,7 +164,8 @@ export function files() {
   const walk = (d) => { for (const e of readdirSync(d)) { if (SKIP_DIR.has(e)) continue; const p = join(d, e), st = statSync(p); if (st.isDirectory()) walk(p); else if (/\.(m?js|cjs|css|html|json)$/.test(e)) out.push(p); } };
   for (const d of ['src', 'desktop', 'data', 'mods', 'locales']) walk(join(MVP, d));
   // The art's lists (assets/**/*.json: indexes, sprite metadata) are configuration too.
-  const walkJson = (d) => { for (const e of readdirSync(d)) { const p = join(d, e), st = statSync(p); if (st.isDirectory()) walkJson(p); else if (e.endsWith('.json')) out.push(p); } };
+  // source/ holds generator inputs that never ship (desktop/build-app.mjs SKIP); some are only on the machine that bakes (gitignored).
+  const walkJson = (d) => { for (const e of readdirSync(d)) { if (e === 'source') continue; const p = join(d, e), st = statSync(p); if (st.isDirectory()) walkJson(p); else if (e.endsWith('.json')) out.push(p); } };
   try { walkJson(join(MVP, 'assets')); } catch { /* no art checked out */ }
   for (const f of readdirSync(MVP)) if (f.endsWith('.html')) out.push(join(MVP, f));
   walk(join(MVP, 'tools/fixtures')); walk(join(MVP, 'tools/regions'));

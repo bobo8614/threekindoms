@@ -224,13 +224,16 @@ export function focusFirst(zone) { const el = firstIn(zone); el?.focus({ prevent
 
 // The nearest control of the zone that lies that way from the focused one, as a television menu walks: along the direction
 // first, across it counted double, and one that overlaps the focused one across the direction wins over one that does not.
+// Left and right keep to the row (feedback D210, 路边@devblog): while anything ahead shares a line with the focused control, only
+// those count, however near a control of the next row is (the 人物志's 武 heading under its chips, 搜索's 取消 under 最多); off
+// the row's end the walk goes on to the nearest beyond it, as before (the roster above the command menu, D62).
 export function walk(zone, dx, dy) {
   const from = document.activeElement;
   if (!zone.contains(from) || !isControl(from)) return focusFirst(zone);
   const a = from.getBoundingClientRect(), all = focusables(zone).filter((el) => el !== from);
   // Four ways for a menu (a diagonal is taken by its larger arm, the vertical one on a tie).
   if (dx && dy) dx = 0;
-  let best = null, bestScore = Infinity;
+  let best = null, bestScore = Infinity, bestRow = false;
   for (const el of all) {
     const b = el.getBoundingClientRect();
     const gap = dx > 0 ? b.left - a.right : dx < 0 ? a.left - b.right : dy > 0 ? b.top - a.bottom : a.top - b.bottom;
@@ -239,8 +242,9 @@ export function walk(zone, dx, dy) {
     if (!ahead) continue;
     const across = dx ? Math.max(0, Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom)) : Math.max(0, Math.max(a.left, b.left) - Math.min(a.right, b.right));
     const overlap = dx ? Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0 : Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0;
-    const score = Math.max(0, gap) + across * 2 + (overlap ? 0 : 40);
-    if (score < bestScore) { bestScore = score; best = el; }
+    const score = Math.max(0, gap) + across * 2 + (overlap ? 0 : 40), row = !!dx && overlap;
+    if (bestRow && !row) continue;
+    if ((row && !bestRow) || score < bestScore) { bestScore = score; best = el; bestRow = row; }
   }
   best?.focus();
   return best;

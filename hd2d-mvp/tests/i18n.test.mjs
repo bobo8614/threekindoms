@@ -34,7 +34,11 @@ test('the data, the map, the shipped packs\' data files and the overseas regions
     ...REGIONS.map((r) => `tools/regions/${r}.json`)];
   assert.ok(files.includes('mods/sample-cities/cities.json'), files.join(' '));
   const hits = [];
-  for (const f of files) for (const [at, s] of strings(json(f))) if (CJK.test(s)) hits.push(`${f}${at}: ${s.slice(0, 40)}`);
+  for (const f of files) {
+    const data = json(f);
+    if (f.endsWith('/pack.json')) delete data.author; // the author's own name is metadata, not a game symbol
+    for (const [at, s] of strings(data)) if (CJK.test(s)) hits.push(`${f}${at}: ${s.slice(0, 40)}`);
+  }
   // The regions' modules, generated from the specs (tools/region_geo.py): their data and the spec's note in their header.
   for (const r of REGIONS) if (CJK.test(readFileSync(join(MVP, `src/regions/${r}.js`), 'utf8'))) hits.push(`src/regions/${r}.js`);
   assert.deepEqual(hits, []);
