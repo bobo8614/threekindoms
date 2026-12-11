@@ -3,7 +3,7 @@
 //   node hd2d-mvp/tools/face_prompts.mjs <officer_id>   → prints the full prompt
 // Used by gen_faces_codex.sh; the sheet is cut by slice_faces.py.
 import { fileURLToPath } from 'node:url';
-import { ICONIC, accent, officer } from './portrait_prompts.mjs';
+import { ICONIC, accent, officer, officerName } from './portrait_prompts.mjs';
 
 export const MOODS = [
   ['calm', 'top-left', 'calm, composed neutral expression, mouth closed, steady gaze at the viewer'],
@@ -13,7 +13,7 @@ export const MOODS = [
 ];
 
 export function facePrompt(o) {
-  const look = ICONIC[o.name] || `${o.name}, exactly as he appears in reference image 1`;
+  const look = ICONIC[officerName(o)] || `${officerName(o)}, exactly as he appears in reference image 1`;
   return `Expression sheet for a character in an HD-2D remake of the 1992 Namco Famicom game "Sangokushi II: Haou no Tairiku".
 Reference image 1 is this officer's approved full-body portrait. Draw the SAME man in the SAME art style: same face, hair, beard, headwear, skin tone, costume and colours. Only the facial expression changes between panels.
 Reference image 2 is his original 1992 pixel portrait in five expressions; use it only as a cue for how strongly each expression reads. Never copy its pixel blocks, grid or checker patterns into hats, cloth or hair.

@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { canvasTex, rng } from './pixel.js';
+import { t } from './core/i18n.js';
 
 // ---------- Textures ----------
 const px = (w, h, draw) => canvasTex(w, h, draw, { repeat: true });
@@ -273,7 +274,8 @@ const SHOP = {
   smoke: new THREE.SpriteMaterial({ map: smokeTex, transparent: true, depthWrite: false, opacity: 0.55 }),
 };
 const banners = {};
-const bannerMat = (ch, bg, fg) => (banners[ch] ||= new THREE.MeshStandardMaterial({ map: bannerTex(ch, bg, fg), side: THREE.DoubleSide, roughness: 1 }));
+// Keyed by the colours too: a sign with no character (English, map.banner_*) is told apart by its dye alone.
+const bannerMat = (ch, bg, fg) => (banners[`${ch}|${bg}|${fg}`] ||= new THREE.MeshStandardMaterial({ map: bannerTex(ch, bg, fg), side: THREE.DoubleSide, roughness: 1 }));
 // A box whose texture keeps its scale: every face's UV spans its real size over `tile` world units.
 function sbox(w, h, d, tile = 0.11) {
   const gg = new THREE.BoxGeometry(w, h, d), uv = gg.attributes.uv, dims = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
@@ -334,7 +336,7 @@ function smithy(g) {
     const sh = piece(rack, cyl(0.055, 0.055, 0.014, 12), SHOP.shield, x, 0.058, z); sh.rotation.set(Math.PI / 2 - 0.35, ry, 0, 'YXZ');
     piece(rack, cyl(0.014, 0.014, 0.018, 8), SHOP.steel, x, 0.058, z + 0.012).rotation.set(Math.PI / 2 - 0.35, ry, 0, 'YXZ');
   }
-  banner(g, 0.36, 0.36, '武', '#8a2a1e', '#f0e2b8', 0);
+  banner(g, 0.36, 0.36, t('map.banner_weapon_shop'), '#8a2a1e', '#f0e2b8', 0);
   // Smoke: soft puffs that rise from the chimney top, grow and fade.
   const puffs = []; for (let i = 0; i < 4; i++) { const s = new THREE.Sprite(SHOP.smoke.clone()); s.name = 'smoke'; g.add(s); puffs.push(s); }
   const cx = forge.position.x + 0.02, cz = forge.position.z - 0.02;
@@ -367,7 +369,7 @@ function riceStore(g) {
   }
   piece(g, new THREE.BoxGeometry(0.05, 0.05, 0.05), MAT.wood, 0.32, 0.025, 0.36, 0.3);
   piece(g, new THREE.BoxGeometry(0.036, 0.003, 0.036), SHOP.grain, 0.32, 0.051, 0.36, 0.3);
-  banner(g, -0.08, 0.42, '米', '#c89a2e', '#5a3a14', 0, 0.48);
+  banner(g, -0.08, 0.42, t('map.banner_rice_shop'), '#c89a2e', '#5a3a14', 0, 0.48);
   return null;
 }
 
@@ -401,14 +403,14 @@ function clinic(g) {
     return rk;
   };
   rackAt(0.34, 0.1, 0.1, 'herbRack'); rackAt(0.34, 0.34, -0.15, 'herbRack'); rackAt(-0.35, 0.36, 0.05, 'herbRack');
-  banner(g, 0.12, 0.42, '医', '#e8e0c8', '#2e6a4a', 0, 0.46);
+  banner(g, 0.12, 0.42, t('map.banner_hospital'), '#e8e0c8', '#2e6a4a', 0, 0.46);
   return null;
 }
 
 
-const SHOPS = { 武器店: smithy, 米店: riceStore, 病院: clinic };
+const SHOPS = { weapon_shop: smithy, rice_shop: riceStore, hospital: clinic };
 // Where each building's own ridge centre lies in the cell (the plaque hangs over it), in the group's frame.
-const RIDGE = { 武器店: [0.04, -0.2], 米店: [-0.15, -0.28], 病院: [-0.05, -0.28] };
+const RIDGE = { weapon_shop: [0.04, -0.2], rice_shop: [-0.15, -0.28], hospital: [-0.05, -0.28] };
 // One village cell: the building of its kind (a plain village keeps the farmhouse pair). Returns the label anchor
 // (over the building's ridge, 0.3 above it at 0.45); `.tick(t)` animates the smoke when the building has any.
 export function buildVillage(scene, c, seed, kind) {

@@ -5,12 +5,13 @@
 import * as THREE from 'three';
 import { W, H, STRATS, stratCount } from '../core/field.js';
 import { slash, sparkBurst, dustPuff, STRATEGY_FX, levelUp } from '../fx.js';
-import { name, cityName, takeLevelUps, DEAD, factionName } from '../core/game.js';
+import { name, cityName, takeLevelUps, DEAD } from '../core/game.js';
 import { playVignette } from '../vignette.js';
 import { ORIGINAL, paced, hold as holdBeat } from '../pace.js';
 import { stage } from '../commitguard.js';
 import { tween, STRAT_SCENE, STRAT_CUE, STRAT_FX } from './shared.js';
 import { castRun } from '../core/batch.js';
+import { t } from '../core/i18n.js';
 
 export function makePlay(wv) {
   const { ctx, field, audio, ui, human, scene, wx, wz, topY, terr, views, place, removeGone, drop, addUnit, FIGURE, clearMarks, view, focusOn, followPoint,
@@ -136,18 +137,18 @@ export function makePlay(wv) {
         const at = v.g.position.clone(); at.y += 0.8; levelUp(scene, at);
         tween(1100, (k) => { v.body.material.emissive.set('#ffcf70'); v.body.material.emissiveIntensity = 0.45 * Math.sin(Math.PI * Math.min(1, k * 1.6)) ** 2; })
           .then(() => { v.body.material.emissive.set('#ffffff'); v.body.material.emissiveIntensity = 0; });
-        lossNum(u, 0, { text: `等级 ${lu.to}`, hold: 1800, gain: true });
+        lossNum(u, 0, { text: t('war.float_level', { n: lu.to }), hold: 1800, gain: true });
         wv.tag(u);
       }
       if (!audio.cue('cue-levelup')) audio.sfx('sfx-levelup');
       if (v) await holdBeat(650); // the light first, then the window over it
       const gain = lu.war - lu.warFrom;
-      ui.log(`<strong>${name(lu.id)}升至等级 ${lu.to}</strong>${gain ? `，武力 ${lu.warFrom}→${lu.war}` : ''}`);
+      ui.log(`${t('war.level_up', { who: name(lu.id), n: lu.to })}${gain ? t('war.level_up_war', { from: lu.warFrom, to: lu.war }) : ''}`);
       await ui.levelUp?.({ id: lu.id, from: lu.from, to: lu.to, warFrom: lu.warFrom, war: lu.war });
       const was = stratCount(lu.id, { ...o, level: lu.from }), now = stratCount(lu.id, o);
       if (now > was) {
         const learnt = STRATS.slice(was, now).map((S) => S.name);
-        ui.log(`${name(lu.id)}学会了新的计略：${learnt.join('、')}`);
+        ui.log(t('war.learnt', { who: name(lu.id), list: learnt.join(t('war.list_sep')) }));
         await ui.learnStrategies?.({ id: lu.id, names: learnt });
       }
     }
@@ -164,7 +165,7 @@ export function makePlay(wv) {
       for (const { u, loss } of group) {
         const at = views.get(u).g.position.clone(); at.y += 0.8;
         STRATEGY_FX.qimen(scene, at);
-        if (loss > 0) { lossNum(u, loss); ui.log(`${name(u.id)}困于石阵，折兵${loss}`); }
+        if (loss > 0) { lossNum(u, loss); ui.log(t('war.qimen_loss', { who: name(u.id), n: loss })); }
         wv.tag(u);
       }
       audio.sfx('sfx-clash');
@@ -185,18 +186,18 @@ export function makePlay(wv) {
       .then(() => { if (!t.gone) place(t); v.body.material.emissiveIntensity = 0; });
   }
   async function playAttack(a, d, res) {
-    ui.log(`${name(a.id)} 攻击 ${name(d.id)}`);
+    ui.log(t('war.attack', { a: name(a.id), d: name(d.id) }));
     await lunge(a, d);
     await ctx.onSkirmish(a, d, res, terr(d.x, d.y));
-    ui.log(`　${name(d.id)} 损兵 ${res.lossD}，${name(a.id)} 损兵 ${res.lossA}`);
+    ui.log(t('war.attack_losses', { d: name(d.id), ld: res.lossD, a: name(a.id), la: res.lossA }));
     for (const [u, info] of [[a, res.a], [d, res.d]]) {
-      if (info.fate === 'dead') ui.log(`　<em>${name(u.id)} 阵亡</em>`);
-      if (info.fate === 'captured') ui.log(`　<em>${name(u.id)} 被俘</em>`);
+      if (info.fate === 'dead') ui.log(t('war.fate_dead', { who: name(u.id) }));
+      if (info.fate === 'captured') ui.log(t('war.fate_captured', { who: name(u.id) }));
       // 说得 won him over: he stays where he stands under the other banner, so his figure is made again in its colours (as 倒戈)
-      if (info.fate === 'defected') { ui.log(`　<em>${name(u.id)} 归降，转投${factionName(field.g, field.faction(u.side))}军</em>`); if (views.get(u)) { drop(views.get(u).g); views.delete(u); } addUnit(u); continue; }
+      if (info.fate === 'defected') { ui.log(t('war.fate_defected', { who: name(u.id), side: sideLabel(u.side) })); if (views.get(u)) { drop(views.get(u).g); views.delete(u); } addUnit(u); continue; }
       wv.tag(u);
     }
-    if (res.duel?.retreated) ui.log(`　${name(res.duel.retreated)} 从单挑中退却`);
+    if (res.duel?.retreated) ui.log(t('war.duel_retreat', { who: name(res.duel.retreated) }));
     removeGone();
     await tellLevelUps([a.id, d.id]); // back on the war map, attacker then defender (bank13 $C69F)
   }
@@ -227,11 +228,11 @@ export function makePlay(wv) {
   // own lines as if cast one by one, the levels told after it all. The window stays ROW ms longer for each line past the first
   // (Enter or a click still closes it); the board keeps the original's beat after it.
   const ROW = 450;
-  async function playRun(u, t, id, run) {
-    const name0 = STRATS[id].name, steps = run.steps, hit = steps.some((s) => s.hit), cast = `${name(u.id)} 施展<strong>${name0}</strong>${t ? `→${name(t.id)}` : ''}`;
+  async function playRun(u, tg, id, run) {
+    const name0 = STRATS[id].name, steps = run.steps, hit = steps.some((s) => s.hit), cast = tg ? t('war.cast_on', { who: name(u.id), strat: name0, target: name(tg.id) }) : t('war.cast', { who: name(u.id), strat: name0 });
     ui.log(cast);
     const cue = () => { if (!audio.cue(STRAT_CUE[id])) audio.sfx('sfx-horn'); };
-    const shown = await playVignette({ scene: STRAT_SCENE[id], caption: `${name(u.id)}的${name0}……`, audio, duration: paced(ORIGINAL.strategyShow), onShow: cue, part: hit ? undefined : 'attempt' });
+    const shown = await playVignette({ scene: STRAT_SCENE[id], caption: t('war.cast_caption', { who: name(u.id), strat: name0 }), audio, duration: paced(ORIGINAL.strategyShow), onShow: cue, part: hit ? undefined : 'attempt' });
     if (!shown) { cue(); await ui.stratBanner?.(name0); }
     const t0 = performance.now();
     // A line a time; failures in a row share one (第 2–4 次：失败). Past six lines they stand in two columns, so the longest run the
@@ -239,47 +240,47 @@ export function makePlay(wv) {
     const rows = [];
     steps.forEach((s, i) => {
       const prev = rows.at(-1);
-      if (!s.hit && prev?.fail && prev.to === i) prev.to = i + 1; else rows.push(s.hit ? { text: s.lines.join('，'), from: i + 1, to: i + 1 } : { fail: true, from: i + 1, to: i + 1 });
+      if (!s.hit && prev?.fail && prev.to === i) prev.to = i + 1; else rows.push(s.hit ? { text: s.lines.join(t('war.clause_sep')), from: i + 1, to: i + 1 } : { fail: true, from: i + 1, to: i + 1 });
     });
-    const lines = rows.map((r) => `<span>第 ${r.from === r.to ? r.from : `${r.from}–${r.to}`} 次：${r.fail ? '失败' : r.text}</span>`);
-    const tail = run.stop && steps.length < run.n ? `<em class="runstop">${run.stop.msg}，其余 ${run.n - steps.length} 次未施（机动力未扣）</em>` : '';
+    const lines = rows.map((r) => `<span>${t('war.run_row', { n: r.from === r.to ? r.from : `${r.from}–${r.to}`, text: r.fail ? t('war.run_failed') : r.text })}</span>`);
+    const tail = run.stop && steps.length < run.n ? `<em class="runstop">${t('war.run_stop', { why: run.stop.msg, n: run.n - steps.length })}</em>` : '';
     const extra = ROW * (lines.length + (tail ? 1 : 0) - 1);
     const told = ui.stratResult?.(`${name0} ×${steps.length}`, `<span class="runrows${lines.length > 6 ? ' many' : ''}">${lines.join('')}</span>${tail}`, u.id, hit ? 'joy' : 'grief', { extra });
-    const v = t && views.get(t);
+    const v = tg && views.get(tg);
     if (v && hit) { const at = v.g.position.clone(); at.y += 0.8; STRATEGY_FX[STRAT_FX[id]](scene, at); audio.sfx('sfx-clash'); }
     const struck = [...new Set(steps.flatMap((s) => (s.hit ? s.hits.map((h) => h.u) : [])))];
     for (const x of struck) recoil(x, u);
     // Each one's losses over the whole run, one number a kind: 兵 bare, 体 and 米 named.
     const sum = new Map();
     for (const s of steps) for (const h of s.hits) { const m = sum.get(h.u) ?? { hp: 0, rice: 0, soldiers: 0 }; m.hp -= h.hp ?? 0; m.rice -= h.rice ?? 0; m.soldiers -= h.soldiers ?? 0; sum.set(h.u, m); }
-    for (const [x, m] of sum) { const l = [m.hp && `体−${m.hp}`, m.rice && `米−${m.rice}`, m.soldiers && `−${m.soldiers}`].filter(Boolean); if (l.length) lossNum(x, 0, { text: l.join('　'), hold: 1600 }); }
-    steps.forEach((s, i) => { if (i) ui.log(cast); for (const l of s.lines) ui.log(`　${l}`); });
+    for (const [x, m] of sum) { const l = [m.hp && t('war.lost_hp', { n: m.hp }), m.rice && t('war.lost_rice', { n: m.rice }), m.soldiers && `−${m.soldiers}`].filter(Boolean); if (l.length) lossNum(x, 0, { text: l.join(t('war.gap')), hold: 1600 }); }
+    steps.forEach((s, i) => { if (i) ui.log(cast); for (const l of s.lines) ui.log(t('war.indent', { line: l })); });
     for (const x of struck) if (views.get(x)) wv.tag(x);
     if (hit) for (const [x, vw] of views) if (!x.gone && vw.g.parent && x.stop > 0) wv.tag(x);
-    if (id === 8 && t && steps.some((s) => s.hit) && views.get(t)) { drop(views.get(t).g); views.delete(t); addUnit(t); }
+    if (id === 8 && tg && steps.some((s) => s.hit) && views.get(tg)) { drop(views.get(tg).g); views.delete(tg); addUnit(tg); }
     await told;
     await new Promise((r) => setTimeout(r, Math.max(0, paced(ORIGINAL.strategy - ORIGINAL.strategyCast + extra) - (performance.now() - t0))));
     removeGone();
     await tellLevelUps();
   }
-  async function playStrategy(u, t, id, res) {
-    if (res.steps) return playRun(u, t, id, res);
+  async function playStrategy(u, tg, id, res) {
+    if (res.steps) return playRun(u, tg, id, res);
     const name0 = STRATS[id].name;
-    ui.log(`${name(u.id)} 施展<strong>${name0}</strong>${t ? `→${name(t.id)}` : ''}`);
+    ui.log(tg ? t('war.cast_on', { who: name(u.id), strat: name0, target: name(tg.id) }) : t('war.cast', { who: name(u.id), strat: name0 }));
     const cue = () => { if (!audio.cue(STRAT_CUE[id])) audio.sfx('sfx-horn'); }; // its phrase, then the war theme from the top (T13)
     // The player has just picked the target on the view he has and keeps it; an enemy's 计略 is shown to him (devblog #96, 2026-11-03).
-    if (u.side !== human) focusOn(t || u);
+    if (u.side !== human) focusOn(tg || u);
     // The original's beats (src/pace.js): the cast animation names the 计略 and plays its phrase, then a window
     // tells what it did while the effect lands on the board, then the board has the rest of the 3.48 s. Without
     // the picture (演出 off) a banner stands in for the cast.
-    const shown = await playVignette({ scene: STRAT_SCENE[id], caption: `${name(u.id)}的${name0}……`, audio, duration: paced(ORIGINAL.strategyShow), onShow: cue, part: res.hit ? undefined : 'attempt' }); // a 计略 that fails stops short of the outcome
+    const shown = await playVignette({ scene: STRAT_SCENE[id], caption: t('war.cast_caption', { who: name(u.id), strat: name0 }), audio, duration: paced(ORIGINAL.strategyShow), onShow: cue, part: res.hit ? undefined : 'attempt' }); // a 计略 that fails stops short of the outcome
     if (!shown) { cue(); await ui.stratBanner?.(name0); }
     const t0 = performance.now(); // the window and the board keep the original's time after the show, however long it ran
     // The face the original's window wears (bank 12 $AACD / $AAE5, bank 13 $C0B6 / $C0C0): the player's caster, 喜 when
     // it works and 忧 when it fails; an enemy's 计略 is told by the one it was aimed at, the other way round.
-    const mine = u.side === human, who = mine ? u.id : t?.id ?? res.hits?.[0]?.u.id ?? null;
-    const told = ui.stratResult?.(name0, res.hit ? res.lines.join('<br>') : mine ? '计略失败了，非常抱歉。' : `${name0}失败了。`, who, res.hit === mine ? 'joy' : 'grief');
-    const v = t && views.get(t);
+    const mine = u.side === human, who = mine ? u.id : tg?.id ?? res.hits?.[0]?.u.id ?? null;
+    const told = ui.stratResult?.(name0, res.hit ? res.lines.join('<br>') : mine ? t('war.strat_failed_mine') : t('war.strat_failed', { strat: name0 }), who, res.hit === mine ? 'joy' : 'grief');
+    const v = tg && views.get(tg);
     if (v && res.hit) {
       const at = v.g.position.clone(); at.y += 0.8;
       STRATEGY_FX[STRAT_FX[id]](scene, at);
@@ -288,12 +289,12 @@ export function makePlay(wv) {
     if (res.hit) for (const h of res.hits) recoil(h.u, u);
     // What each one lost rises over him, one line a unit (落石 takes 体力 and soldiers at once): 兵 bare, 体 and 米 named.
     const lost = new Map();
-    for (const h of res.hits) if (h.hp || h.rice || h.soldiers) lost.set(h.u, [...(lost.get(h.u) ?? []), h.hp ? `体−${-h.hp}` : h.rice ? `米−${-h.rice}` : `−${-h.soldiers}`]);
-    for (const [v, l] of lost) lossNum(v, 0, { text: l.join('　'), hold: 1600 });
-    for (const l of res.lines) ui.log(`　${l}`);
+    for (const h of res.hits) if (h.hp || h.rice || h.soldiers) lost.set(h.u, [...(lost.get(h.u) ?? []), h.hp ? t('war.lost_hp', { n: -h.hp }) : h.rice ? t('war.lost_rice', { n: -h.rice }) : `−${-h.soldiers}`]);
+    for (const [v, l] of lost) lossNum(v, 0, { text: l.join(t('war.gap')), hold: 1600 });
+    for (const l of res.lines) ui.log(t('war.indent', { line: l }));
     for (const h of res.hits) if (views.get(h.u)) wv.tag(h.u);
     if (res.hit) for (const [x, vw] of views) if (!x.gone && vw.g.parent && x.stop > 0) wv.tag(x); // 虚兵 / 连环 hold with no loss to report: their tags say so now
-    if (id === 8 && res.hit && t) { drop(views.get(t).g); views.delete(t); addUnit(t); }
+    if (id === 8 && res.hit && tg) { drop(views.get(tg).g); views.delete(tg); addUnit(tg); }
     await told;
     await new Promise((r) => setTimeout(r, Math.max(0, paced(ORIGINAL.strategy - ORIGINAL.strategyCast) - (performance.now() - t0))));
     removeGone();
@@ -305,7 +306,7 @@ export function makePlay(wv) {
   // The 退却 and the village's shop and clinic cost nothing, but at 0 the original gives no chance for them either.
   function check() {
     if (field.over) { if (wv.done) { const d = wv.done; wv.done = null; clearMarks(); setTimeout(() => d(field.over), 900); } return; }
-    if (human && field.turn === human && field.pool[human] <= 0 && wv.endHuman && !st.busy) { ui.log('机动力用尽，本日行动结束'); endTurn(); }
+    if (human && field.turn === human && field.pool[human] <= 0 && wv.endHuman && !st.busy) { ui.log(t('war.pool_spent')); endTurn(); }
   }
 
   // The AI takes its turn one cell at a time, unit after unit (the original dispatcher, 10 frames a cell).
@@ -317,7 +318,7 @@ export function makePlay(wv) {
   // out at once, so the event lands as the unit arrives. Anything else (an attack, a 计略, a retreat) first
   // plays the march so far, then itself.
   async function aiSide(s) {
-    ui.log(`—— 第${field.day}日 ${sideLabel(s)}行动 ——`);
+    ui.log(t('war.day_turn', { day: field.day, side: sideLabel(s) }));
     const march = new Map(); let steps = 0; // u → { path, first, last } (step indices in the run)
     const flush = async () => {
       if (!march.size) return;
@@ -335,14 +336,14 @@ export function makePlay(wv) {
         if (!field.lastAmbush && !field.over) continue;
         await flush();
         const amb = field.lastAmbush;
-        if (amb) { ui.log(`<em>${name(act.u.id)}中了${name(amb.by.id)}的十面埋伏！损兵 ${amb.damage}</em>`); audio.sfx('sfx-clash'); STRATEGY_FX.encircle(scene, views.get(act.u).g.position.clone().setY(1)); wv.tag(act.u); field.lastAmbush = null; await ui.stratResult?.('十面埋伏', `伏兵发动奇袭，敌兵减少了 ${amb.damage} 人。`, amb.by.id, 'joy'); await tellLevelUps(); }
+        if (amb) { ui.log(t('war.ambush_caught', { who: name(act.u.id), by: name(amb.by.id), strat: STRATS[11].name, n: amb.damage })); audio.sfx('sfx-clash'); STRATEGY_FX.encircle(scene, views.get(act.u).g.position.clone().setY(1)); wv.tag(act.u); field.lastAmbush = null; await ui.stratResult?.(STRATS[11].name, t('war.ambush_sprung', { n: amb.damage }), amb.by.id, 'joy'); await tellLevelUps(); }
       }
       else {
         await flush();
         if (act.type === 'attack') { focusOn(act.a); await playAttack(act.a, act.d, act.res); }
-        else if (act.type === 'retreat') { ui.log(`${name(act.u.id)} 退往${cityName(act.city)}`); removeGone(); }
+        else if (act.type === 'retreat') { ui.log(t('war.retreat', { who: name(act.u.id), city: cityName(act.city) })); removeGone(); }
         else if (act.type === 'strategy') await playStrategy(act.u, act.t, act.id, act.res);
-        else if (act.type === 'mission') { ui.log(`${name(act.u.id)} 进村${act.kind === 'rice' ? '买米' : '求医'}：${act.log.join('，') || '金不足'}`); wv.tag(act.u); }
+        else if (act.type === 'mission') { ui.log(t(act.kind === 'rice' ? 'war.ai_rice' : 'war.ai_clinic', { who: name(act.u.id), what: act.log.join(t('war.clause_sep')) || t('war.no_gold') })); wv.tag(act.u); }
       }
       hud();
       if (field.over) break;
@@ -362,7 +363,7 @@ export function makePlay(wv) {
     }
     while (!field.over) {
       if (field.turn === human) {
-        ui.log(`—— 第${field.day}日 ${sideLabel(human)}行动 ——`); // silent, as in the original (D43: no war-start phrase each day)
+        ui.log(t('war.day_turn', { day: field.day, side: sideLabel(human) })); // silent, as in the original (D43: no war-start phrase each day)
         // The camera turns to the commander but no one is selected: with him selected, a click that missed another
         // general landed on an empty cell in his reach and marched him off (player feedback, 2026-11-03).
         const first = field.side(human).find((u) => u.commander) || field.side(human)[0];

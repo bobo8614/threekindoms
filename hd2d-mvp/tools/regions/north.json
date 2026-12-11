@@ -1,7 +1,6 @@
 {
   "name": "north",
-  "title": "北方（蒙古高原南缘、大兴安岭）",
-  "note": "The strip north of the original board (docs/战略地图日本地块_方案_2026-11-17.md): lon 97.5–125, lat 43–46, loaded with japan so the table stays one rectangle. Dry country and uplands follow the original's own (src/china.js aridity, plateaus). Coast and rivers from Natural Earth 10m (public domain); the rivers that run on south into the original are left out (it has none there).",
+  "note": "The strip north of the original board (the Japan-block plan of 2026-11-17): lon 97.5–125, lat 43–46, loaded with japan so the table stays one rectangle. Dry country and uplands follow the original's own (src/china.js aridity, plateaus). Coast and rivers from Natural Earth 10m (public domain); the rivers that run on south into the original are left out (it has none there).",
   "box": [
     97.5,
     125.0,
@@ -22,19 +21,19 @@
   "rivers": [
     {
       "source": "Di’er Songhua",
-      "name": "第二松花江",
+      "key": "second_songhua_river",
       "w": 0.05
     },
     {
       "source": "Songhua",
-      "name": "松花江",
+      "key": "songhua_river",
       "w": 0.06
     }
   ],
   "lakes": [],
   "ranges": [
     {
-      "name": "大兴安岭",
+      "key": "greater_khingan",
       "h": 0.7,
       "r": 0.45,
       "pts": [
@@ -57,7 +56,7 @@
       ]
     },
     {
-      "name": "戈壁阿尔泰",
+      "key": "gobi_altai",
       "h": 0.55,
       "r": 0.4,
       "pts": [

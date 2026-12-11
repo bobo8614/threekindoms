@@ -4,7 +4,7 @@
 //   node hd2d-mvp/tools/sprite_prompts.mjs --stars        → prints the ids that get a sprite
 // Officer look comes from portrait_prompts.mjs so sprite and portrait agree.
 import { fileURLToPath } from 'node:url';
-import { ICONIC, accent, weaponRule, officer } from './portrait_prompts.mjs';
+import { ICONIC, accent, weaponRule, officer, officerName } from './portrait_prompts.mjs';
 import { readFileSync } from 'node:fs';
 import { heroine, feminize } from './heroine_prompts.mjs';
 import { genericOf, GENERIC_WEAPON } from './duel_frame_prompts.mjs';
@@ -28,9 +28,10 @@ const SEAT = {
 };
 
 export function spritePrompt(o) {
-  const look = o.look || ICONIC[o.name] || `${o.name} (Romance of the Three Kingdoms officer), canonical look from the novel and opera tradition`;
+  const name = officerName(o);
+  const look = o.look || ICONIC[name] || `${name} (Romance of the Three Kingdoms officer), canonical look from the novel and opera tradition`;
   const sage = o.int - o.war >= 15;
-  const ride = SEAT[o.name] || `riding ${MOUNT[o.name] || o.mount || (sage ? 'a calm well-groomed horse' : 'an armoured warhorse with barding in his accent colour')}`;
+  const ride = SEAT[name] || `riding ${MOUNT[name] || o.mount || (sage ? 'a calm well-groomed horse' : 'an armoured warhorse with barding in his accent colour')}`;
   const pose = sage
     ? 'upright and composed in the saddle, holding his fan, scroll or sword of office, no heavy armour unless his description has it'
     : 'leaning forward in a battle-ready charge, weapon held ready along the horse\'s flank';

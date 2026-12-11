@@ -8,8 +8,9 @@ import { litSprite, shadowCaster, sunYaw, silhouetteNormals } from '../sprite3d.
 import { xraySprite } from '../seethrough.js';
 import { name, maxHp } from '../core/game.js';
 import { genericArt } from '../core/pack.js';
-import { markFigure, tween } from './shared.js';
+import { markFigure, tween, holdName, nameMark } from './shared.js';
 import { labelK } from '../labelsize.js';
+import { t } from '../core/i18n.js';
 
 export function makeUnits(wv) {
   const { field, human, sprites, scene, camera, sun, wx, wz, topY, r, vsigns, LANDMARK_KEEP } = wv;
@@ -124,9 +125,9 @@ export function makeUnits(wv) {
     v.heading.normalize();
   }
   // 奇门遁甲's day count under the name; with 诸葛亮 off the field the stones no longer take soldiers, and it says so.
-  const qimenNote = (u) => (field.kongmingOn() ? `奇门 ${u.qimen}日` : '困·孔明不在');
+  const qimenNote = (u) => (field.kongmingOn() ? t('war.qimen_days', { n: u.qimen }) : t('war.qimen_idle'));
   // 虚兵 / 连环 hold a general in place for days (feedback F10a, 2026-11-02): his tag says which and for how long, as 奇门 does.
-  function holdNote(u) { return u.stop > 0 ? `${u.stopBy ?? '受困'} ${u.stop}日` : null; } // hoisted: tags are drawn before this line runs
+  function holdNote(u) { return u.stop > 0 ? t('war.hold_days', { why: holdName(u), n: u.stop }) : null; } // hoisted: tags are drawn before this line runs
   // The stone ring at the trapped one's feet: dashed stones, turning slowly while 诸葛亮 holds the array, still after.
   const QIMEN_RING = canvasTex(128, 128, (g) => {
     g.strokeStyle = '#fff'; g.lineWidth = 9; g.lineCap = 'round'; g.setLineDash([13, 9]);
@@ -137,7 +138,7 @@ export function makeUnits(wv) {
   function tag(u) {
     const o = field.O(u.id), v = views.get(u);
     const keep = [...v.el.querySelectorAll('.lossnum')];
-    v.el.innerHTML = `<b>${u.commander ? '★' : ''}${name(u.id)}</b>${u.qimen > 0 ? `<em class="st qimen">${qimenNote(u)}</em>` : ''}${holdNote(u) ? `<em class="st hold">${holdNote(u)}</em>` : ''}<i style="--w:${Math.min(100, Math.max(0, o.soldiers / 10))}%"></i><u style="--w:${Math.max(0, Math.min(100, (o.hp / Math.max(1, maxHp(o, u.id))) * 100))}%"></u><span>兵${o.soldiers}　体${o.hp}</span><s></s>`;
+    v.el.innerHTML = `<b>${u.commander ? '★' : ''}${name(u.id)}</b>${u.qimen > 0 ? `<em class="st qimen">${qimenNote(u)}</em>` : ''}${holdNote(u) ? `<em class="st hold">${holdNote(u)}</em>` : ''}<i style="--w:${Math.min(100, Math.max(0, o.soldiers / 10))}%"></i><u style="--w:${Math.max(0, Math.min(100, (o.hp / Math.max(1, maxHp(o, u.id))) * 100))}%"></u><span>${t('war.tag_stats', { troops: o.soldiers, hp: o.hp })}</span><s></s>`;
     v.el.append(...keep);
     v.leader = v.el.querySelector(':scope > s'); v.leaderOn = undefined; // the new <s> starts hidden by CSS
     if (u.qimen > 0 && !v.qring) {
@@ -286,8 +287,9 @@ export function makeUnits(wv) {
     g.beginPath(); g.arc(96, 96, 90, 0, Math.PI * 2); g.fillStyle = u.commander ? '#f2c14e' : '#f4efe2'; g.fill(); // rim
     const body = g.createRadialGradient(80, 70, 8, 96, 96, 80); body.addColorStop(0, hi); body.addColorStop(1, side);
     g.beginPath(); g.arc(96, 96, 78, 0, Math.PI * 2); g.fillStyle = body; g.fill();
-    g.font = '700 104px "PingFang SC", "Songti SC", "Noto Serif CJK SC", serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const glyph = [...name(u.id)][0] ?? '?';
+    const glyph = nameMark(name(u.id)), face = '"PingFang SC", "Songti SC", "Noto Serif CJK SC", serif';
+    g.font = `700 104px ${face}`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const wide = g.measureText(glyph).width; if (wide > 132) g.font = `700 ${Math.floor((104 * 132) / wide)}px ${face}`; // two initials (English) shrink to fit the disc
     g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = 'rgba(10,12,24,0.85)'; g.strokeText(glyph, 96, 102); g.fillStyle = '#fff'; g.fillText(glyph, 96, 102);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
     const m = new THREE.Mesh(roundelGeo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, fog: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));

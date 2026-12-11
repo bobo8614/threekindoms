@@ -1,1 +1,9 @@
-{ "id": "test-region", "name": "测试地块", "version": "1.0.0", "author": "tests", "game": 1, "regions": ["east"] }
+{
+  "id": "test-region",
+  "version": "1.0.0",
+  "author": "tests",
+  "game": 2,
+  "regions": [
+    "east"
+  ]
+}

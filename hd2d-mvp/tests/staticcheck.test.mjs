@@ -1,13 +1,13 @@
 // tools/static_check.mjs: passes on the current tree and catches a cycle, a core -> rendering import, a stale
-// allowlist entry, and a dead build / mirror hook. Pure Node, no browser.
+// allowlist entry, and a dead desktop build hook. Pure Node, no browser.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { brokenImports, checkImports, checkMirror, checkTemplateHp, checkWebp, readModules } from '../tools/static_check.mjs';
+import { brokenImports, checkImports, checkTemplateHp, checkWebp, readModules } from '../tools/static_check.mjs';
 
 const MVP = fileURLToPath(new URL('..', import.meta.url));
 const tree = (spec) => {
@@ -57,21 +57,15 @@ test('core importing three, a bare package or anything outside core/ is caught',
   assert.deepEqual(checkImports(files, new Map(), new Map(errs.map((e) => [e.replace(/^core import: /, '').split(' (')[0], 'x']))), []);
 });
 
-test('a dead WEBP or public.json hook is caught', () => {
-  assert.deepEqual(checkWebp(MVP), []); assert.deepEqual(checkMirror(MVP), []);
-  const root = mkdtempSync(join(tmpdir(), 'static-check-mvp-')), mvp = join(root, 'hd2d-mvp');
+test('a dead WEBP hook is caught', () => {
+  assert.deepEqual(checkWebp(MVP), []);
+  const mvp = tree({
+    'src/app.js': 'const a = 1;',
+    'desktop/build-app.mjs': "const WEBP = [{ dir: 'd', ref: ['assets/${k}.png', 'assets/${k}.webp'], in: 'src/app.js' }];\n",
+  });
   try {
-    mkdirSync(join(mvp, 'desktop'), { recursive: true }); mkdirSync(join(mvp, 'src'), { recursive: true });
-    mkdirSync(join(mvp, 'tools/opensource'), { recursive: true });
-    cpSync(join(MVP, 'tools/opensource/manifest.txt'), join(mvp, 'tools/opensource/manifest.txt'));
-    writeFileSync(join(mvp, 'src/app.js'), 'const a = 1;');
-    writeFileSync(join(mvp, 'desktop/build-app.mjs'), "const WEBP = [{ dir: 'd', ref: ['assets/${k}.png', 'assets/${k}.webp'], in: 'src/app.js' }];\n");
     assert.match(checkWebp(mvp)[0], /no longer contains/);
-    writeFileSync(join(mvp, 'tools/opensource/public.json'), JSON.stringify({ rename: [{ file: 'hd2d-mvp/src/app.js', from: 'nope', to: 'x' }, { file: 'hd2d-mvp/src/gone.js', from: 'a', to: 'b' }] }));
-    const errs = checkMirror(mvp, root);
-    assert.equal(errs.length, 2, errs.join('\n'));
-    assert.match(errs[0], /"nope" not found/); assert.match(errs[1], /gone\.js is not in the export/);
-  } finally { rmSync(root, { recursive: true, force: true }); }
+  } finally { rmSync(mvp, { recursive: true, force: true }); }
 });
 
 test('a template 体力 read outside core/game.js is caught; current 体力, comments and game.js itself are not', () => {

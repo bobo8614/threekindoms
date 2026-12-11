@@ -23,6 +23,14 @@
 /* 繁體 (系统 → 文字, src/lang.js): Ma Shan Zheng has no 繁體 glyphs (選擇、劉備 fell back to the serif mid-word), so the brush
    lettering is LXGW WenKai TC, a 楷書 face that has them all; canvas text follows in lang.js. */
 :root:lang(zh-Hant) { --brush: "LXGW WenKai TC", "Noto Serif SC", serif; }
+/* English (系统 → 文字, ?lang=en; src/lang.js sets <html lang="en">): Ma Shan Zheng is Chinese calligraphy, so the brush headings
+   take the serif at a heavier weight, and the wide letter-spacing made for two to four characters closes up (an English heading
+   spaced like 武将 overflowed its panel). The title's lettering stays the painted 三国志 (src/titlescreen.js). */
+:root:lang(en) { --brush: "Noto Serif SC", "Songti SC", serif; }
+:lang(en) :is(.logo, .setup h2, .level .lv-name, .ruler b, .citypanel header h2, .mappick h4, .modal h3, .msg h4, .banner span, .result h2, .unitpanel h3,
+  #cine .nm b, .help h4, .deploybtn b, .tq-vs-side b, .tq-formation h2, .tq-formation .tq-deploy, .tq-form b, .tq-name, .tq-round b, .tq-kind, .tq-dcard b,
+  .tq-result h2, .tq-res b, .ocard-name, .actpanel .ap-head > b, .end-result h2, .end-heading, .end-card h3, .end-credits h2, .end-fall h2, .topbar .date, .warbar .day) { letter-spacing: .02em; font-weight: 600; }
+:lang(en) :is(#cine .vsmark, .tq-duel-vs) { letter-spacing: .04em; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0c0907; color: var(--ink); font: 16px/1.55 var(--serif); }
@@ -93,6 +101,8 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
   text-shadow: 0 0 1px #000, 2px 2px 0 #1a0402, -1px -1px 0 #1a0402, 1px -1px 0 #1a0402, -1px 1px 0 #1a0402, 0 4px 12px #000;
   clip-path: inset(0 100% 0 0); transition: clip-path .7s cubic-bezier(.3,.6,.3,1); }
 .tt.sub-on .tt-sub { clip-path: inset(0 0 0 0); }
+:lang(en) .tt-sub { letter-spacing: .04em; } /* the Latin line under the painted 三国志 (titlescreen.js) is longer than the Chinese subtitle */
+:lang(en) :is(.tt-press, .boot-press) { letter-spacing: 3px; }
 /* The band opens from its centre line once the two blue rules have run out to the edges. */
 .tt-band { position: absolute; left: 0; right: 0; top: var(--band-top); height: var(--band-h); z-index: 1; }
 .tt-band::before, .tt-band::after { content: ''; position: absolute; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, #0000, #46b4ff 12%, #9ad8ff 50%, #46b4ff 88%, #0000); box-shadow: 0 0 10px #46b4ff88;
@@ -145,6 +155,7 @@ body.season-turning { transition: --panel 2.5s, --lacquer 2.5s, --lacquer-95 2.5
 .setup { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 56px 16px 0; overflow-y: auto; overscroll-behavior: contain; background: radial-gradient(ellipse at center, #000a, #000e); }
 /* Centre when it fits, scroll from the top when it does not (auto margins never push content off-screen). */
 .setup > :first-child { margin-top: auto; }
+.setup-start { letter-spacing: 8px; } /* 开 始 (app.js setup) */
 .setup-foot { position: sticky; bottom: 0; margin-bottom: auto; display: flex; gap: 10px; justify-content: center; width: 100%; padding: 14px 0 18px; background: linear-gradient(transparent, #000c 40%); }
 /* A window under 880 high (1280×800, 1366×768, 1280×720) closes up the spacing first, then the ruler cards shrink (below). */
 @media (max-height: 880px) {
@@ -584,9 +595,9 @@ body.cine .warmini, body.cine .waredges, body.cine .warroster, body.scenic .warm
 .gtag { padding: 1px 7px 2px; font-size: calc(13px * var(--label-k, 1)); font-weight: 600; letter-spacing: 1px; color: #f8eed6; text-shadow: 0 1px 2px #000; background: #0c0905d6; border: 2px solid #c4a060; border-radius: 3px; white-space: nowrap; pointer-events: none; }
 .gcost { padding: 0 5px 1px; font-size: calc(12px * var(--label-k, 1)); font-weight: 600; color: #f8eed6; text-shadow: 0 1px 2px #000; background: #0c0905c8; border: 1px solid #c4a060; border-radius: 3px; opacity: .92; } /* what stepping onto a cell of the reach costs (T, src/war/pick.js) */
 .wardock .threatbtn { padding: 5px 9px; font-weight: 700; } .wardock .threatbtn[aria-pressed="true"] { color: #ffb0a0; border-color: #ff6a4c; }
-.gtag[data-terrain="林"] { border-color: #5fae4a; } .gtag[data-terrain="沙地"] { border-color: #d8b46a; } .gtag[data-terrain="平地"] { border-color: #b8d878; }
-.gtag[data-terrain="河"] { border-color: #5aa8e8; } .gtag[data-terrain="山"] { border-color: #b08860; } .gtag[data-terrain="城"] { border-color: #b8b0c0; }
-.gtag[data-terrain^="村落"] { border-color: #e8a040; }
+.gtag[data-terrain="forest"] { border-color: #5fae4a; } .gtag[data-terrain="sand_ground"] { border-color: #d8b46a; } .gtag[data-terrain="plain_ground"] { border-color: #b8d878; }
+.gtag[data-terrain="river"] { border-color: #5aa8e8; } .gtag[data-terrain="mountain"] { border-color: #b08860; } .gtag[data-terrain="castle"] { border-color: #b8b0c0; }
+.gtag[data-terrain="village"] { border-color: #e8a040; }
 /* The villages' signs: a small wooden plaque with nail heads and a post, hung over the roof (war-3d Task 9). */
 .vtag { position: relative; box-sizing: border-box; min-width: 26px; padding: 1px 5px 2px; text-align: center; font-size: calc(16px * var(--label-k, 1)); font-weight: 700; line-height: 1.15; color: #f6e2b0; text-shadow: 0 1px 1px #2a1606;
   background: repeating-linear-gradient(176deg, #0000 0 3px, #2a16062e 3px 4px), linear-gradient(180deg, #8c6234, #6a4521 60%, #5a3a1a);
@@ -935,6 +946,8 @@ body.h-tq #ui-top.h-shade { z-index: 15; }
 .tk.gen .sb::before { content: '将'; color: #ffe08a; background: #0c0a08; box-shadow: inset 0 0 0 1px #e9c46a, 0 0 0 1.5px var(--kc), 0 1px 3px rgba(0,0,0,.7); }
 /* 繁體 (系统 → 文字, src/lang.js): the drawn letters too; tests/zhhant.test.mjs checks every ::before / ::after text. */
 :lang(zh-Hant) .tk.cav .sb::before { content: '騎'; } :lang(zh-Hant) .tk.gen .sb::before { content: '將'; }
+/* English: the troop types' initials (infantry, archers, cavalry; G the general). */
+:lang(en) .tk.inf .sb::before { content: 'I'; } :lang(en) .tk.arc .sb::before { content: 'A'; } :lang(en) .tk.cav .sb::before { content: 'C'; } :lang(en) .tk.gen .sb::before { content: 'G'; }
 .tk.gen .sb u { position: absolute; top: -2px; bottom: -2px; left: var(--gate); width: 2px; background: #ffe08a; box-shadow: 0 0 3px #ffd060; }
 .tk.gen .sb::after { content: attr(data-n); position: absolute; left: calc(100% + 4px); top: 50%; transform: translateY(-50%); padding: 0 3px; border-radius: 3px; white-space: nowrap; font: 700 12px/15px var(--serif); color: #fff3d6; background: #0c0a08; text-shadow: none; }
 .tk.gen .sb.low { background: linear-gradient(90deg, #ffd34d var(--w), #17120c var(--w)); animation: tq-low .9s ease-in-out infinite alternate; }
@@ -971,6 +984,9 @@ body.h-tq #ui-top.h-shade { z-index: 15; }
   .rulers { grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; } body:not(.phone) .rulers { flex: none; min-height: 0; } .ruler { height: 200px; } .ruler img { height: 145px; }
 }
 @media (max-width: 1100px) { body[data-screen="strategy"] .topbar { max-width: calc(100% - 120px); } }
+/* A bar whose line would reach the 系统 button or the left edge (English, up to about 1500 wide) starts at the left, keeps short
+   of the button and wraps when it must (app.js fitTopbar measures it and sets --bar-room). */
+body[data-screen="strategy"] .topbar.wrap { left: 12px; transform: none; max-width: var(--bar-room, calc(100% - 120px)); flex-wrap: wrap; gap: 4px 14px; }
 /* Just above that breakpoint the one-row bar, with its three view buttons, would reach the 系统 button: it closes up instead. */
 @media (min-width: 1101px) and (max-width: 1200px) {
   body[data-screen="strategy"] .topbar { gap: 11px; padding: 6px 12px; }
@@ -1341,6 +1357,7 @@ body[data-input=pad] [data-pad~="y-hold"] kbd { padding-right: 7px; border: 2px 
   background: radial-gradient(circle at 50% 35%, #4a3a26, #1a120c) padding-box, conic-gradient(#ffd890 calc(var(--hold, 0) * 360deg), #ffe2a040 0) border-box; }
 body[data-input=pad] [data-pad~="y-hold"] kbd::after { content: '长按'; font: 11px/1 var(--serif); color: var(--dim); }
 :lang(zh-Hant) body[data-input=pad] [data-pad~="y-hold"] kbd::after { content: '長按'; }
+:lang(en) body[data-input=pad] [data-pad~="y-hold"] kbd::after { content: 'Hold'; }
 kbd[data-glyph="dpad"] { --gi: var(--gi-dpad); --gw: var(--gw-dpad); } kbd[data-glyph="lstick"] { --gi: var(--gi-lstick); --gw: var(--gw-lstick); }
 kbd[data-glyph="rstick"] { --gi: var(--gi-rstick); --gw: var(--gw-rstick); }
 /* Text naming buttons (the help's 手柄 paragraph, a toast, a hint; app.js padText / padKbd) shows them whatever the input in use:
@@ -1423,6 +1440,7 @@ body[data-glyph-art][data-input=pad] .ctl-tabs::before { --gi: var(--gi-lb); --g
 .modal p.batchnote { margin: 8px 0 0; color: var(--dim); font-size: 13px; } .modal p.batchnote:empty { display: none; }
 .modal em.runout { display: block; margin-top: 6px; font-style: normal; color: var(--bad); font-size: 14px; }
 .lasttag::before { content: '上次'; } /* drawn, not text: a command's or a general's own text stays his name */
+:lang(en) .lasttag::before { content: 'Last'; }
 kbd.keycap::before { content: attr(data-label); } /* a key named beside a command without becoming part of its text */
 .otable tbody tr:focus-visible { background: #ffd89018; box-shadow: inset 3px 0 0 #ffd890; } /* the row the keys are on (the officer of last time, to begin with) reads at a glance */
 
@@ -1433,7 +1451,7 @@ kbd.keycap::before { content: attr(data-label); } /* a key named beside a comman
 .pad-pages .pad-page-tabs .btn { padding: 3px 6px; font-size: 13px; }
 .pad-page-tabs [aria-selected=true] { border-color: var(--gold); color: var(--gold); }
 .pad-pages .sysmenu-group { margin: 0; border: 0; padding: 0; }
-.pad-pages .sysmenu-group[data-tab=常用] { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.pad-pages .sysmenu-group[data-tab=common] { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 .pad-pages > .hint { margin: 0; }
 body[data-input=pad] .otree summary:focus { outline: 2px solid var(--gold); outline-offset: -2px; }
 .modal.h-otree { display: flex; flex-direction: column; }
@@ -1460,7 +1478,7 @@ body.picking .record-hints { opacity: .55; }
 }
 
 /* 更新 (src/app.js updateDialog) */
-.modal[aria-label="更新"] { width: min(520px, 94vw); }
+.modal[data-modal=update] { width: min(520px, 94vw); }
 .update-now { font-size: 13px; color: var(--dim); margin: -4px 0 10px; }
 .update-body { min-height: 96px; }
 .update-body p { margin: 6px 0; line-height: 1.6; }
@@ -1480,9 +1498,68 @@ body.picking .record-hints { opacity: .55; }
 .update-revert-btn { font-size: 13px; padding: 4px 10px; }
 
 /* 立绘 (src/app.js artDialog): the set in use, the two sets side by side, and the 旧版立绘包's import */
-.modal[aria-label="立绘"] { width: min(560px, 94vw); }
+.modal[data-modal=art] { width: min(560px, 94vw); }
 .art-pick { display: flex; gap: 8px; margin: 0 0 6px; }
 .art-pick .btn { flex: 1; }
 .art-body { min-height: 0; }
-.modal[aria-label="立绘"] .foot { flex-wrap: wrap; }
-.modal[aria-label="立绘"] .foot .art-remove { margin-right: auto; }
+.modal[data-modal=art] .foot { flex-wrap: wrap; }
+.modal[data-modal=art] .foot .art-remove { margin-right: auto; }
+
+/* ---------- English (?lang=en, 系统 → 文字): the layout made for two to four Chinese characters, fitted to English ---------- */
+/* Noto Serif SC sets ‘ ’ “ ” … × ÷ a full em wide, as Chinese punctuation (an apostrophe stood alone in Chang’an, a CSS
+   ellipsis was three dots at mid-height). English takes these few from a Latin serif face on the system, where there is one;
+   the English tables keep to ' " ... besides, as canvas text reads the SC face. */
+@font-face { font-family: "EN Punct"; font-weight: 100 500; unicode-range: U+00D7, U+00F7, U+2018-201F, U+2026;
+  src: local("Georgia"), local("Times New Roman"), local("TimesNewRomanPSMT"), local("Noto Serif"), local("NotoSerif-Regular"), local("Liberation Serif"), local("DejaVu Serif"); }
+@font-face { font-family: "EN Punct"; font-weight: 600 900; unicode-range: U+00D7, U+00F7, U+2018-201F, U+2026;
+  src: local("Georgia Bold"), local("Georgia-Bold"), local("Times New Roman Bold"), local("TimesNewRomanPS-BoldMT"), local("Noto Serif Bold"), local("NotoSerif-Bold"), local("Liberation Serif Bold"), local("DejaVu Serif Bold"); }
+:root:lang(en) { --serif: "EN Punct", "Noto Serif SC", "Songti SC", serif; --brush: "EN Punct", "Noto Serif SC", "Songti SC", serif; }
+/* The title's menu: 8px between letters suits 新的征程, not "New campaign". The 开始 button's spacing is an inline style. */
+:lang(en) .tt-menu .btn, :lang(en) .tt-menu.h-n3 > :not(:first-child) { letter-spacing: 1px; }
+:lang(en) .tt-menu .btn small { letter-spacing: .02em; }
+:lang(en) .setup-start { letter-spacing: 1px; }
+/* 选择君主: a ruler's name on one line, his three stats and the city/officer count inside a 150px card; the narrower cards of
+   a window under 1100px (1024x600) take smaller type so the card's foot stays as short as with Chinese. */
+:lang(en) .ruler b { font-size: 21px; }
+:lang(en) .ruler small, :lang(en) .ruler .rstat { font-size: 12.5px; }
+:lang(en) .ruler .rstat { gap: 0 6px; flex-wrap: wrap; } :lang(en) .ruler .rstat em { margin-left: 2px; }
+/* 选择难度 and the switches as high as with Chinese (a 1024x600 window has no height to spare above the rulers): the
+   level's note and its 秘技 on one line each, the switches without letter-spacing. */
+:lang(en) .cheat, :lang(en) .setup-opts .opt { letter-spacing: 0; }
+:lang(en) .level small { font-size: 13px; }
+@media (min-width: 901px) { :lang(en) .level { width: 248px; } }
+@media (max-width: 1100px) {
+  :lang(en) .ruler b { font-size: 19px; }
+  :lang(en) .ruler small, :lang(en) .ruler .rstat { font-size: 12px; }
+  :lang(en) .ruler .meta { padding-left: 8px; padding-right: 8px; }
+}
+/* The command list: a command's name is up to "Sell Treasure" (4.2em held 卖宝), so the list widens a little for its notes. */
+:lang(en) .cmd { grid-template-columns: 6.7em 1fr auto; letter-spacing: 0; }
+:lang(en) body:not(.phone) .dock .acts { width: 384px; }
+/* An officer's row (city panel, pickers): a little air between War / Int / Vir / Loy and their numbers. */
+:lang(en) .off .sub { gap: 0 6px; } :lang(en) .off .sub b { margin-left: 2px; }
+/* The officer card's meters: "Loyalty" and "Virtue" in the label column (40px held 忠诚). */
+:lang(en) .meter { grid-template-columns: 56px 1fr 52px; }
+/* The war map's card: "Tr" / "HP" beside the bars (1.1em held 兵 / 体). */
+:lang(en) .unitpanel .bar { grid-template-columns: 1.6em minmax(0, 1fr) 4.6em; }
+:lang(en) body.flat2d .unitpanel .bar { grid-template-columns: 1.6em minmax(0, 1fr) 4.4em; }
+/* The war bar, one line across a 1280px window: "Battle of Chang'an", "Mobility" and "Troops … Rice … Gold …" are longer
+   than 长安之战 / 机动力 / 兵…米…金…; a window under 1100px wraps it as before. */
+:lang(en) .warbar { gap: 12px; padding: 6px 14px; }
+:lang(en) .warbar .day { font-size: 19px; }
+:lang(en) .warbar .side b { font-size: 16px; }
+/* The 白兵 console in one width: the orders read Adv / Back / Hold / Ring where 进 / 退 / 待 / 围 stood (their ▶ ◀ ■ ◎ go, as
+   on the phone), the tactics run longer, and the rows' titles stand sideways in the console's low rows. */
+:lang(en) body:not(.phone) .tq-orders, :lang(en) body:not(.phone) .tq-side { gap: 8px; }
+:lang(en) body:not(.phone) .tq-row { gap: 4px; }
+:lang(en) body:not(.phone) .tq-kind { font-size: 18px; } :lang(en) body:not(.phone) .tq-all .tq-kind { font-size: 16px; }
+:lang(en) body:not(.phone) .tq-cmd { gap: 3px; padding: 4px 7px; font-size: 14px; letter-spacing: 0; } :lang(en) body:not(.phone) .tq-cmd i { display: none; }
+:lang(en) body:not(.phone) .tq-tac { gap: 5px; padding: 4px 6px 4px 8px; font-size: 14px; letter-spacing: 0; }
+:lang(en) body:not(.phone) .tq-btn { letter-spacing: 0; }
+:lang(en) body:not(.phone) .tq-label { font-size: 10.5px; letter-spacing: 0; padding-right: 6px; }
+/* The war map's stratagem list: a long name ("Tenfold Ambush") puts its cost on the next line instead of past the button. */
+:lang(en) .actpanel .ap-body.strats .btn { display: flex; } :lang(en) .actpanel .ap-body.strats .btn small { margin-left: auto; }
+/* The 单挑 menu: seven commands with their English sub-lines ("Sure hit · 1/3 dmg") in a wider panel. */
+:lang(en) body:not(.phone) .tq-duel-mid { min-width: min(980px, calc(100vw - 32px)); }
+:lang(en) body:not(.phone) .tq-btn.dcmd { min-width: 0; padding: 6px 8px 5px; }
+:lang(en) body:not(.phone) .tq-btn.dcmd small { font-size: 13px; }

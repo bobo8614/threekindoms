@@ -86,7 +86,7 @@ test('without the armed sets the generic officers keep the glaive, with nothing 
 
 // The war map: a generic officer of the player's marches with his glaive, buys a 枪 at the field 武器店 and rides on with it.
 test('on the war map a generic officer marches with his weapon and changes it at the 武器店', async () => {
-  const c = D.cities.find((x) => (D.villages[x.id] || []).some((v) => v.kind === '武器店') && (x.field_shop || []).some((e) => e >= 16 && e < 24 && e !== 22));
+  const c = D.cities.find((x) => (D.villages[x.id] || []).some((v) => v.kind === 'weapon_shop') && (x.field_shop || []).some((e) => e >= 16 && e < 24 && e !== 22));
   const spear = c.field_shop.find((e) => e >= 16 && e < 24 && e !== 22); // 22 狼牙枪 wants 武力 90
   const page = await game.open();
   await page.evaluate(async () => { (await import('./src/pace.js')).setPace(4); (await import('./src/vignette.js')).setVignettes(false); });
@@ -115,7 +115,7 @@ test('on the war map a generic officer marches with his weapon and changes it at
     await page.waitForFunction(() => { const f = window.__game.war.field; return f.turn === f.human && !document.querySelector('.banner, .panel.msg'); }, null, { timeout: 30000 });
   } finally { stop(); }
   const res = await page.evaluate(([id, eq]) => {
-    const { war, g } = window.__game, f = war.field, v = f.villages.find((x) => x.kind === '武器店'), u = f.alive.find((x) => x.id === id);
+    const { war, g } = window.__game, f = war.field, v = f.villages.find((x) => x.kind === 'weapon_shop'), u = f.alive.find((x) => x.id === id);
     const there = f.unitAt(v.x, v.y);
     if (there && there !== u) { const free = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2]].map(([dx, dy]) => [v.x + dx, v.y + dy]).find(([x, y]) => f.inside(x, y) && !f.unitAt(x, y)); [there.x, there.y] = free; }
     [u.x, u.y] = [v.x, v.y]; war.shop(u, eq);

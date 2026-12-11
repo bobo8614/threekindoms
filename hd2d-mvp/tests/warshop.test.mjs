@@ -5,9 +5,10 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { startGame, newCampaign, saveCampaign, resumeCampaign, closeMessages } from './game.mjs';
+import { nameOf } from '../src/core/i18n.js';
 
 const D = JSON.parse(readFileSync(new URL('../data/game-data.json', import.meta.url), 'utf8'));
-const shops = D.cities.filter((c) => (D.villages[c.id] || []).some((v) => v.kind === '武器店'));
+const shops = D.cities.filter((c) => (D.villages[c.id] || []).some((v) => v.kind === 'weapon_shop'));
 
 // One new campaign, played up to the player's first turn, is saved once; each city starts from that record
 // (in a page of its own) instead of replaying the opening and the other factions' turns 21 times.
@@ -21,7 +22,7 @@ after(() => game?.close());
 
 test('every city with a 武器店 cell has a field stock', () => {
   assert.equal(shops.length, 21);
-  for (const c of shops) assert.ok((c.field_shop || []).length, `${c.name} has nothing to sell`);
+  for (const c of shops) assert.ok((c.field_shop || []).length, `${nameOf('city', c.key)} has nothing to sell`);
 });
 
 test('every piece of equipment has a 64×64 icon with a transparent background', async () => {
@@ -46,7 +47,7 @@ test('every piece of equipment has a 64×64 icon with a transparent background',
 
 // Every city on the 3D map (the default), and one city again on the flat map (?flat, the 低 preset's war map): same rules, another layout.
 const cases = [...shops.map((c) => [c, '']), [shops[0], '&flat']];
-for (const [c, q] of cases) test(`the field 武器店 of ${c.name} sells${q ? ' (flat)' : ''}`, async () => {
+for (const [c, q] of cases) test(`the field 武器店 of ${nameOf('city', c.key)} sells${q ? ' (flat)' : ''}`, async () => {
   const page = await game.open(q, { save });
   try {
     await resumeCampaign(page);
@@ -69,7 +70,7 @@ for (const [c, q] of cases) test(`the field 武器店 of ${c.name} sells${q ? ' 
     } finally { stop(); }
     // He stands on the shop's cell (anyone there steps aside) and is selected.
     const before = await page.evaluate(() => {
-      const { war, g } = window.__game, f = war.field, v = f.villages.find((x) => x.kind === '武器店');
+      const { war, g } = window.__game, f = war.field, v = f.villages.find((x) => x.kind === 'weapon_shop');
       const me = f.alive.find((u) => u.side === f.human);
       const there = f.unitAt(v.x, v.y);
       if (there && there !== me) { const free = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2]].map(([dx, dy]) => [v.x + dx, v.y + dy]).find(([x, y]) => f.inside(x, y) && !f.unitAt(x, y)); [there.x, there.y] = free; }
@@ -85,7 +86,7 @@ for (const [c, q] of cases) test(`the field 武器店 of ${c.name} sells${q ? ' 
     // every row of the shop carries its piece's picture before the name
     const rows = await page.locator('.modal .shop-row:not(.head)').evaluateAll((els) => els.map((e) => ({ name: e.querySelector('span').textContent.trim(), src: e.querySelector('span img')?.getAttribute('src') })));
     assert.ok(rows.length > 0);
-    for (const r of rows) { const eq = D.equipment.find((e) => e.name === r.name); assert.ok(r.src?.endsWith(`/equip/${eq.id}.webp`), `${r.name} shows icon ${eq.id}, got ${r.src}`); }
+    for (const r of rows) { const eq = D.equipment.find((e) => nameOf('equip', e.key) === r.name); assert.ok(r.src?.endsWith(`/equip/${eq.id}.webp`), `${r.name} shows icon ${eq.id}, got ${r.src}`); }
     await row.click();
     await page.locator('.shade .btn.primary', { hasText: '确定' }).click();
     await page.waitForFunction(() => !document.querySelector('.shade'), null, { timeout: 5000 });
@@ -93,7 +94,7 @@ for (const [c, q] of cases) test(`the field 武器店 of ${c.name} sells${q ? ' 
       const { war, g } = window.__game, o = g.officers[id], f = war.field;
       return { weapon: o.weapon, armor: o.armor, gold: f.chest(f.human).gold };
     }, before.id);
-    const eq = D.equipment.find((e) => e.name === item);
+    const eq = D.equipment.find((e) => nameOf('equip', e.key) === item);
     assert.ok(eq, `bought ${item}`);
     assert.equal(after.gold, before.gold - eq.price, `${item}: 军资金 paid`);
     if (eq.kind === 'weapon') assert.equal(after.weapon, eq.id, `${item} is in his hand`);
@@ -105,8 +106,8 @@ for (const [c, q] of cases) test(`the field 武器店 of ${c.name} sells${q ? ' 
 
 // 战场病院 (feedback R03, 2026-11-02): the original takes the 50 gold from a general at full HP too and heals 0;
 // the rules keep that, but the button is greyed as 体力已满 and the view spends nothing for him.
-const clinic = D.cities.find((c) => (D.villages[c.id] || []).some((v) => v.kind === '病院'));
-test(`the field 病院 of ${clinic.name} heals a wounded general; at full HP it is greyed and spends nothing`, async () => {
+const clinic = D.cities.find((c) => (D.villages[c.id] || []).some((v) => v.kind === 'hospital'));
+test(`the field 病院 of ${nameOf('city', clinic.key)} heals a wounded general; at full HP it is greyed and spends nothing`, async () => {
   const page = await game.open('', { save });
   try {
     await resumeCampaign(page);
@@ -125,7 +126,7 @@ test(`the field 病院 of ${clinic.name} heals a wounded general; at full HP it 
       await page.waitForFunction(() => { const f = window.__game.war.field; return f.turn === f.human && !document.querySelector('.banner, .panel.msg'); }, null, { timeout: 30000 });
     } finally { stop(); }
     const id = await page.evaluate(() => {
-      const { war, g } = window.__game, f = war.field, v = f.villages.find((x) => x.kind === '病院');
+      const { war, g } = window.__game, f = war.field, v = f.villages.find((x) => x.kind === 'hospital');
       const me = f.alive.find((u) => u.side === f.human), there = f.unitAt(v.x, v.y);
       if (there && there !== me) { const free = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2]].map(([dx, dy]) => [v.x + dx, v.y + dy]).find(([x, y]) => f.inside(x, y) && !f.unitAt(x, y)); [there.x, there.y] = free; }
       [me.x, me.y] = [v.x, v.y];
@@ -156,7 +157,7 @@ test(`the field 病院 of ${clinic.name} heals a wounded general; at full HP it 
 // 战场米店 (D30, PepperLoveSalt@devblog #216, 2026-11-10): the original's field shop sells rice as well as buying it. The
 // card of a general on the shop carries both; each asks for the amount with the city's rate, and 取消 trades nothing.
 const granary = D.cities[2]; // 并州: sells 100 rice for 75 gold, 100 gold buys 86
-for (const [side, q] of [['att', ''], ['def', ''], ['att', '&flat']]) test(`the field 米店 of ${granary.name} sells and buys rice for the ${side} side${q ? ' (flat)' : ''}`, async () => {
+for (const [side, q] of [['att', ''], ['def', ''], ['att', '&flat']]) test(`the field 米店 of ${nameOf('city', granary.key)} sells and buys rice for the ${side} side${q ? ' (flat)' : ''}`, async () => {
   const page = await game.open(q, { save });
   try {
     await resumeCampaign(page);
@@ -177,7 +178,7 @@ for (const [side, q] of [['att', ''], ['def', ''], ['att', '&flat']]) test(`the 
       await page.waitForFunction(() => { const w = window.__game.war, f = w.field; return f.turn === f.human && !w.st.busy && !w.st.deploying && !document.querySelector('.banner, .panel.msg'); }, null, { timeout: 60000 });
     } finally { stop(); }
     const stand = () => page.evaluate(() => {
-      const { war } = window.__game, f = war.field, v = f.villages.find((x) => x.kind === '米店'), me = f.alive.find((u) => u.side === f.human);
+      const { war } = window.__game, f = war.field, v = f.villages.find((x) => x.kind === 'rice_shop'), me = f.alive.find((u) => u.side === f.human);
       const there = f.unitAt(v.x, v.y);
       if (there && there !== me) { const free = [[1, 0], [-1, 0], [0, 1], [0, -1], [2, 0], [0, 2]].map(([dx, dy]) => [v.x + dx, v.y + dy]).find(([x, y]) => f.inside(x, y) && !f.unitAt(x, y)); [there.x, there.y] = free; }
       [me.x, me.y] = [v.x, v.y]; if (war.st.sel !== me) war.clickCell(me.x, me.y);

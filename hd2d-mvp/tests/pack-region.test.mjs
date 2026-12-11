@@ -6,29 +6,19 @@
 // pack asks for nothing of any region.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url'; // not URL.pathname: that is /C:/… on Windows
-import { startGame, newCampaign } from './game.mjs';
+import { startGame, newCampaign, fixturePack } from './game.mjs';
 
-const FIX = new URL('../tools/fixtures/packs/test-region/', import.meta.url);
 const serve = async (ctx) => {
-  await ctx.route(/\/mods\/test-region\/[a-z]+\.json$/, (r) => {
-    const f = new URL(r.request().url().split('/').pop(), FIX);
-    return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
-  });
+  await fixturePack(ctx, 'test-region');
   await ctx.route(/\/assets\/ai\/sandtable\/regions\/index\.json$/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ east: { lon: [125.0, 132.4], lat: [20.0, 43.0] } }) }));
 };
 // The pack served, and every request under the regions' folder (by path from it) put in `seen`, from before the game boots.
 const serveWatched = (seen, how = serve) => async (ctx) => { await how(ctx); ctx.on('request', (q) => { const m = q.url().match(/\/sandtable\/regions\/(.+)$/); if (m) seen.push(m[1]); }); };
 // japan (docs/战略地图日本地块_方案_2026-11-17.md) opens two boards together: the north strip and the east of the table to 146°E, 46°N.
 // Its test pack (tools/fixtures/packs/test-japan) has eight towns: 江户 京都 仙台 札幌 博多 汉城 哈尔滨 on japan, 锡林郭勒 on the north strip.
-const JFIX = new URL('../tools/fixtures/packs/test-japan/', import.meta.url);
 const JAPAN = { japan: { boards: { north: { lon: [97.5, 125.0], lat: [43.0, 46.0] }, japan: { lon: [125.0, 146.0], lat: [20.0, 46.0] } } }, east: { lon: [125.0, 132.4], lat: [20.0, 43.0] } };
 const serveJapan = async (ctx) => {
-  await ctx.route(/\/mods\/test-japan\/[a-z]+\.json$/, (r) => {
-    const f = new URL(r.request().url().split('/').pop(), JFIX);
-    return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
-  });
+  await fixturePack(ctx, 'test-japan');
   await ctx.route(/\/assets\/ai\/sandtable\/regions\/index\.json$/, (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify(JAPAN) }));
 };
 
@@ -70,8 +60,8 @@ test('3D: the region\'s towns stand on its own board, one frame goes round both 
   const seen = [], page = await game.open('&pack=test-region', { setup: serveWatched(seen) });
   await newCampaign(page, '刘备');
   const r = await page.evaluate(() => {
-    const { g, strategy: { world } } = window.__game;
-    const towns = [30, 31, 32].map((id) => { const c = world.cities.find((w) => w.id === id); return { id, name: c.name, away: !!c.away, high: c.y > world.sea, onRegion: c.x > world.boards[1].box[0] }; });
+    const { g, G, strategy: { world } } = window.__game;
+    const towns = [30, 31, 32].map((id) => { const c = world.cities.find((w) => w.id === id); return { id, name: G.cityName(c.id), away: !!c.away, high: c.y > world.sea, onRegion: c.x > world.boards[1].box[0] }; });
     const frame = []; window.__game.strategy.scene.traverse((o) => { if (o.geometry?.type === 'BoxGeometry' && o.userData.mainFrame != null) frame.push(o.userData.mainFrame); });
     return { cities: g.cities.length, boards: world.boards.length, towns, frame: frame.length, mainRuns: frame.filter(Boolean).length,
       sea: world.heightAt(12.4, -2) < world.sea, land: world.heightAt(world.cities[30].x, world.cities[30].z) > world.sea,
@@ -115,7 +105,7 @@ test('3D japan: two boards join the original in one rectangle, every town stands
   await newCampaign(page, '刘备');
   const r = await page.evaluate(() => {
     const { g, strategy: { world, scene } } = window.__game, inB = (b, c) => c.x >= b.box[0] - 0.05 && c.x <= b.box[1] && c.z >= b.box[2] && c.z <= b.box[3];
-    const towns = g.cities.slice(30).map((c0) => { const c = world.cities.find((w) => w.id === c0.id); return [c.name, world.boards.find((b) => inB(b, c))?.name ?? 'base', c.y > world.sea]; });
+    const towns = g.cities.slice(30).map((c0) => { const c = world.cities.find((w) => w.id === c0.id); return [window.__game.G.cityName(c.id), world.boards.find((b) => inB(b, c))?.name ?? 'base', c.y > world.sea]; });
     const frame = []; scene.traverse((o) => { if (o.geometry?.type === 'BoxGeometry' && o.userData.mainFrame != null) frame.push(o.userData.mainFrame); });
     const [n, j] = [world.boards[1], world.boards[2]], step = (b, x, z) => Math.abs(b.heightAt(x, z) - world.boards[0].heightAt(x, z));
     let worst = 0; for (let x = -12.3; x < 12; x += 0.5) worst = Math.max(worst, step(n, x, -11.5));

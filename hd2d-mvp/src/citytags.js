@@ -1,6 +1,8 @@
 // The 战略地图's city tags (DOM .ctag), spaced the same on the 3D map and the flat one.
 // A mark is { el, dy, w, h }; an entry is { m: mark, s: scale, d: nearness (smaller goes first), keep: wanted right now, x, y0: the tag's middle on screen, foot: how far below that its city's anchor is (0 if there), px }.
 
+import { tn } from './core/i18n.js';
+
 // Tag sizes, read once after their text or form changes; false while they have no size yet (their layer hidden, say).
 export function measureTags(marks) {
   for (const m of marks) { m.w = m.el.offsetWidth; m.h = m.el.offsetHeight; }
@@ -33,7 +35,7 @@ export function layoutTags(entries, { dt }) {
 // is no longer on the map, as his city panel keeps it for 侦察; one's own cities and the 退却 map (a war's headcount) still give it.
 // An unowned city keeps 无主 in sight, so it is never told from a house by its colour alone (1(3) of the same feedback: colour-weak players).
 export function tagHtml(name, owner, { mine = false, none = false, count = 0 } = {}) {
-  return `${name}<small${none ? ' class="open"' : ''}>${owner}${mine && count ? `·${count}将` : ''}</small>`;
+  return `${name}<small${none ? ' class="open"' : ''}>${owner}${mine && count ? tn('map.tag_officers', count) : ''}</small>`;
 }
 // The name's ink: the owner's colour, lifted toward white until it reads on the tag's dark ground (董卓's slate would not).
 export function tagInk(hex) {

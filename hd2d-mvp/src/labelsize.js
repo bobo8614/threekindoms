@@ -3,9 +3,12 @@
 // plaques, the 3D war map's tags and signs and the 白兵 squads' bars (src/ui.css, by --label-k on <body>). The HUD's panels and buttons are not labels
 // and keep their sizes. A phone's maps are small and a desktop's large for the same tag, so one fixed size suits neither end.
 import { readPref, writePref } from './prefs.js';
+import { t } from './core/i18n.js';
 
 const KEY = 'hd2d-label-size';
-export const LABEL_SIZES = [['small', 0.85, '小'], ['normal', 1, '标准'], ['large', 1.2, '大']];
+// [id, factor, name]; the name is read when shown (settings.label_size.*).
+const sized = (k, f) => Object.defineProperty([k, f], 2, { enumerable: true, get: () => t(`settings.label_size.${k}`) });
+export const LABEL_SIZES = [sized('small', 0.85), sized('normal', 1), sized('large', 1.2)];
 let cur = LABEL_SIZES.find(([k]) => k === readPref(KEY)) ?? LABEL_SIZES[1];
 const apply = () => globalThis.document?.body?.style.setProperty('--label-k', String(cur[1]));
 apply();

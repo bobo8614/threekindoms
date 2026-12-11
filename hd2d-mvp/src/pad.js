@@ -16,6 +16,8 @@
 // taken (labelled), and with 面键 A在右 (the default for a pad in NINTENDO_LABELLED, the player's choice in 系统 → 手柄
 // otherwise) its four face buttons are put back by place and it counts as a Nintendo pad.
 
+import { t } from './core/i18n.js';
+
 const STD = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'start', 'l3', 'r3', 'up', 'down', 'left', 'right', 'home'];
 const DIRS = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] };
 export const HOLD_MS = 600; // a long press (结束本日 / 结束本月 on Y, the exact numbers on View)
@@ -44,10 +46,11 @@ export function familyOf(id = '') {
 }
 
 // The labels by place (bottom, right, left, top, …) on each family's pads; the glyph of a logical button is the label of the
-// physical one that does it (with 确定键 on the right, confirm shows the right button's label).
+// physical one that does it (with 确定键 on the right, confirm shows the right button's label). A PlayStation pad's
+// Create and Options are words, in the player's language (controls.glyph.*).
 const LABELS = {
   xbox: { south: 'A', east: 'B', west: 'X', north: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', view: '⧉', start: '≡', l3: 'L3', r3: 'R3' },
-  ps: { south: '✕', east: '○', west: '□', north: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', view: '创建', start: '选项', l3: 'L3', r3: 'R3' },
+  ps: { south: '✕', east: '○', west: '□', north: '△', lb: 'L1', rb: 'R1', lt: 'L2', rt: 'R2', get view() { return t('controls.glyph.ps_create'); }, get start() { return t('controls.glyph.ps_options'); }, l3: 'L3', r3: 'R3' },
   nintendo: { south: 'B', east: 'A', west: 'Y', north: 'X', lb: 'L', rb: 'R', lt: 'ZL', rt: 'ZR', view: '−', start: '+', l3: 'L3', r3: 'R3' },
 };
 export const glyphOf = (family, east, k) => { const L = LABELS[family] ?? LABELS.xbox; return { a: east ? L.east : L.south, b: east ? L.south : L.east, x: L.west, y: L.north }[k] ?? L[k]; };

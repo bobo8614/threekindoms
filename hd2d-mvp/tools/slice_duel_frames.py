@@ -74,7 +74,7 @@ if not a.weapon:
     else:
         D = json.load(open(os.path.join(MVP, 'data/game-data.json')))
         o = D['officers'][int(a.key)]
-        a.weapon = 'fan' if o['name'] == '诸葛亮' else ['sword', 'blade', 'spear'][o['weapon'] // 8]
+        a.weapon = 'fan' if o['key'] == 'zhuge_liang' else ['sword', 'blade', 'spear'][o['weapon'] // 8]
 
 def bg(p): r, g, b, _ = p; return r > 140 and b > 140 and g < 130 and abs(r - b) < 100
 def load(path):

@@ -1,16 +1,25 @@
 // Player-selected shortcuts on the strategy map. Store physical button positions so changing
 // the pad family or confirm side only changes the displayed glyphs.
 import { h, modal, confirmBox, toast } from './ui.js';
+import { t } from './core/i18n.js';
 
-export const RECORD_ACTIONS = { save: '记录进度', load: '读取记录', quickSave: '快捷存档', quickLoad: '快捷读档' };
-const ORIGINAL = { x: '人物志', view: '道路总览', l3: '欣赏模式', r3: '镜头复位' };
+// The four actions a button can be given, by id (the stored value); each name is read when shown (controls.action.*).
+export const RECORD_ACTIONS = {
+  get save() { return t('controls.action.save'); },
+  get load() { return t('controls.action.load'); },
+  get quickSave() { return t('controls.action.quick_save'); },
+  get quickLoad() { return t('controls.action.quick_load'); },
+};
+// The buttons that can take one, and what each does on the 战略地图 when it holds none (controls.original.*).
+const ORIGINAL = ['x', 'view', 'l3', 'r3'];
+const original = (k) => t(`controls.original.${k}`);
 const STORAGE = 'hd2d-pad-record-keys';
 
 function read() {
   const valid = {};
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE));
-    for (const k of Object.keys(ORIGINAL)) {
+    for (const k of ORIGINAL) {
       if (Object.hasOwn(RECORD_ACTIONS, saved?.[k]) && !Object.values(valid).includes(saved[k])) valid[k] = saved[k];
     }
   } catch {}
@@ -22,24 +31,24 @@ export const recordKey = action => Object.keys(bindings).find(k => bindings[k] =
 
 function write(next) {
   try { localStorage.setItem(STORAGE, JSON.stringify(next)); }
-  catch { toast('按键设置未能保存'); return; }
+  catch { toast(t('controls.records.not_saved')); return; }
   bindings = next;
 }
 
 export async function configureRecordButton(action, label) {
   const name = RECORD_ACTIONS[action], current = recordKey(action);
-  const key = await modal(name + ' · 选择按键', close => [
-    h('p', { class: 'hint' }, '在战略地图上按一次即可使用。请选择要分配的手柄键。'),
-    h('div', { class: 'record-keys' }, ...Object.entries(ORIGINAL).map(([k, original]) =>
+  const key = await modal(t('controls.records.pick_title', { action: name }), close => [
+    h('p', { class: 'hint' }, t('controls.records.pick_hint')),
+    h('div', { class: 'record-keys' }, ...ORIGINAL.map((k) =>
       h('button', { class: 'btn', 'data-pad-first': k === (current ?? 'x'), onclick: () => close(k) },
-        label(k), '　', RECORD_ACTIONS[bindings[k]] ?? original))),
+        t('controls.records.button_line', { button: label(k), action: RECORD_ACTIONS[bindings[k]] ?? original(k) })))),
     h('div', { class: 'foot' },
-      h('button', { class: 'btn', disabled: !current, onclick: () => close('clear') }, '清除绑定'),
-      h('button', { class: 'btn', onclick: () => close(null) }, '取消')),
+      h('button', { class: 'btn', disabled: !current, onclick: () => close('clear') }, t('controls.records.clear')),
+      h('button', { class: 'btn', onclick: () => close(null) }, t('ui.cancel'))),
   ]);
   if (!key || key === current) return;
-  if (key !== 'clear' && !(await confirmBox('替换战略地图按键',
-    `${label(key)} 当前用于「${RECORD_ACTIONS[bindings[key]] ?? ORIGINAL[key]}」，改为「${name}」？`))) return;
+  if (key !== 'clear' && !(await confirmBox(t('controls.records.replace_title'),
+    t('controls.records.replace_text', { button: label(key), was: RECORD_ACTIONS[bindings[key]] ?? original(key), now: name })))) return;
   const next = { ...bindings };
   delete next[current];
   if (key !== 'clear') next[key] = action;
@@ -47,5 +56,5 @@ export async function configureRecordButton(action, label) {
 }
 
 export async function resetRecordButtons() {
-  if (await confirmBox('恢复默认快捷键', '清除四项存读档绑定，恢复这些键在战略地图上的原有操作？')) write({});
+  if (await confirmBox(t('controls.records.reset_title'), t('controls.records.reset_text'))) write({});
 }

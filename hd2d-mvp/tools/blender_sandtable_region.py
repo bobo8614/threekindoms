@@ -49,7 +49,7 @@ def patched_source():
     swap("NX, NZ = 276, 231\n", f"NX, NZ = {GRID!r}\n")
     swap("DEST = os.environ.get('SANDTABLE_DEST', f'{MVP}/assets/ai/sandtable/board')", "DEST = f'{REGION_DIR}/dest'")
     swap("arg('--out', f'{SRC}/renders')", "arg('--out', f'{REGION_DIR}/renders')", 3)
-    swap("focus = next(c for c in b['cities'] if c['name'] == '兖州')", "focus = REGION_FOCUS")
+    swap("focus = next(c for c in b['cities'] if city_key(c) == 'yan_zhou')", "focus = REGION_FOCUS")
     swap("cm_ = b['cams'][nm]", "cm_ = REGION_CAMS[nm]")
     # The baked ground at the original's texel density (4096 px over its 24.75 width), not 4096 px over a small board.
     # No side over 4096 px either (phones' texture limit): the 20–46° japan board is taller than the original's 4096×3806.
@@ -67,7 +67,9 @@ def review_cameras():
     x, z = (SPEC['review'][0] - 111.5) * 0.9, -(SPEC['review'][1] - 31.5)
     j, k = round((z - BOX[2]) / ((BOX[3] - BOX[2]) / (G.shape[0] - 1))), round((x - BOX[0]) / ((BOX[1] - BOX[0]) / (G.shape[1] - 1)))
     y = float(G[j, k])
-    ref = next(c for c in china['cities'] if c['name'] == '兖州')
+    # 兖州 by key, or by id on a board exported before the data had keys (only 简体 names then)
+    keys = [c['key'] for c in json.load(open(f'{os.path.dirname(TOOLS)}/data/game-data.json'))['cities']]
+    ref = next(c for c in china['cities'] if (c.get('key') or keys[c['id']]) == 'yan_zhou')
     cams = {nm: {**c, 'pos': [c['pos'][0] + x - ref['x'], c['pos'][1] + y - ref['y'], c['pos'][2] + z - ref['z']]} for nm, c in china['cams'].items()}
     return cams, {'x': x, 'y': y, 'z': z}
 

@@ -21,7 +21,7 @@ export function makeConverter({ chars, phrases }) {
     return out;
   };
   return (s) => {
-    if (typeof s !== 'string' || !/[㐀-鿿]/.test(s)) return s;
+    if (typeof s !== 'string' || !/[\u3400-\u9fff]/.test(s)) return s; // any CJK ideograph
     if (s.length > 400) return run(s);
     let v = cache.get(s);
     if (v === undefined) { if (cache.size > 4000) cache.clear(); v = run(s); cache.set(s, v); }

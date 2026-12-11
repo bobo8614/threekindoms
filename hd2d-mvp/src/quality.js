@@ -11,15 +11,17 @@
 // take or ignore; it never switches by itself.
 import { h } from './ui.js';
 import { PHONE, TOUCH } from './phone.js';
+import { t } from './core/i18n.js';
 
 const HIGH_PIXELS = 3.7e6, MEDIUM_PIXELS = 2.3e6; // 2560×1440 and about 2020×1140: on an M4 a frame is about 4 ms + 4.9 ms per million pixels
+// label: the preset's name, read when shown (settings.quality.*).
 export const PRESETS = {
-  high: { label: '高', ratio: 2, pixels: HIGH_PIXELS, ao: 'auto', msaa: true, shadowCap: Infinity },
-  medium: { label: '中', ratio: 1.5, pixels: MEDIUM_PIXELS, ao: 'half', msaa: true, shadowCap: Infinity },
+  high: { get label() { return t('settings.quality.high'); }, ratio: 2, pixels: HIGH_PIXELS, ao: 'auto', msaa: true, shadowCap: Infinity },
+  medium: { get label() { return t('settings.quality.medium'); }, ratio: 1.5, pixels: MEDIUM_PIXELS, ao: 'half', msaa: true, shadowCap: Infinity },
   // A phone's 低 keeps the flat maps and the cheap passes but not the pixel ratio of 1: on a 3× screen the 3D scenes that are left (the
   // 白兵, the 单挑, the title) came out a third of the screen's sharpness and read as blurred (iPhone 16 Pro, 2026-11-14). Twice, within
   // a budget a little under 中's. A tablet's 低 is the phone's (TOUCH): its screen is as dense, and 1 read as blurred the same way.
-  low: { label: '低', ratio: TOUCH ? 2 : 1, ...(TOUCH ? { pixels: 1.7e6 } : {}), ao: 'off', msaa: false, shadowCap: 2048 },
+  low: { get label() { return t('settings.quality.low'); }, ratio: TOUCH ? 2 : 1, ...(TOUCH ? { pixels: 1.7e6 } : {}), ao: 'off', msaa: false, shadowCap: 2048 },
 };
 const ORDER = ['high', 'medium', 'low'];
 // The 3D canvas's pixel ratio for a preset in a w×h (CSS pixels) window on a screen of ratio dpr.
@@ -38,13 +40,14 @@ export const savedQuality = () => (PRESETS[store(KEY)] ? store(KEY) : TOUCH ? 'l
 // 系统 → 战场: which war map a battle opens on, decided as it opens. 随画质 follows the preset (低 → the flat painted map, else
 // 3D); 平面 and 3D hold whatever the 画质, so a 3D 战略地图 can go with the flat war map and the other way round
 // (feedback 晚风和远方丶@bilibili, 2026-11-13).
-export const WAR_VIEWS = { auto: '随画质', flat: '平面', '3d': '3D' };
+// Each choice's name, read when shown (settings.war_view.*).
+export const WAR_VIEWS = { get auto() { return t('settings.war_view.auto'); }, get flat() { return t('settings.war_view.flat'); }, '3d': '3D' };
 const WAR_KEY = 'hd2d-war-view', WAR_ORDER = Object.keys(WAR_VIEWS);
-let warViewPick = WAR_VIEWS[store(WAR_KEY)] ? store(WAR_KEY) : 'auto';
+let warViewPick = Object.hasOwn(WAR_VIEWS, store(WAR_KEY) ?? '') ? store(WAR_KEY) : 'auto';
 export const warView = {
   get value() { return warViewPick; },
   get label() { return WAR_VIEWS[warViewPick]; },
-  set(v) { if (WAR_VIEWS[v]) { warViewPick = v; store(WAR_KEY, v); } },
+  set(v) { if (Object.hasOwn(WAR_VIEWS, v)) { warViewPick = v; store(WAR_KEY, v); } },
   cycle() { warView.set(WAR_ORDER[(WAR_ORDER.indexOf(warViewPick) + 1) % WAR_ORDER.length]); },
   // Whether a war opened now at preset `level` is on the flat map.
   flat: (level) => (warViewPick === 'auto' ? level === 'low' : warViewPick === 'flat'),
@@ -76,25 +79,25 @@ export function createQuality({ renderer, post, resize, onChange }) {
     watch(idle) {
       if (navigator.webdriver) return; // automated captures and checks stay as they are
       let t0 = 0, n = 0, last = 0, notice = null;
-      const step = (t) => {
+      const step = (now) => {
         requestAnimationFrame(step);
         if (notice) { notice.hidden = !idle(); return; } // waits on the 战略地图 for an answer, out of the way elsewhere
         // Counting restarts whenever the map is not idle, the tab is hidden, or a frame stalls past 250 ms (a
         // loading hitch is not the steady frame rate).
-        if (!idle() || document.hidden || !last || t - last > 250) { t0 = t; n = 0; last = t; return; }
-        last = t; n++;
-        if (t - t0 < 4000) return;
-        const fps = (n * 1000) / (t - t0), next = ORDER[ORDER.indexOf(level) + 1];
-        t0 = t; n = 0;
+        if (!idle() || document.hidden || !last || now - last > 250) { t0 = now; n = 0; last = now; return; }
+        last = now; n++;
+        if (now - t0 < 4000) return;
+        const fps = (n * 1000) / (now - t0), next = ORDER[ORDER.indexOf(level) + 1];
+        t0 = now; n = 0;
         const asked = store(ASKED);
         if (fps >= (PHONE ? 24 : 40) || !next || asked === 'never' || asked === level) return;
         store(ASKED, level);
         const done = (take) => { notice?.remove(); notice = null; if (take) api.set(next); else store(ASKED, 'never'); };
         notice = h('div', { class: 'panel qnotice', role: 'status' },
-          h('p', {}, `画面较卡（约 ${Math.round(fps)} 帧/秒）。改用「${PRESETS[next].label}」画质会更流畅，之后可在「系统 → 画质」随时调整。${next !== 'low' ? '' : warView.value === 'auto' ? '（战略地图和战场将改用平面画面，战场从下一场战争起生效）' : '（战略地图将改用平面画面）'}`),
+          h('p', {}, t(next !== 'low' ? 'settings.quality.slow' : warView.value === 'auto' ? 'settings.quality.slow_flat_both' : 'settings.quality.slow_flat_map', { fps: Math.round(fps), preset: PRESETS[next].label })),
           h('div', { class: 'foot' },
-            h('button', { class: 'btn', onclick: () => done(false) }, '不用'),
-            h('button', { class: 'btn primary', onclick: () => done(true) }, `改用${PRESETS[next].label}画质`)));
+            h('button', { class: 'btn', onclick: () => done(false) }, t('settings.quality.decline')),
+            h('button', { class: 'btn primary', onclick: () => done(true) }, t('settings.quality.accept', { preset: PRESETS[next].label }))));
         document.body.append(notice);
       };
       requestAnimationFrame(step);

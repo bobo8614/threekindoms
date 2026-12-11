@@ -9,13 +9,15 @@
 // officer is at full 体力 and the 病院, AI healing and the cards all read the edited cap (game.js maxHp).
 import { DEAD, maxHp, data, packMismatch } from './game.js';
 import { OFFICER_NUM } from './pack.js';
+import { t } from './i18n.js';
 
 // 体力 as the editor shows and compares it: current / cap, so a change to either one counts.
 export const hpText = (o) => `${o.hp}/${maxHp(o)}`;
 
+// [field, label, lo, hi]: the label is a message key (locales/*/saveedit.json), looked up where it is shown: t(label).
 export const OFFICER_FIELDS = [
-  ['war', '武力', 1, 99], ['int', '智力', 1, 99], ['virtue', '人德', 1, 99], ['hp', '体力', 1, 99], ['loyalty', '忠诚', 0, 100],
-  ['level', '等级', 1, 8], ['exp', '经验', 0, 49999], ['soldiers', '兵数', 0, 1000], ['weapon', '武器', 0, 23], ['armor', '防具', 0, 7],
+  ['war', 'saveedit.war', 1, 99], ['int', 'saveedit.int', 1, 99], ['virtue', 'saveedit.virtue', 1, 99], ['hp', 'saveedit.hp', 1, 99], ['loyalty', 'saveedit.loyalty', 0, 100],
+  ['level', 'saveedit.level', 1, 8], ['exp', 'saveedit.exp', 0, 49999], ['soldiers', 'saveedit.soldiers', 0, 1000], ['weapon', 'saveedit.weapon', 0, 23], ['armor', 'saveedit.armor', 0, 7],
 ];
 // The ranges in play: on a data pack 武力、智力、人德、体力 go to the pack's 100 (core/pack.js), which a new game and every
 // save keep; the base scenario's officers stop at 99 (D172). Read when called, as the pack loads after this module.
@@ -23,8 +25,8 @@ const PACK_STATS = ['war', 'int', 'virtue', 'hp'];
 export const officerFields = () => (data()?.pack
   ? OFFICER_FIELDS.map((f) => (PACK_STATS.includes(f[0]) ? [f[0], f[1], f[2], OFFICER_NUM[f[0]][1]] : f)) : OFFICER_FIELDS);
 export const CITY_FIELDS = [
-  ['gold', '金', 0, 9999], ['rice', '米', 0, 9999], ['pop', '人口', 0, 9999], ['reserve', '后备兵', 0, 10000],
-  ['land', '土地', 0, 999], ['industry', '产业', 0, 999], ['disaster', '防灾', 0, 99], ['gov', '统治', 0, 100], ['treasure', '宝', 0, 99],
+  ['gold', 'saveedit.gold', 0, 9999], ['rice', 'saveedit.rice', 0, 9999], ['pop', 'saveedit.pop', 0, 9999], ['reserve', 'saveedit.reserve', 0, 10000],
+  ['land', 'saveedit.land', 0, 999], ['industry', 'saveedit.industry', 0, 999], ['disaster', 'saveedit.disaster', 0, 99], ['gov', 'saveedit.gov', 0, 100], ['treasure', 'saveedit.treasure', 0, 99],
 ];
 export const ALLIANCE_MAX = 12; // months, as 同盟 sets it
 
@@ -49,24 +51,24 @@ export function setCity(g, cid, key, v) {
 // Alliances are always kept on both sides, as payAlliance and breakAlliance do.
 export function setAlliance(g, a, b, v) {
   if (a === b || !g.factions[a] || !g.factions[b] || !Number.isFinite(Number(v))) return null;
-  const t = clamp(v, 0, ALLIANCE_MAX);
-  g.factions[a].alliance[b] = t; g.factions[b].alliance[a] = t; g.edited = true;
-  return t;
+  const m = clamp(v, 0, ALLIANCE_MAX);
+  g.factions[a].alliance[b] = m; g.factions[b].alliance[a] = m; g.edited = true;
+  return m;
 }
 
 // A pasted or imported record: enough shape to be a game the editor and the game can open.
 export function checkRecord(g) {
-  if (!g || typeof g !== 'object') return '不是记录';
-  if (!Array.isArray(g.officers) || !Array.isArray(g.cities) || !Array.isArray(g.factions)) return '缺少武将、城市或势力';
+  if (!g || typeof g !== 'object') return t('saveedit.not_record');
+  if (!Array.isArray(g.officers) || !Array.isArray(g.cities) || !Array.isArray(g.factions)) return t('saveedit.missing_parts');
   const n = data()?.cities.length ?? 30; // 30, or the pack's count (core/pack.js)
-  if (g.cities.length !== n) return `城市数为 ${g.cities.length}，应为 ${n}`;
+  if (g.cities.length !== n) return t('saveedit.city_count', { n: g.cities.length, want: n });
   const other = packMismatch(g); if (other) return other;
-  if (g.cities.some((c) => !Array.isArray(c.officers))) return '城市名册损坏';
+  if (g.cities.some((c) => !Array.isArray(c.officers))) return t('saveedit.rosters_damaged');
   return null;
 }
 
-// 原版漏洞 switches kept on the record (g.bugs) and 王莆's owner for the 阿会喃 bug (core/ahuinan.js).
-export const BUGS = [['ahuinan', '阿会喃复制（王莆）']];
+// 原版漏洞 switches kept on the record (g.bugs) and 王莆's owner for the 阿会喃 bug (core/ahuinan.js); the name is a message key.
+export const BUGS = [['ahuinan', 'saveedit.bug_ahuinan']];
 export function setBug(g, key, on) {
   if (!BUGS.some(([k]) => k === key)) return null;
   if (key === 'ahuinan' && on && data()?.pack) return null; // its table bytes past city 29 are the original's map alone

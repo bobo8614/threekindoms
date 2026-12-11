@@ -6,6 +6,7 @@
 // the bright, clean green land, azure sea and white castles that made the FC map readable.
 // One set of uniforms (U) drives every patched material, so a month change is one tween.
 import * as THREE from 'three';
+import { t } from './core/i18n.js';
 
 const SAND_LEAF_REF_SCALE = [2.1, 1.45, 1.45]; // darken and cool leaves after their trunk test; autumn and snow retain their own colours
 const col = (h) => new THREE.Color(h);
@@ -64,9 +65,12 @@ export const MONTHS = [
 ];
 // The dark table round the sand-table board leans toward the season, with the UI's colours (ui.css body[data-season]); one per season.
 export const SEASON_TABLE = ['#141c0e', '#0c1a1c', '#201006', '#141a24'];
-export const MONTH_NAMES = ['孟春', '仲春', '季春', '孟夏', '仲夏', '季夏', '孟秋', '仲秋', '季秋', '孟冬', '仲冬', '季冬'];
-export const SEASON_OF = (m) => '春夏秋冬'[Math.floor(m / 3)];
-export const WEATHER_OF = (m) => { const s = MONTHS[m]; return s.snowfall > 0.3 ? '雪' : s.rain > 0.6 ? (s.thunder > 0.5 ? '雷雨' : '雨') : s.rain > 0 ? '小雨' : s.petals > 0.4 ? '花' : s.fall > 0.5 ? '落叶' : '晴'; };
+// The months' names (孟春 … 季冬), the season and the month's weather as the HUD shows them, read when shown (ui.month.*,
+// ui.season.*, ui.weather.*): MONTH_NAMES[m] is a getter.
+const SEASONS = ['spring', 'summer', 'autumn', 'winter'], PART = ['early', 'mid', 'late'];
+export const MONTH_NAMES = Object.freeze(Array.from({ length: 12 }, (_, m) => m).reduce((a, m) => Object.defineProperty(a, m, { enumerable: true, get: () => t(`ui.month.${PART[m % 3]}_${SEASONS[Math.floor(m / 3)]}`) }), []));
+export const SEASON_OF = (m) => t(`ui.season.${SEASONS[Math.floor(m / 3)]}`);
+export const WEATHER_OF = (m) => { const s = MONTHS[m]; return t(`ui.weather.${s.snowfall > 0.3 ? 'snow' : s.rain > 0.6 ? (s.thunder > 0.5 ? 'storm' : 'rain') : s.rain > 0 ? 'drizzle' : s.petals > 0.4 ? 'blossom' : s.fall > 0.5 ? 'leaves' : 'clear'}`); };
 
 // Light per preset: key sun (colour, intensity, direction), cool back light, sky dome / ground bounce,
 // fog, and the sky gradient behind the board (top, upper, horizon, below).
@@ -295,8 +299,8 @@ export function seasonalPiece(material, kind) {
     vec3 c = diffuseColor.rgb;
     float seed = s_hash(floor(vTree.xz * 37.));
     if (uBroad > .5) {
-      // Leaves (olive-to-green texels, not the trunk): the month's leaf for this tree; far from 季春 (autumn red and
-      // gold, blossom) the crown takes that colour outright at the texel's brightness.
+      // Leaves (olive-to-green texels, not the trunk): the month's leaf for this tree; far from the third month's (autumn red
+      // and gold, blossom) the crown takes that colour outright at the texel's brightness.
       vec3 now = s_leaf(.5, seed, vTree);
       float away = clamp(length(now - uRefL) * 3., 0., 1.), lr = dot(uRefL, vec3(.2126, .7152, .0722));
       vec3 leaf = mix(c * clamp(sqrt(now / uRefL), .5, 1.8), lum / lr * now * (1. + .45 * uAutumn), away); // autumn crowns glow

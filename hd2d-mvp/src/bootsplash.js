@@ -14,6 +14,7 @@
 
 import { PHONE } from './phone.js';
 import { pacer } from './framecap.js';
+import { t as tr } from './core/i18n.js'; // t is this splash's clock below
 
 const CUE = 0.8;                  // splash seconds at which the chime is heard
 const FILE_ONSET = 0.017;         // where the sound starts inside sfx-chime.mp3 (the encoder's lead-in)
@@ -30,7 +31,7 @@ const HEART = ['0110110', '1111111', '1111111', '0111110', '0011100', '0001000']
 
 export function bootSplash({ audio }) {
   const cv = document.createElement('canvas'), ctx = cv.getContext('2d');
-  const press = document.createElement('div'); press.className = 'boot-press'; press.textContent = '— 按任意键 —';
+  const press = document.createElement('div'); press.className = 'boot-press'; press.textContent = tr('ui.press_any_key');
   const el = document.createElement('div'); el.className = 'boot'; el.append(cv, press);
   document.body.append(el);
 
@@ -259,7 +260,7 @@ export function bootSplash({ audio }) {
     if (b > 0) {
       ctx.globalAlpha = base * b;
       ctx.font = '600 16px "PingFang SC", "Microsoft YaHei", sans-serif'; ctx.letterSpacing = '1.5px';
-      ctx.fillStyle = '#dcd3c8'; ctx.fillText('零元卡带 / FREE CARTRIDGE PROJECT', 0, y + 34);
+      ctx.fillStyle = '#dcd3c8'; ctx.fillText(tr('ui.boot.project'), 0, y + 34);
       ctx.font = '500 11px "Courier New", monospace'; ctx.fillStyle = 'rgba(245,185,66,0.72)';
       ctx.fillText('100% FREE GIFT · TRIBUTE TO JRPG & SLG CLASSICS', 0, y + 56);
     }

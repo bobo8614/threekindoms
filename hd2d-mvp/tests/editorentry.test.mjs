@@ -3,9 +3,8 @@
 // beforeunload without a dialog), and the title's opening is not replayed on the way back.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import { fileURLToPath } from 'node:url'; // not URL.pathname: that is /C:/… on Windows
-import { startGame, skipIntro, newCampaign } from './game.mjs';
+import { readFileSync } from 'node:fs';
+import { startGame, skipIntro, newCampaign, fixturePack } from './game.mjs';
 
 let game, page;
 before(async () => { game = await startGame(); page = await game.open(); });
@@ -297,14 +296,10 @@ test('in the Android package 导出 and 导入 use the shell\'s file sheets and 
 // D172: on a data pack the editor's 武力、智力、人德、体力 reach the pack's 100, which the game keeps. The test pack
 // (tools/fixtures/packs/test-faction, served as mods/test-faction) gives 关羽 武力 100: the slider and box go to 100,
 // 还原此人 keeps it, 能力拉满 gives 100 with 体力上限 100, and the write-back reads back as written.
-const FIX = new URL('../tools/fixtures/packs/test-faction/', import.meta.url);
-const servePack = (ctx) => ctx.route(/\/mods\/test-faction\/[a-z]+\.json$/, (r) => {
-  const f = new URL(r.request().url().split('/').pop(), FIX);
-  return fs.existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
-});
+const servePack = (ctx) => fixturePack(ctx, 'test-faction');
 test('on a data pack the editor sets and keeps 100 in 武力、智力、人德、体力', async () => {
   const p = await game.open('&pack=test-faction', { setup: servePack });
-  const guan = await p.evaluate(() => { const { G } = window.__game, g = G.newGame(4, 1, 1); G.save(g, 1); return G.data().officers.findIndex((o) => o.name === '关羽'); });
+  const guan = await p.evaluate(() => { const { G } = window.__game, g = G.newGame(4, 1, 1); G.save(g, 1); return G.data().officers.findIndex((o) => o.key === 'guan_yu'); });
   await p.goto(new URL('save-editor.html?mute&pack=test-faction', p.url()).href);
   await p.waitForFunction(() => window.__editor?.g, null, { timeout: 30000 });
   const stat = (id) => p.evaluate((id) => { const o = window.__editor.g.officers[id]; return [o.war, o.int, o.virtue, o.hp, o.maxHp ?? null]; }, id);
@@ -324,6 +319,49 @@ test('on a data pack the editor sets and keeps 100 in 武力、智力、人德�
   await p.waitForFunction(() => window.__editor.changes().length === 0);
   await p.reload(); await p.waitForFunction(() => window.__editor?.g, null, { timeout: 30000 });
   assert.deepEqual(await stat(guan), [100, 100, 100, 100, 100], 'kept after the write-back and a reload');
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
+// A record exported by main's editor before the symbols (version 1, army 平/山/水; tools/fixtures/records/v1-main-export.json)
+// imported here goes through the save migration before it is written: the slot holds version 2 with the symbols, the game
+// loads it, and its 山 officer prices his moves on the war map (the old value made Field.cost throw).
+test('导入 of a version-1 export migrates it before it is written to the slot', async () => {
+  const exported = readFileSync(new URL('../tools/fixtures/records/v1-main-export.json', import.meta.url), 'utf8');
+  const hill = JSON.parse(exported).officers.findIndex((o) => o.army === '山');
+  const p = await game.open();
+  await p.evaluate(() => { const { G } = window.__game; G.save(G.newGame(4, 1, 1), 1); });
+  await p.addInitScript(() => {
+    window.__answer = null;
+    window.NativeFiles = { save: () => {}, open: () => setTimeout(() => window.__nativeFile(window.__answer), 30) };
+  });
+  await p.goto(new URL('save-editor.html?mute', p.url()).href);
+  await p.waitForFunction(() => window.__editor?.g, null, { timeout: 30000 });
+  await p.evaluate((text) => { window.__answer = { ok: true, name: 'v1.json', text }; }, exported);
+  await p.click('#import');
+  await p.locator('.modal', { hasText: 'v1.json' }).waitFor();
+  await p.locator('.modal .slotc', { hasText: '记录三' }).click();
+  await p.waitForFunction(() => window.__editor.slot === 3);
+  const stored = await p.evaluate(() => JSON.parse(localStorage.getItem('haou-hd2d-save:3')));
+  assert.equal(stored.version, 2);
+  assert.ok(stored.officers.every((o) => ['plain', 'mountain', 'water'].includes(o.army)), 'every army is a symbol');
+  assert.equal(stored.officers[hill].army, 'mountain');
+  assert.equal(await p.evaluate((id) => window.__editor.g.officers[id].army, hill), 'mountain', 'the editor shows the migrated record');
+  // Back in the game (the same browser profile, so the same slots): the record loads, and the 山 officer can march and be
+  // priced on a war map.
+  await p.goto(new URL('index.html?mute', p.url()).href);
+  await p.waitForFunction(() => window.__game?.debug, null, { timeout: 60000 });
+  const priced = await p.evaluate(async (id) => {
+    const { G } = window.__game, g = G.load(3), D = G.data();
+    const { Field } = await import('./src/core/field.js'), { setupWar } = await import('./src/core/warcore.js');
+    const home = g.cities.find((c) => c.faction === g.player);
+    for (const c of g.cities) c.officers = c.officers.filter((x) => x !== id);
+    home.officers.push(id); g.officers[id].status = G.SERVING;
+    const to = D.cities[home.id].roads[0];
+    const f = new Field(g, setupWar(g, { from: home.id, to, ids: [id], commander: id, gold: 100, rice: 9000 }), 'att');
+    return f.reach(f.units.find((u) => u.id === id)).dist.size;
+  }, hill);
+  assert.ok(priced > 1, 'his moves are priced');
   assert.deepEqual(p.errors, []);
   await p.context().close();
 });

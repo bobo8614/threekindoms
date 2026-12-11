@@ -1,1 +1,5 @@
-[["福冈", "宫崎"], ["福冈", "济州"], ["济州", "青州"]]
+[
+  ["fukuoka", "miyazaki"],
+  ["fukuoka", "jeju"],
+  ["jeju", "qing_zhou"]
+]

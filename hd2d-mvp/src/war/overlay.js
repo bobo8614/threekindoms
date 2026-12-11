@@ -8,6 +8,7 @@ import { W, H, MOUNT, CASTLE, ATTACK_COST, STRATS } from '../core/field.js';
 import { name, data } from '../core/game.js';
 import { equipIcon } from '../assets.js';
 import { FIGURE_STENCIL } from './shared.js';
+import { t, tn } from '../core/i18n.js';
 
 export function makeOverlay(wv) {
   const { field, human, scene, flat, wx, wz, terr, topY, APRON, GW, grid, where } = wv;
@@ -90,7 +91,7 @@ export function makeOverlay(wv) {
         if (uOnly > .5) { a = max(line, cf) * 0.5; col = mix(cf > line ? uCol[2] : rc, vec3(1.), 0.1); }
       }
       if (me.b > .5) {
-        // The enemy's threat (第 3 期): a faint red wash and a thin red contour round the cells he could strike, under whatever the cell is marked as.
+        // The enemy's threat (stage 3): a faint red wash and a thin red contour round the cells he could strike, under whatever the cell is marked as.
         float tW = inT(c + vec2(-1., 0.)), tE = inT(c + vec2(1., 0.)), tN = inT(c + vec2(0., -1.)), tS = inT(c + vec2(0., 1.)), td = 1.;
         if (tW < .5) td = min(td, dW); if (tE < .5) td = min(td, dE); if (tN < .5) td = min(td, dN); if (tS < .5) td = min(td, dS);
         if (tW > .5 && tN > .5 && inT(c + vec2(-1., -1.)) < .5) td = min(td, length(vec2(dW, dN)));
@@ -208,11 +209,11 @@ export function makeOverlay(wv) {
     if (!c || wv.st.busy || field.over) return null;
     // Every cell names its ground, under whoever stands on it (playtest of 2026-10-31, F04: crowded generals hide
     // the cell they stand on and the ones behind it); off his reach, also what one step onto it costs ours.
-    const u = wv.st.sel, t = field.unitAt(c.x, c.y), mine = u && u.side === human && field.turn === human;
-    const step = mine && !t && !wv.st.deploying && !wv.st.reach?.dist.has(key) ? `　入此格耗 ${field.cost(u, c.x, c.y)}` : '';
-    const ground = `<small class="ground">地形 ${field.ground(c.x, c.y)}${step}</small>`;
+    const u = wv.st.sel, occ = field.unitAt(c.x, c.y), mine = u && u.side === human && field.turn === human;
+    const step = mine && !occ && !wv.st.deploying && !wv.st.reach?.dist.has(key) ? t('war.tip_step', { n: field.cost(u, c.x, c.y) }) : '';
+    const ground = `<small class="ground">${t('war.tip_ground', { ground: field.ground(c.x, c.y) })}${step}</small>`;
     if (wv.st.deploying) return (previewTip = ground);
-    return (previewTip = [tipAt(c, key, u, t, mine), ground].filter(Boolean).join('<br>'));
+    return (previewTip = [tipAt(c, key, u, occ, mine), ground].filter(Boolean).join('<br>'));
   }
   // field.threat for the enemy as the field stands, worked out once for each state of it (a hover asks it for every cell crossed).
   let threatMemo = { key: null, set: new Set() };
@@ -221,21 +222,22 @@ export function makeOverlay(wv) {
     if (threatMemo.key !== key) threatMemo = { key, set: human ? field.threat(foe) : new Set() };
     return threatMemo.set;
   }
-  function tipAt(c, key, u, t, mine) {
-    const wid = t ? field.O(t.id).weapon : null;   // his weapon's picture closes the line, after 兵 and 体
-    const info = t ? `${t.commander ? '★' : ''}${name(t.id)}　兵${field.O(t.id).soldiers}　体${field.O(t.id).hp}${wid != null && data().equipment[wid] ? `　<img class="eqi" src="${equipIcon(wid)}" alt="">` : ''}` : null;
-    if (mine && wv.st.cast != null) return t && field.legal(u, wv.st.cast, t) ? `${STRATS[wv.st.cast].name} → ${name(t.id)}` : info;
-    if (mine && t && t.side !== human && field.adjacentEnemies(u).includes(t))
-      return field.pool[human] >= ATTACK_COST ? `${info}<br>攻击　机动力 −${ATTACK_COST}（余 ${field.pool[human] - ATTACK_COST}）` : `${info}<br><em>机动力不足，无法攻击</em>`;
-    if (mine && !t && wv.st.reach?.dist.has(key)) {
+  // occ: whoever stands on the cell.
+  function tipAt(c, key, u, occ, mine) {
+    const wid = occ ? field.O(occ.id).weapon : null;   // his weapon's picture closes the line, after 兵 and 体
+    const info = occ ? `${t('war.tip_unit', { who: `${occ.commander ? '★' : ''}${name(occ.id)}`, troops: field.O(occ.id).soldiers, hp: field.O(occ.id).hp })}${wid != null && data().equipment[wid] ? `${t('war.gap')}<img class="eqi" src="${equipIcon(wid)}" alt="">` : ''}` : null;
+    if (mine && wv.st.cast != null) return occ && field.legal(u, wv.st.cast, occ) ? `${STRATS[wv.st.cast].name} → ${name(occ.id)}` : info;
+    if (mine && occ && occ.side !== human && field.adjacentEnemies(u).includes(occ))
+      return field.pool[human] >= ATTACK_COST ? `${info}<br>${t('war.tip_attack', { cost: ATTACK_COST, left: field.pool[human] - ATTACK_COST })}` : `${info}<br>${t('war.tip_attack_short')}`;
+    if (mine && !occ && wv.st.reach?.dist.has(key)) {
       const cost = wv.st.reach.dist.get(key);
       for (const [px, py] of field.path(wv.st.reach, c.x, c.y)) mark(px, py, 'path', 'route');
       // What standing there would mean (第 3 期, read-only): whom he could strike from it and how many attacks the pool would still
       // pay for, and whether the enemy could strike him there when his side next acts.
       const left = field.pool[human] - cost, foes = field.adjacentEnemies({ ...u, x: c.x, y: c.y }), strikes = Math.floor(left / ATTACK_COST);
-      const reachOf = foes.length ? `<br>到此可攻击：${foes.map((e) => name(e.id)).join('、')}${strikes ? `（余下的机动力够攻击 ${strikes} 次）` : '<em>（余下的机动力不够攻击）</em>'}` : '';
-      const danger = threatNow().has(key) ? '<br><em>在敌军威胁范围内</em>' : '';
-      return `移动　机动力 −${cost}（余 ${left}）${terr(c.x, c.y) === CASTLE && u.side === 'att' ? '<br><strong>踏上城格即攻占</strong>' : ''}${reachOf}${danger}`;
+      const reachOf = foes.length ? `<br>${t('war.tip_reach', { list: foes.map((e) => name(e.id)).join(t('war.list_sep')) })}${strikes ? tn('war.tip_strikes', strikes) : t('war.tip_no_strikes')}` : '';
+      const danger = threatNow().has(key) ? `<br>${t('war.tip_threat')}` : '';
+      return `${t('war.tip_move', { cost, left })}${terr(c.x, c.y) === CASTLE && u.side === 'att' ? `<br>${t('war.tip_take')}` : ''}${reachOf}${danger}`;
     }
     return info;
   }

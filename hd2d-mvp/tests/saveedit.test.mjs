@@ -71,12 +71,12 @@ test('a maxed-out record survives a JSON round trip and a month of AI turns', as
 test('on a pack that allows 100, the editor sets, keeps and restores 100', () => {
   const MVP = new URL('..', import.meta.url), json = (f) => JSON.parse(readFileSync(new URL(f, MVP)));
   const rd = (f) => { try { return json(`tools/fixtures/packs/test-faction/${f}`); } catch { return undefined; } };
-  const pack = { meta: rd('pack.json'), cities: rd('cities.json'), roads: rd('roads.json'), factions: rd('factions.json'), officers: rd('officers.json') };
+  const pack = { meta: rd('pack.json'), cities: rd('cities.json'), roads: rd('roads.json'), factions: rd('factions.json'), officers: rd('officers.json'), locales: { 'zh-Hans': rd('locales/zh-Hans.json'), en: rd('locales/en.json') } };
   const { data: PD, errors } = mergePack(withBaseMap(json('data/game-data.json'), json('data/base-map.json')), pack);
   assert.deepEqual(errors, []);
   G.setData(PD);
   try {
-    const g = G.newGame(4, 1, 1), guan = PD.officers.findIndex((o) => o.name === '关羽'), o = g.officers[guan];
+    const g = G.newGame(4, 1, 1), guan = PD.officers.findIndex((o) => o.key === 'guan_yu'), o = g.officers[guan];
     assert.equal(o.war, 100, 'the pack\'s 100 comes through a new game');
     assert.deepEqual(officerFields().filter(([k]) => ['war', 'int', 'virtue', 'hp'].includes(k)).map(([, , , hi]) => hi), [100, 100, 100, 100]);
     assert.equal(setOfficer(g, guan, 'war', 100), 100, 'restoring his own value keeps it');

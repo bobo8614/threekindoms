@@ -14,7 +14,8 @@ contextBridge.exposeInMainWorld('desktop', {
   onUiZoom: (f) => { ipcRenderer.on('desktop:ui-zoom', (_e, z) => f(z)); },
   // A game is on that closing the window would lose: the window's ✕, Alt+F4 and ⌘Q then ask first (main.js).
   setUnsaved: (on) => ipcRenderer.send('desktop:unsaved', !!on),
-  // 系统 → 文字 (src/lang.js): 'hans' or 'hant', so the window's own questions (closing with a game on) read as the page does.
+  // 系统 → 文字 (src/lang.js): 'hans', 'hant' or 'en', so the window's own words (its questions, the error box, the macOS menu)
+  // read as the page does (main.js useLang).
   setLang: (lang) => ipcRenderer.send('desktop:lang', String(lang)),
   // 退出游戏: the page has already asked the player, so this closes without asking again.
   quit: () => ipcRenderer.send('desktop:quit'),

@@ -4,8 +4,10 @@
 // automatically whenever the action panel (.actpanel: 计略 / 攻击) is open.
 // On the desktop 2D flat map the board is never shrunk for the roster: when horizontal margin is enough to clear it,
 // the board shifts right and the roster starts open; otherwise the flat map starts collapsed (N or click to toggle).
-import { CASTLE, ATTACK_COST } from './core/field.js';
-import { name, maxHp as maxHpOf } from './core/game.js';
+import { CASTLE, ATTACK_COST, STRATS } from './core/field.js';
+import { name, maxHp as maxHpOf, villageName } from './core/game.js';
+import { t, tn } from './core/i18n.js';
+import { holdName, villageMark, SHOP_KINDS } from './war/shared.js';
 import { readFlag, writeFlag, PREF } from './prefs.js';
 import { PHONE } from './phone.js';
 import { FLAT_INSET } from './warmap2d.js';
@@ -13,7 +15,6 @@ import { FLAT_INSET } from './warmap2d.js';
 const ROSTER_W = 168; // desktop panel width (px); left 12 + 168 + 8 gap = 188 px leftClear on 2D
 const ROSTER_CLEAR = 12 + ROSTER_W + 8;
 const TROOPS_FULL = 1000;
-const VILLAGE_MARK = { 病院: ['医', '病院'], 武器店: ['武', '武器店'], 米店: ['米', '米店'] };
 const ACT_STAGES = new Set(['strats', 'targets', 'confirm', 'attacks', 'strike']);
 
 export function createWarRoster(war, host, { blocking = () => false } = {}) {
@@ -22,12 +23,12 @@ export function createWarRoster(war, host, { blocking = () => false } = {}) {
 
   const box = document.createElement('div');
   box.className = 'panel warroster';
-  box.setAttribute('aria-label', '我军武将');
+  box.setAttribute('aria-label', t('roster.aria'));
 
   const head = document.createElement('button');
   head.type = 'button';
   head.className = 'wr-head';
-  head.title = PHONE ? '我军武将名单' : '我军武将名单（N）';
+  head.title = PHONE ? t('roster.title') : t('roster.title_key');
   const title = document.createElement('span');
   title.className = 'wr-title';
   const caret = document.createElement('span');
@@ -38,7 +39,7 @@ export function createWarRoster(war, host, { blocking = () => false } = {}) {
   const list = document.createElement('div');
   list.className = 'wr-list';
   list.setAttribute('role', 'listbox');
-  list.setAttribute('aria-label', '我军武将名单');
+  list.setAttribute('aria-label', t('roster.title'));
 
   box.append(head, list);
   host.append(box);
@@ -141,13 +142,13 @@ export function createWarRoster(war, host, { blocking = () => false } = {}) {
 
   const badgesOf = (u, canAct) => {
     const out = [];
-    if (u.qimen) out.push(['奇', 'qimen', field.kongmingOn() ? `奇门遁甲（余${u.qimen}日）` : `奇门遁甲（余${u.qimen}日，诸葛亮不在场）`]);
-    else if (u.stop) out.push(['困', 'hold', `${u.stopBy ?? '受困'}（余${u.stop}日）`]);
-    if (field.ambush?.[u.side]?.u === u) out.push(['伏', 'ambush', '伏兵中']);
+    if (u.qimen) out.push([t('roster.badge_qimen'), 'qimen', tn(field.kongmingOn() ? 'roster.days_left' : 'roster.qimen_idle', u.qimen, { what: STRATS[15].name })]);
+    else if (u.stop) out.push([t('roster.badge_hold'), 'hold', tn('roster.days_left', u.stop, { what: holdName(u) })]);
+    if (field.ambush?.[u.side]?.u === u) out.push([t('roster.badge_ambush'), 'ambush', t('war.in_ambush')]);
     const vk = field.village(u)?.kind;
-    if (vk && VILLAGE_MARK[vk]) out.push([VILLAGE_MARK[vk][0], 'place', `所在：${VILLAGE_MARK[vk][1]}`]);
-    else if (field.terr(u.x, u.y) === CASTLE) out.push(['城', 'place', '驻守城池']);
-    if (canAct && field.pool[human] >= ATTACK_COST && field.adjacentEnemies(u).length > 0) out.push(['攻', 'atk', '相邻有敌将可攻击']);
+    if (vk && SHOP_KINDS.has(vk)) out.push([villageMark(vk), 'place', t('roster.at', { place: villageName(vk) })]);
+    else if (field.terr(u.x, u.y) === CASTLE) out.push([t('roster.badge_castle'), 'place', t('roster.in_castle')]);
+    if (canAct && field.pool[human] >= ATTACK_COST && field.adjacentEnemies(u).length > 0) out.push([t('roster.badge_attack'), 'atk', t('roster.can_attack')]);
     return out;
   };
 
@@ -172,7 +173,7 @@ export function createWarRoster(war, host, { blocking = () => false } = {}) {
   }
 
   function render(mine, canAct, waiting) {
-    title.innerHTML = `我军 <b>${mine.length}</b>`;
+    title.innerHTML = t('roster.head', { n: mine.length });
     box.classList.toggle('waiting', waiting);
     const sel = war.st.sel;
     const prevScroll = list.scrollTop;
@@ -189,7 +190,8 @@ export function createWarRoster(war, host, { blocking = () => false } = {}) {
       btn.dataset.unit = String(u.id);
       btn.setAttribute('role', 'option');
       btn.setAttribute('aria-selected', String(isSel));
-      btn.title = `${u.commander ? '总大将 ' : ''}${name(u.id)}　兵 ${o.soldiers}　体 ${o.hp}/${mhp}${badges.length ? `　${badges.map((b) => b[2]).join('、')}` : ''}${isSel ? '\n再点一次居中定位' : ''}`;
+      const row = t('roster.row', { who: u.commander ? t('roster.commander', { who: name(u.id) }) : name(u.id), troops: o.soldiers, hp: o.hp, max: mhp });
+      btn.title = `${badges.length ? t('roster.row_badges', { row, badges: badges.map((b) => b[2]).join(t('war.list_sep')) }) : row}${isSel ? `\n${t('roster.again')}` : ''}`;
 
       const top = document.createElement('span');
       top.className = 'wr-top';

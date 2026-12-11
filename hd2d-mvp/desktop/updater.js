@@ -310,7 +310,8 @@ function planUpdate(p, { base, state: s, shellApi, manual, havePacks = new Set()
 // ---------- the updater ----------
 // opts: { dir, base: { version, commit }, channel, shellApi, keys, manifestUrl, fetch, allowHttp, log, emit }
 function createUpdater(opts) {
-  const { dir, base, channel, shellApi, keys, manifestUrl, fetch, allowHttp = false, log = () => {}, emit = () => {} } = opts;
+  // say(key): the player's words for what went wrong (main.js: the game's display tables, desktop.* keys, in the page's language).
+  const { dir, base, channel, shellApi, keys, manifestUrl, fetch, allowHttp = false, log = () => {}, emit = () => {}, say = (key) => key } = opts;
   if (!isVersion(base.version)) throw new Error(`package version ${base.version}`);
   const loaded = loadState(dir, base, channel);
   let s = loaded.state;
@@ -402,7 +403,7 @@ function createUpdater(opts) {
       } catch (err) {
         plan = null;
         log(`updates: check failed: ${err.message || err}`);
-        tell({ phase: 'error', manual, error: ac.signal.aborted ? '连接超时' : '无法取得更新信息', detail: String(err.message || err) });
+        tell({ phase: 'error', manual, error: say(ac.signal.aborted ? 'desktop.update_timeout' : 'desktop.update_unreachable'), detail: String(err.message || err) });
       } finally { clearTimeout(timer); }
       return status;
     },
@@ -429,7 +430,7 @@ function createUpdater(opts) {
       } catch (err) {
         try { fs.rmSync(path.join(dir, 'staging'), { recursive: true, force: true }); } catch {}
         if (ac.signal.aborted) { log('updates: download cancelled'); tell({ phase: 'update', ...mine, downloads: undefined, deletes: undefined, cancelled: true }); }
-        else { log(`updates: download failed: ${err.message || err}`); tell({ phase: 'error', error: '下载失败', detail: String(err.message || err), retry: 'download' }); }
+        else { log(`updates: download failed: ${err.message || err}`); tell({ phase: 'error', error: say('desktop.update_download_failed'), detail: String(err.message || err), retry: 'download' }); }
       } finally { job = null; }
       return status;
     },

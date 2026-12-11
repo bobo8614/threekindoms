@@ -6,7 +6,7 @@
 // and NODE_PATH to the global node_modules that holds playwright (docs/dev/pitfalls, 测试与工具).
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { crc32, deflateRawSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { launchChrome } from '../tools/headless.mjs';
@@ -123,6 +123,15 @@ export async function skipIntro(page) {
   throw new Error('the title opening did not end');
 }
 
+// A test data pack, tools/fixtures/packs/<id>, served as mods/<id>/ through the context's routes (core/pack.js readPack):
+// pack.json, its data files and its locales/<locale>.json; a file the pack does not have is a 404, as from a static server.
+export function fixturePack(ctx, id) {
+  const dir = new URL(`../tools/fixtures/packs/${id}/`, import.meta.url), at = new RegExp(`/mods/${id}/((?:locales/)?[A-Za-z-]+\\.json)$`);
+  return ctx.route(at, (r) => {
+    const f = new URL(r.request().url().match(at)[1], dir);
+    return existsSync(f) ? r.fulfill({ path: fileURLToPath(f), contentType: 'application/json' }) : r.fulfill({ status: 404 });
+  });
+}
 // The campaign on this page as a save record, to start later pages on the same turn without replaying it.
 export const saveCampaign = (page) => page.evaluate(() => { const { g, G } = window.__game; G.save(g, 1); return localStorage.getItem('haou-hd2d-save:1'); });
 

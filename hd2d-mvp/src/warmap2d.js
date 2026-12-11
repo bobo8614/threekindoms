@@ -12,6 +12,7 @@ import { createSky2d } from './skyfx2d.js';
 import { rng } from './pixel.js';
 import { PHONE, TOUCH, FLAT_DPR, margins } from './phone.js';
 import { labelK } from './labelsize.js';
+import { t } from './core/i18n.js';
 
 const KIND = ['forest', 'sand', 'grass', 'river', 'hill', 'castle'];
 // px kept for the HUD strips (ui.css body.flat2d). Under 1200 px the foe's card stacks as a strip above ours (ui.css .unitpanel.compare), so the bottom strip is that much taller.
@@ -136,7 +137,7 @@ const MARK = { move: ['rgba(255, 184, 31, 0.13)', 'rgba(255, 196, 60, 1)', 'rgba
   deploy: ['rgba(77, 255, 184, 0.14)', 'rgba(120, 255, 205, 1)', 'rgba(170, 255, 220, 0.3)'], path: ['rgba(255, 220, 120, 0.34)', 'rgba(255, 242, 200, 1)'] };
 const SIDE = { attacker: ['#2f5cc4', '#9cc2ff'], defender: ['#b8322c', '#ffb0a0'] };
 // The ground view's plaques by terrain (FOREST…CASTLE, then a village): the manual's name, an edge in its colour.
-const GROUND = [['林', '#5fae4a'], ['沙', '#d8b46a'], ['平', '#b8d878'], ['河', '#5aa8e8'], ['山', '#b08860'], ['城', '#b8b0c0'], ['村', '#e8a040']];
+const GROUND = [['forest', '#5fae4a'], ['sand', '#d8b46a'], ['plain', '#b8d878'], ['river', '#5aa8e8'], ['mountain', '#b08860'], ['castle', '#b8b0c0'], ['village', '#e8a040']]; // map.cell_<kind>
 
 // war: the war view's API (src/warview.js); G: its painted materials. Returns the same API with the drawing,
 // the camera and the pointer replaced; the 3D scene is not drawn at all.
@@ -341,7 +342,8 @@ export function flatten(war, G, blankScene) {
     // cell's upper left corner, under the generals.
     const fsV = Math.round(Math.max(10, ch * 0.36) * LK); g.font = `${fsV}px "Noto Serif SC", serif`; g.textBaseline = 'middle'; g.textAlign = 'center';
     for (const v of s.villages) {
-      const X = ox + v.x * c + 2, Y = oy + v.y * ch + 2, w = fsV + 6, hh = fsV + 4;
+      // A sign of one glyph is square; a word (English) is as wide as it reads.
+      const X = ox + v.x * c + 2, Y = oy + v.y * ch + 2, w = [...v.icon].length > 1 ? Math.ceil(g.measureText(v.icon).width) + 8 : fsV + 6, hh = fsV + 4;
       g.fillStyle = 'rgba(12, 9, 5, 0.72)'; g.fillRect(X, Y, w, hh);
       g.strokeStyle = 'rgba(214, 178, 108, 0.85)'; g.lineWidth = 1; g.strokeRect(X + 0.5, Y + 0.5, w - 1, hh - 1);
       g.fillStyle = '#f4e8cc'; g.fillText(v.icon, X + w / 2, Y + hh / 2 + 1);
@@ -360,7 +362,7 @@ export function flatten(war, G, blankScene) {
     const plate = new Map();
     for (const v of units) {
       const o = field.O(v.u.id), full = all || s.sel === v.u || here(v, s.hover);
-      const label = `${v.u.commander ? '★' : ''}${name(v.u.id)}`, stats = `兵${o.soldiers}　体${o.hp}`, sf = Math.round(fs * 0.86);
+      const label = `${v.u.commander ? '★' : ''}${name(v.u.id)}`, stats = t('war.tag_stats', { troops: o.soldiers, hp: o.hp }), sf = Math.round(fs * 0.86);
       g.font = `bold ${fs}px "Noto Serif SC", serif`; let tw = g.measureText(label).width;
       if (full) { g.font = `${sf}px "Noto Serif SC", serif`; tw = Math.max(tw, g.measureText(stats).width); }
       // 奇门遁甲's day count (or that 诸葛亮 is gone) as a small violet line under the name, and a 虚兵 / 连环 hold as an amber
@@ -500,11 +502,12 @@ export function flatten(war, G, blankScene) {
     if (tv > 0.01) {
       const cells = new Set(s.hover ? [`${s.hover.x},${s.hover.y}`] : []);
       for (const v of units) { const x = Math.round(v.x), y = Math.round(v.y); for (let d = 0; d < 3 && y - d >= 0; d++) cells.add(`${x},${y - d}`); }
-      const fsT = Math.round(Math.max(11, ch * 0.34) * LK), w = fsT + 10, hh = fsT + 6;
+      const fsT = Math.round(Math.max(11, ch * 0.34) * LK), hh = fsT + 6;
       g.font = `bold ${fsT}px "Noto Serif SC", serif`;
       for (const key of cells) {
         const [x, y] = key.split(',').map(Number), X = ox + x * c, Y = oy + y * ch;
-        const t = field.villages.some((q) => q.x === x && q.y === y) ? 6 : field.terr(x, y), [glyph, tint] = GROUND[t];
+        const kind = field.villages.some((q) => q.x === x && q.y === y) ? 6 : field.terr(x, y), [cell, tint] = GROUND[kind], glyph = t(`map.cell_${cell}`);
+        const w = [...glyph].length > 1 ? Math.ceil(g.measureText(glyph).width) + 10 : fsT + 10; // a glyph's chip is square, a word's as wide as it reads
         g.globalAlpha = tv * 0.6; g.strokeStyle = '#fff0c8'; g.lineWidth = 1; g.strokeRect(X + 1.5, Y + 1.5, c - 3, ch - 3);
         const PX = Math.round(X + (c - w) / 2) + 0.5, PY = Math.round(Y + (ch - hh) / 2) + 0.5;
         g.globalAlpha = tv;

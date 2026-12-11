@@ -65,7 +65,7 @@ test('one scout command can inspect several cities in the city panel, with no wi
     assert.equal(await page.locator('.shade').count(), 0, `${city.name} opens no window of its own`);
     assert.equal(await picker().count(), 1, 'the picker stays up for the next city');
     const panel = page.locator('.citypanel');
-    assert.ok(await panel.locator('.stats [data-k="金"]').count(), `${city.name} shows its city stats in the panel`);
+    assert.ok(await panel.locator('.stats [data-k="gold"]').count(), `${city.name} shows its city stats in the panel`);
     assert.ok(await panel.locator('.scouting-tag').count(), 'the panel says it is the scout report');
     assert.equal(await panel.evaluate((e) => getComputedStyle(e).opacity), '1', 'the report is not dimmed with the rest of the HUD');
     assert.match(await picker().textContent(), new RegExp(`${city.name}的情报在左侧`));
@@ -281,7 +281,7 @@ test('on the phone each city still opens the scout window, and the session goes 
     assert.equal(await p.locator('body.scouting').count(), 0, 'the desktop session is not used on the phone');
     await pick.getByRole('button', { name: cities.near.name, exact: true }).click();
     await view(cities.near).waitFor();
-    assert.ok(await view(cities.near).locator('.stats [data-k="金"]').count(), 'the window shows the city stats');
+    assert.ok(await view(cities.near).locator('.stats [data-k="gold"]').count(), 'the window shows the city stats');
     assert.ok(await view(cities.near).locator('tr[data-id]').count(), 'and its officers');
     await view(cities.near).getByRole('button', { name: '继续侦察', exact: true }).click();
     await pick.waitFor();
