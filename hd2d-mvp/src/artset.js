@@ -4,6 +4,8 @@
 // shell: an online update brings new pages but never a new shell, and this way a 0.4.4 or 0.4.5 package takes the pack too.
 // An officer the pack has no picture for (one added after it was made) keeps the shipped set's, all of his together: one
 // officer never shows two styles between his portrait and his moods. The choice and the pack are this machine's, not a game's.
+// The APK carries the 旧版 itself (assets/ai/classic/, desktop/build-app.mjs --mobile): it is read in place, and the first start
+// asks which set to wear (artUnchosen; src/app.js chooseArtFirst).
 import { setPortraits, setFaces, setHalfbody, setShipped, restyleArt } from './ui.js';
 import { zipEntries } from './unzip.js';
 import { t } from './core/i18n.js';
@@ -28,6 +30,7 @@ export function setOf(url, { portraits = [], faces = [], halfbody = [] } = {}) {
   return { portraits: p, faces: f, halfbody: hb };
 }
 const shippedSet = (lists) => setOf((rel) => `assets/ai/${rel}`, lists);
+const CLASSIC = 'assets/ai/classic/'; // the 旧版 the APK ships (desktop/build-app.mjs --mobile)
 
 // What the page shows with the pack chosen: the pack's pictures for every officer it has a portrait and all four moods of,
 // the shipped ones for the rest.
@@ -60,10 +63,11 @@ async function readFiles() {
   finally { d.close(); }
 }
 
-let base = shippedSet(), classic = null, pack = null, urls = [], lost = false;
-let choice = (() => { try { return globalThis.window && localStorage.getItem(ART_CHOICE) === 'classic' ? 'classic' : 'v2'; } catch { return 'v2'; } })();
+let base = shippedSet(), classic = null, pack = null, urls = [], lost = false, bundled = false;
+const stored = () => { try { return globalThis.window ? localStorage.getItem(ART_CHOICE) : null; } catch { return null; } };
+let choice = stored() === 'classic' ? 'classic' : 'v2';
 const remember = () => { try { localStorage.setItem(ART_CHOICE, choice); } catch {} };
-const forget = () => { for (const u of urls) URL.revokeObjectURL(u); urls = []; classic = null; };
+const forget = () => { for (const u of urls) URL.revokeObjectURL(u); urls = []; if (!bundled) classic = null; };
 // The pack's pictures as blob: addresses, made once a run when the pack is first shown.
 async function openPack() {
   if (classic || !pack) return;
@@ -83,6 +87,20 @@ export async function loadArt({ desk = false } = {}) {
   const [portraits, faces] = await Promise.all(['portraits', 'faces'].map((k) => json(`assets/ai/${k}/index.json`)));
   base = shippedSet({ portraits: portraits ?? [], faces: faces ?? [] });
   setShipped(base);
+  // The APK carries the 旧版 itself (desktop/build-app.mjs --mobile, assets/ai/classic/): read in place, nothing to import. A pack
+  // imported or downloaded into this device's store before (the 0.4.6–0.4.8 APK) is the same pictures: its room is given back.
+  const own = await json(`${CLASSIC}pack.json`);
+  if (own) {
+    const lists = Object.fromEntries(await Promise.all(['portraits', 'faces', 'halfbody'].map(async (k) => [k, (await json(`${CLASSIC}${k}/index.json`)) ?? []])));
+    const set = setOf((rel) => `${CLASSIC}${rel}`, lists), officers = wholeOfficers(set);
+    if (officers) {
+      bundled = true; classic = set;
+      pack = { name: String(own.name ?? t('art.classic_pack')), version: String(own.version ?? ''), lists, officers, bytes: 0, bundled: true };
+      if (globalThis.indexedDB) db().then((d) => removeStored(d).finally(() => d.close())).catch(() => {});
+      show();
+      return;
+    }
+  }
   if (desk) {
     pack = await readMeta().catch(() => null) ?? null;
     if (choice === 'classic') {
@@ -94,7 +112,11 @@ export async function loadArt({ desk = false } = {}) {
 }
 export const artLost = () => { const l = lost; lost = false; return l; };
 // name: the pack's own (its pack.json), else the classic pack's name in the player's language.
-export const classicPack = () => (pack ? { name: pack.name ?? t('art.classic_pack'), version: pack.version, officers: pack.officers, bytes: pack.bytes } : null);
+export const classicPack = () => (pack ? { name: pack.name ?? t('art.classic_pack'), version: pack.version, officers: pack.officers, bytes: pack.bytes, bundled: !!pack.bundled } : null);
+// The 旧版 came with the game (the APK) and this device has not chosen between the two yet: the first start asks (src/app.js).
+export const artUnchosen = () => bundled && stored() == null;
+// The same officer in each set, for that question: { v2, classic } picture addresses.
+export const artSample = (id) => ({ v2: base.portraits[id] ?? null, classic: bundled ? classic.portraits[id] ?? null : null });
 export const artSet = () => (choice === 'classic' && classic ? 'classic' : 'v2');
 export async function setArtSet(c) {
   choice = c === 'classic' && pack ? 'classic' : 'v2';
@@ -167,6 +189,7 @@ export async function importArt(picked, progress = () => {}) {
 async function removeStored(d) { const tx = d.transaction(['files', 'meta'], 'readwrite'); tx.objectStore('files').clear(); tx.objectStore('meta').delete('pack'); await done(tx); }
 // Deletes the imported pack (the shipped set is shown again).
 export async function removeArt() {
+  if (bundled) return; // the game's own copy: nothing to delete
   const d = await db(); try { await removeStored(d); } finally { d.close(); }
   pack = null; choice = 'v2'; remember(); forget(); show();
   if (typeof document !== 'undefined') restyleArt(document);

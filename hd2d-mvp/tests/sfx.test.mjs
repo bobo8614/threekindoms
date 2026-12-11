@@ -5,7 +5,7 @@
 // war-start phrase (123, sfx-horn).
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { startGame, newCampaign, closeMessages, skipIntro } from './game.mjs';
+import { startGame, newCampaign, closeMessages, skipIntro, trackAudio } from './game.mjs';
 
 let game, page;
 before(async () => { game = await startGame(); page = await game.open(); await skipIntro(page); }); // the title's own arrow is not in the test
@@ -239,11 +239,94 @@ test('the 白兵 cut-in from the war map plays no phrase, only the 白兵 theme'
   await p.context().close();
 });
 
+const persuadeExits = [[2, '退出单挑', 83], [3, '双方收兵', 65], [4, '转营', 30]];
+for (const [outcome, label, loyalty] of persuadeExits) test(`关羽说服文丑：${label}的退场配乐`, async () => {
+  const p = await game.open();
+  await p.evaluate(async () => { (await import('./src/pace.js')).setPace(4); (await import('./src/vignette.js')).setVignettes(false); });
+  await newCampaign(p);
+  await p.evaluate(() => {
+    const { g, debug } = window.__game;
+    const from = g.cities.find((c) => c.officers.includes(38)), to = g.cities.find((c) => c.officers.includes(191));
+    for (const id of [...from.officers, ...to.officers]) g.officers[id].soldiers ||= 600;
+    debug.fieldWar(debug.setupWar(g, { from: from.id, to: to.id, ids: [222, 38], commander: 222, gold: 100, rice: 400 }), 'att');
+  });
+  await p.waitForFunction(() => window.__game.war?.finishDeploy && document.body.dataset.screen === 'war');
+  await p.evaluate(() => {
+    const { debug, war } = window.__game, field = war.field;
+    const guan = field.side('att').find((u) => u.id === 38), wen = field.side('def').find((u) => u.id === 191);
+    window.__fight = debug.cutIn(field, guan, wen, field.attack(guan, wen), field.terr(wen.x, wen.y));
+  });
+  await p.locator('.tq-form').first().click(); await p.locator('.tq-deploy:not(.arming)').click();
+  await p.waitForSelector('.tq-start button:not(.arming)');
+  await p.evaluate(() => { window.__tq.startDuel('a'); });
+  await p.locator('.tq-start button:not(.arming)').click();
+  const persuade = p.locator('.dcmd', { hasText: '说得' });
+  await persuade.waitFor();
+  const calls = await trackAudio(p);
+  await p.evaluate(([outcome, loyalty]) => {
+    const duel = window.__tq.duel;
+    duel.side.d.o.loyalty = loyalty;
+    duel.side.d.hp = duel.side.d.o.hp = 66;
+    const slot = duel.persuadeTable('a').indexOf(outcome), roll = duel.r;
+    if (slot < 0) throw new Error(`说得表中缺少结果 ${outcome}`);
+    duel.r = (n) => n === 8 ? slot : roll(n);
+    const { audio, debug } = window.__game, view = debug.duelView, pullBack = view.pullBack.bind(view);
+    view.pullBack = async () => { await pullBack(); window.__exitTheme = audio.bgmKey; };
+  }, [outcome, loyalty]);
+  await persuade.click();
+  if (outcome === 2) {
+    await p.waitForFunction(() => window.__tq.side.d.brokeOff && window.__game.audio.bgmKey === 'bgm-skirmish');
+    assert.equal(await p.evaluate(() => window.__tq.side.d.cmd.gen), 'retreat');
+    const played = await calls(); // subsequent effects belong to the resumed 白兵
+    assert.deepEqual(weapon(played.slice(0, played.indexOf('bgm-skirmish') + 1)), ['bgm-skirmish']);
+  } else {
+    await p.waitForSelector('.tq-result');
+    assert.equal(await p.evaluate(() => window.__tq.over.why), outcome === 3 ? 'parley' : 'defect');
+    assert.deepEqual(weapon(await calls()), []);
+    assert.equal(await p.evaluate(() => window.__game.audio.bgmKey), null);
+    await p.locator('.tq-result button').click();
+    await p.evaluate(() => window.__fight);
+    assert.deepEqual(weapon(await calls()), ['bgm-battle']);
+    assert.equal(await p.evaluate(() => window.__game.war.field.alive.find((u) => u.id === 191)?.side), outcome === 3 ? 'def' : 'att');
+  }
+  assert.equal(await p.evaluate(() => window.__exitTheme), 'bgm-duel');
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
+test('关羽主动降参于文丑：确认时播放一次被俘乐句，结算时不重启白兵曲', async () => {
+  const p = await game.open();
+  await p.evaluate(() => { window.__game.debug.quickTactical(38, 191, 2); });
+  await p.locator('.tq-form').first().click(); await p.locator('.tq-deploy:not(.arming)').click();
+  await p.waitForSelector('.tq-start button:not(.arming)');
+  await p.evaluate(() => { window.__tq.startDuel('a'); });
+  await p.locator('.tq-start button:not(.arming)').click();
+  const surrender = p.locator('.dcmd', { hasText: '降参' });
+  await surrender.click();
+  await p.evaluate(() => {
+    const a = window.__game.audio;
+    window.__sounds = [];
+    a.cue = (key, opts) => { window.__sounds.push([key, opts]); return true; };
+    a.sfx = a.playBgm = (key) => window.__sounds.push(key);
+    const view = window.__game.debug.duelView, act = view.act.bind(view);
+    view.act = (action, ctx) => { window.__sounds.push(action.cmd); return act(action, ctx); };
+  });
+  await p.getByRole('button', { name: '取消', exact: true }).click();
+  await surrender.click();
+  assert.deepEqual(await heard(p), []);
+  await p.getByRole('button', { name: '投降', exact: true }).click();
+  await p.waitForSelector('.tq-result');
+  assert.deepEqual(await p.evaluate(() => [window.__tq.side.a.id, window.__tq.side.a.fate, window.__tq.side.d.id]), [38, 'captured', 191]);
+  assert.deepEqual(weapon(await heard(p)), [['cue-capture', { resume: false }], 'surrender']);
+  assert.deepEqual(p.errors, []);
+  await p.context().close();
+});
+
 test('a 单挑 that ends in a death plays the result phrase whoever fell; a retreat plays nothing', async () => {
   const r = await page.evaluate(async () => {
     const { duelEndSound } = await import('./src/tacticalhud.js');
-    return { mineDied: duelEndSound({ dead: 1, winner: 2 }, false), foeDied: duelEndSound({ dead: 2, winner: 1 }, true), captured: duelEndSound({ captured: 1, winner: 2 }, false),
-      fled: duelEndSound({ retreated: 1, winner: 2 }, false), foeFled: duelEndSound({ retreated: 2, winner: 1 }, true) };
+    return { mineDied: duelEndSound({ dead: 1, winner: 2 }), foeDied: duelEndSound({ dead: 2, winner: 1 }), captured: duelEndSound({ captured: 1, winner: 2 }),
+      fled: duelEndSound({ retreated: 1, winner: 2 }), foeFled: duelEndSound({ retreated: 2, winner: 1 }) };
   });
   assert.deepEqual(r, { mineDied: 'sfx-victory', foeDied: 'sfx-victory', captured: 'sfx-victory', fled: null, foeFled: null });
 });

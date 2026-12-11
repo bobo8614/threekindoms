@@ -151,6 +151,33 @@ for (const { dir, ref: [from, to], in: file } of WEBP) {
   writeFileSync(join(out, file), src.replaceAll(from, to));
 }
 
+// --mobile: the 旧版立绘 (0.4.4 and before, with the waist-up figures) ride in the APK under assets/ai/classic/, as the game shipped
+// them before 91ae9332 put the 铁线工笔 set in their place (the same pictures as tools/build_classic_art_pack.mjs's zip); the player
+// picks one on the first start (src/artset.js artUnchosen). Re-encoded below as the shipped set is. A clone without that history
+// (the open-source mirror) builds without them, and the game then offers only the 铁线工笔 set as before.
+const CLASSIC_REF = '91ae9332^', CLASSIC_DIRS = ['portraits', 'faces', 'halfbody'];
+if (MOBILE) {
+  let ref = null;
+  try { ref = execFileSync('git', ['rev-parse', '--verify', '-q', '--short', `${CLASSIC_REF}^{commit}`], { cwd: game, encoding: 'utf8' }).trim(); } catch {}
+  if (!ref) console.warn(`  --mobile: ${CLASSIC_REF} is not in this clone; the APK goes without the classic portraits`);
+  else {
+    const tmp = join(out, '..', `.classic-${process.pid}`);
+    rmSync(tmp, { recursive: true, force: true }); mkdirSync(tmp, { recursive: true });
+    try {
+      const tar = execFileSync('git', ['archive', '--format=tar', ref, '--', ...CLASSIC_DIRS.map((d) => `assets/ai/${d}`)], { cwd: game, maxBuffer: 1 << 30 });
+      execFileSync('tar', ['-x', '-C', tmp], { input: tar, maxBuffer: 1 << 30 });
+      for (const d of CLASSIC_DIRS) {
+        const src = join(tmp, 'assets/ai', d), dst = join(out, 'assets/ai/classic', d);
+        const list = JSON.parse(readFileSync(join(src, 'index.json'), 'utf8')).map(String).filter((k) => existsSync(join(src, `${k}.webp`)));
+        mkdirSync(dst, { recursive: true });
+        for (const k of list) { cpSync(join(src, `${k}.webp`), join(dst, `${k}.webp`)); files++; bytes += statSync(join(dst, `${k}.webp`)).size; }
+        writeFileSync(join(dst, 'index.json'), JSON.stringify(list));
+      }
+      writeFileSync(join(out, 'assets/ai/classic/pack.json'), `${JSON.stringify({ version: '0.4.4', from: ref })}\n`);
+    } finally { rmSync(tmp, { recursive: true, force: true }); }
+  }
+}
+
 // --mobile: re-encode in place under the same names (see the header). Each output is cached by its input and
 // settings; an encoding that comes out larger than its source keeps the source.
 const mobileCache = join(here, '.mobile-cache');
@@ -173,6 +200,9 @@ if (MOBILE) {
     { dir: 'assets/ai/portraits', args: ['-resize', '640', '0', '-q', '78'] },
     { dir: 'assets/ai/faces', args: ['-resize', '288', '0', '-q', '78'] },
     { dir: 'assets/ai/warground/maps', args: ['-q', '72'] },
+    { dir: 'assets/ai/classic/portraits', args: ['-resize', '640', '0', '-q', '78'] },
+    { dir: 'assets/ai/classic/faces', args: ['-resize', '288', '0', '-q', '78'] },
+    { dir: 'assets/ai/classic/halfbody', args: ['-q', '75'] },
   ];
   const rows = SETS.flatMap(({ dir, args }) => listIn(dir, /\.webp$/).map((file) => ({ file, label: dir, args: [...args, '-alpha_q', '100', '-sharp_yuv', '-metadata', 'none'] })));
   await recode(rows, '.webp', (src, dst, args) => run('cwebp', ['-quiet', ...args, src, '-o', dst]))

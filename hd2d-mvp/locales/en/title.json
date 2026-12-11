@@ -118,7 +118,7 @@
  "title.sangu_title": "Original: whether a talent joins depends on the {search} result and the ruler they favor · Three Visits: when a city's next talent can be found, your 3rd {search} there always recruits them, whoever they favor. Saved with this game's records",
  "title.warlike_row": "AI aggression: {mode}",
  "title.warlike_on": "Warlike",
- "title.warlike_title": "Original: most turns the AI can't muster the officers and gold to march, so it rarely goes to war · Warlike (new in the remake): the AI drafts and refills troops monthly, develops what each city lacks, and has more land, industry, officers and troops than in the original; it spends on domestic affairs first, so Easy and Normal AIs fight each other less than in the original. The higher the difficulty, the fiercer: Easy needs as many officers to set out as the original and searches a little more; Normal searches more and attacks cities with few troops; Hard also gets extra resources: +150% gold and rice income, one more order each month, officers who fought refilled at the start of the next turn, faster development, and new recruits with up to 95 Loyalty (harder to spread rumors about, can't be enticed). Battle strength itself is unchanged. Saved with this game's records",
+ "title.warlike_title": "Original: most turns the AI can't muster the officers and gold to march, so it rarely goes to war · Warlike (new in the remake): the AI drafts and refills troops monthly, develops what each city lacks, and has more land, industry, officers and troops than in the original. The higher the difficulty, the fiercer: Easy needs as many officers to set out as the original and searches a little more; Normal searches more and attacks cities with few troops; Hard also gets extra resources: +150% gold and rice income, one more order each month, officers who fought refilled at the start of the next turn, faster development, and new recruits with up to 95 Loyalty. On Hard the AI builds disaster defenses to 99 ahead of the season, rewards officers below 76 loyalty first, and raises loyalty to 95 once gold for expeditions is reserved. Battle strength itself is unchanged. Saved with this game's records",
  "title.no_study_row": "Study: {mode}",
  "title.no_study_on": "Off",
  "title.no_study_title": "Original: officers with Int below 80 can study at the {study}, and the AI does too · Off: no one can study, and {study} is grayed out. Saved with this game's records",
@@ -146,5 +146,7 @@
  "title.save_editor_title": "Edit the officers', cities' and alliances' numbers in a record, or turn on the original's bug (the {ahuinan} copy) for a record. When done, press Save, then {load} in the game to play on",
  "title.war_log_title": "Recent battle reports",
  "title.system": "System",
- "title.system_button": "☰ System"
+ "title.system_button": "☰ System",
+ "title.art_choose": "Choose portraits",
+ "title.art_bundled": "Classic portraits, expressions and half-body art from v0.4.4 and earlier, for {n} officers."
 }

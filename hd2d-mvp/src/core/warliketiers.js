@@ -14,7 +14,7 @@ export const TIERS = [
   { search: 100, miss: 40, ronin: 100, roninMiss: 40, conscriptShare: 1, goldFloor: 100, refillPerMonth: Infinity,
     sourceExtra: 2, giveDrop: 1, keepDrop: 1, attackWeight: 4, strength: 1, target: 'fewestThenTroops',
     extraPoints: 10, loyaltyBonus: 10, loyaltyCap: 95, devK: 22, freeRefill: true,
-    popFloor: 250, rewardBelow: 70, floodBelow: 50, charityBelow: 60, incomeBonus: 150, incomeRiceBonus: 150 },
+    popFloor: 250, rewardBelow: 76, surplusRewardBelow: 95, floodBelow: 50, charityBelow: 60, incomeBonus: 150, incomeRiceBonus: 150 },
 ];
 
 export const tier = (g) => (g.warlike ? TIERS[g.level] : null);

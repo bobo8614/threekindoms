@@ -2,7 +2,7 @@
 // faction/difficulty/situation weights (`10:A19C` uses D4AD, so sums above 16 never reach the last
 // branches), then attack/vacant expansion, inner moves + BD7A reinforcement, diplomacy, or domestic work.
 import { data, rng, NONE, SERVING, UNAPPEARED, RONIN, roads, citiesOf, troopsOf, recruitLoyalty, books, isRuler, officerCity, searchQueue, maxHp, preferLost } from './game.js';
-import { tier, warlikePrelude, searchOdds, sourceExtra, giveDrop, keepDrop, extraPoints, devK, aiRecruitLoyalty, pickDomestic, adjustWeights, pickTarget, strongEnough } from './warlike.js';
+import { tier, warlikePrelude, searchOdds, sourceExtra, giveDrop, keepDrop, extraPoints, devK, aiRecruitLoyalty, rewardThreshold, pickDomestic, adjustWeights, pickTarget, strongEnough } from './warlike.js';
 import { setupWar, occupyEmpty, autoBattle } from './warcore.js';
 import { phantomWar } from './ahuinan.js';
 import { tableDraws } from './origrng.js';
@@ -419,9 +419,11 @@ function develop(field) {
     return true;
   };
 }
-// Officer who gets a reward: the least loyal below 70 (pickDomestic's rewardBelow must stay ≤ 70, or the warlike path
-// would choose a reward this finds no one for, and fail in that city every visit).
-const rewardTarget = (g, c) => [...c.officers].sort((a, b) => g.officers[a].loyalty - g.officers[b].loyalty).find((x) => g.officers[x].loyalty < 70);
+// Lowest loyalty first; officers tied for lowest keep their city order.
+function rewardTarget(g, c) {
+  const threshold = rewardThreshold(g, c);
+  return [...c.officers].sort((a, b) => g.officers[a].loyalty - g.officers[b].loyalty).find((id) => g.officers[id].loyalty < threshold);
+}
 export const DO = {
   land: develop('land'),
   industry: develop('industry'),
@@ -453,7 +455,9 @@ export const DO = {
     const id = rewardTarget(g, c);
     if (id == null) return false;
     const cost = 20 + r(10); if (c.gold < cost) return false;
-    c.gold -= cost; g.officers[id].loyalty = Math.min(100, g.officers[id].loyalty + data().rules.ai_domestic.study_reward_base_gain[g.level] + r(5));
+    c.gold -= cost;
+    const cap = tier(g)?.surplusRewardBelow ?? 100;
+    g.officers[id].loyalty = Math.min(cap, g.officers[id].loyalty + data().rules.ai_domestic.study_reward_base_gain[g.level] + r(5));
     return true;
   },
   // Otherwise study. 武将不能读书 (g.noStudy, game.js study): the draw finds no one to study, the same as no officer at 50–79.

@@ -10,10 +10,10 @@ let game;
 before(async () => { game = await startGame({ width: 854, height: 384 }); });
 after(() => game?.close());
 
-// A war on the player's turn on the phone layout, one enemy two cells from our best mind, his 计略 list open.
-async function choosing() {
-  const page = await game.open('&phone');
-  await newCampaign(page);
+// Open a general's 计略 list on the player's turn, with the units placed for the case.
+async function strategyMenu(placeUnits, query = '', ruler = '刘备') {
+  const page = await game.open('&phone' + query);
+  await newCampaign(page, ruler);
   await page.evaluate(() => {
     const { g, G, debug } = window.__game, home = g.factions[g.player].city;
     const to = G.roads(home).map((c) => g.cities[c]).filter((c) => c.faction !== g.player && c.faction !== G.NONE && c.officers.length)[0];
@@ -29,13 +29,7 @@ async function choosing() {
     await page.waitForFunction(() => { const f = window.__game.war.field; return f.turn === f.human && !document.querySelector('.banner, .panel.msg'); }, null, { timeout: 30000 });
   } finally { stop(); }
   assert.equal(await page.evaluate(() => document.body.classList.contains('phone')), true);
-  await page.evaluate(() => {
-    const w = window.__game.war, f = w.field;
-    const me = f.alive.filter((u) => u.side === f.human).sort((a, b) => f.O(b.id).int - f.O(a.id).int)[0];
-    const e = f.alive.find((u) => u.side !== f.human);
-    for (const [dx, dy] of [[2, 0], [0, 2], [-2, 0], [0, -2], [3, 0], [0, 3]]) { const x = me.x + dx, y = me.y + dy; if (f.inside(x, y) && !f.unitAt(x, y)) { e.x = x; e.y = y; break; } }
-    f.pool[f.human] = 30; w.clickCell(me.x, me.y);
-  });
+  await page.evaluate(placeUnits);
   await page.waitForTimeout(800);
   await page.locator('.unitpanel:not(.compare) .acts button', { hasText: '计略' }).first().click();
   await page.waitForTimeout(500);
@@ -46,17 +40,70 @@ async function choosing() {
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(rest);
   };
   const centre = async (loc) => { const b = await loc.boundingBox(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; };
+  return { page, tap, centre };
+}
+
+async function choosing() {
+  const menu = await strategyMenu(() => {
+    const w = window.__game.war, f = w.field;
+    const me = f.alive.filter((u) => u.side === f.human).sort((a, b) => f.O(b.id).int - f.O(a.id).int)[0];
+    const e = f.alive.find((u) => u.side !== f.human);
+    for (const [dx, dy] of [[2, 0], [0, 2], [-2, 0], [0, -2], [3, 0], [0, 3]]) { const x = me.x + dx, y = me.y + dy; if (f.inside(x, y) && !f.unitAt(x, y)) { e.x = x; e.y = y; break; } }
+    f.pool[f.human] = 30; w.clickCell(me.x, me.y);
+  });
+  const { page, tap, centre } = menu;
   // A 计略 with a target in reach, chosen as a phone does it: a tap to read it, a quick second tap to take it.
   const sid = await page.evaluate(() => [...document.querySelectorAll('.actpanel [data-sid]')].find((b) => b.getAttribute('aria-disabled') !== 'true' && b.dataset.sid !== '11')?.dataset.sid);
   assert.ok(sid != null, 'a 计略 with a target');
   const strat = await centre(page.locator(`.actpanel [data-sid="${sid}"]`));
   await tap(strat, 150); await tap(strat, 800);
   await page.waitForFunction(() => document.querySelector('.actpanel.targets'), null, { timeout: 5000 });
-  return { page, tap, centre };
+  return menu;
 }
 const panel = (page) => page.evaluate(() => {
   const go = document.querySelector('.actpanel .ap-go'), hint = document.querySelector('.actpanel .ap-sum .hint');
   return { confirm: !!window.__game.war.st.confirm, go: go.textContent, off: go.disabled || go.getAttribute('aria-disabled') === 'true', hint: hint && getComputedStyle(hint).display !== 'none' };
+});
+
+// Tap the visible part of the fourth row, even when the list clips its lower edge. A locator click would
+// scroll the button into view and hide the bug. The second touch must use the first one's exact coordinates.
+test('phone: 伪击转杀 stays under the finger while its description is open', async () => {
+  const { page, tap, centre } = await strategyMenu(() => {
+    const w = window.__game.war, f = w.field;
+    const me = f.side('att')[0], defender = f.side('def')[0], [x, y] = f.castle();
+    [defender.x, defender.y] = [x, y];
+    [me.x, me.y] = [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]].find(([cx, cy]) => f.inside(cx, cy) && !f.unitAt(cx, cy));
+    for (const enemy of f.side('def').slice(1)) if (f.terr(enemy.x, enemy.y) === 3) enemy.gone = true;
+    f.O(me.id).int = 80; f.pool.att = 30; w.clickCell(me.x, me.y);
+  }, '&safe=20,0,0,12', '曹操');
+  const list = page.locator('.ap-body.strats'), row = list.locator('[data-sid="6"]'), water = list.locator('[data-sid="4"]');
+  try {
+    for (const height of [346, 354, 360]) {
+      await page.setViewportSize({ width: 780, height });
+      for (const readWater of [false, true]) {
+        await page.locator('.actpanel .ap-back').click();
+        await page.locator('.unitpanel:not(.compare) .acts button', { hasText: '计略' }).first().click();
+        await page.waitForTimeout(200); // the panel's entrance animation
+        const bounds = await list.boundingBox(), label = await row.locator('span').boundingBox();
+        const bottom = Math.min(label.y + label.height, bounds.y + bounds.height);
+        assert.ok(bottom - label.y >= 2, `fourth row visible at height ${height}`);
+        const pt = { x: label.x + label.width / 2, y: (label.y + bottom) / 2 };
+        if (readWater) {
+          assert.equal(await water.getAttribute('aria-disabled'), 'true');
+          await tap(await centre(water));
+          assert.match(await page.locator('.ap-info').innerText(), /^乱水/);
+        }
+        await tap(pt, 150);
+        assert.match(await page.locator('.ap-info').innerText(), /^伪击转杀/);
+        assert.deepEqual(await list.boundingBox(), bounds, `list moved at height ${height}`);
+        assert.deepEqual(await row.locator('span').boundingBox(), label, `row moved at height ${height}`);
+        await tap(pt);
+        assert.equal(await page.locator('.actpanel.targets .ap-step span').last().innerText(), '伪击转杀');
+        await page.locator('.actpanel .ap-back').click(); // back to the list
+      }
+    }
+    assert.deepEqual(page.errors, []);
+  } finally { await page.context().close(); }
 });
 
 test('phone: the first tap on a target on the map picks it, right after the quick second tap that chose the 计略', async () => {

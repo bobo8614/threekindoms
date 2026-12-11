@@ -1501,6 +1501,10 @@ body.picking .record-hints { opacity: .55; }
 .modal[data-modal=art] { width: min(560px, 94vw); }
 .art-pick { display: flex; gap: 8px; margin: 0 0 6px; }
 .art-pick .btn { flex: 1; }
+.art-first { display: flex; gap: 14px; }
+.art-choice { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 8px 10px; }
+.art-choice img { height: min(56vh, 380px); max-width: 100%; object-fit: contain; }
+.art-choice b { font-size: 16px; }
 .art-body { min-height: 0; }
 .modal[data-modal=art] .foot { flex-wrap: wrap; }
 .modal[data-modal=art] .foot .art-remove { margin-right: auto; }

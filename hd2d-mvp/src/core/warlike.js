@@ -7,7 +7,7 @@
 // original's. Measured numbers: README 「电脑好战」, docs/电脑好战增强方案_2026-11-18.md §6.1. The 阿会喃 march
 // (core/ahuinan.js) keeps the original count.
 
-import { conscriptNeed, conscript, conscriptMax, assignTroops, citiesOf, roads, NONE, SERVING, factionOf, troopsOf } from './game.js';
+import { data, conscriptNeed, conscript, conscriptMax, assignTroops, citiesOf, roads, NONE, SERVING, factionOf, troopsOf } from './game.js';
 import { TIERS, tier, aiIncome } from './warliketiers.js';
 export * from './warliketiers.js';
 
@@ -109,16 +109,32 @@ export function markFought(g, war) {
 
 // ---- BEC7 domestic work by need (§4.4; not in the ROM; draws no random numbers) ----
 
+// Shared by the domestic picker and the action that selects the officer, before either spends gold.
+export function rewardThreshold(g, c) {
+  const t = tier(g);
+  if (t?.surplusRewardBelow && c.gold >= marchReserve(g, c) + 29) return t.surplusRewardBelow;
+  return t?.rewardBelow ?? 70;
+}
+
+// Month is zero-based. Floods strike in 4/5 and droughts in 7/8, before the city can act.
+// Start three turns before the first strike and allow repairs between the two strikes.
+function preparingForDisaster(g, c) {
+  const rules = data().rules;
+  return (g.month >= 1 && g.month <= 4 && rules.flood_cities.includes(c.id))
+    || (g.month >= 4 && g.month <= 7 && rules.drought_cities.includes(c.id));
+}
+
 // Replaces BEC7's r(80) threshold and sub-draw: the first need met in this order, run by ai.js DO with its original cost
 // draws and effects. equipPrice is the price of the item ai.js equipPick would buy first (null: no weapons shop, no
 // upgrade), passed in because this module may not import ai.js (ai.js imports warlike.js). A job is chosen when
-// the city can pay its largest cost; no march reserve is kept (2026-11-18, the user chose development first: with one,
-// the AI hardly developed; marchReserve stays the floor of conscription only). null = nothing qualifies: the city does nothing and
-// no points are spent. goldFloor is not read here; it stays the floor of warlikePrelude's conscription.
+// the city can pay its largest cost. Only the upper tier's surplus rewards keep a march reserve.
+// null = nothing qualifies: no points are spent.
 export function pickDomestic(g, f, c, equipPrice) {
   const t = tier(g), off = c.officers.map((id) => g.officers[id]);
   const can = (max) => c.gold >= max;
-  if (off.some((o) => o.loyalty < t.rewardBelow) && can(29)) return 'reward'; // 20 + r(10)
+  if (g.level === 2 && c.disaster < 99 && can(19) && preparingForDisaster(g, c)) return 'flood';
+  const rewardBelow = rewardThreshold(g, c);
+  if (can(29) && off.some((o) => o.loyalty < rewardBelow)) return 'reward'; // 20 + r(10)
   if (equipPrice != null && can(equipPrice)) return 'equip'; // later purchases of the same visit: equip's own checks
   if (c.disaster < t.floodBelow && can(19)) return 'flood'; // 10 + r(10)
   // 30 + r(30) gold and rice; rice also for one march of the whole city (officers × 120)

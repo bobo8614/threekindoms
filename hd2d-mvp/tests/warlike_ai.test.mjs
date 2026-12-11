@@ -177,7 +177,7 @@ test('resolveWar marks both sides only when warlike', () => {
 
 // ---- Task 4: domestic work by need (pickDomestic, §4.4) ----
 import { pickDomestic } from '../src/core/warlike.js';
-import { DO } from '../src/core/ai.js';
+import { DO, aiDomestic } from '../src/core/ai.js';
 // A city with three officers who need nothing: loyal, int 90, and no shortfall anywhere.
 function needCity(level) {
   const g = G.newGame(4, level, 1); g.warlike = true; g.month = 9;
@@ -188,7 +188,7 @@ function needCity(level) {
   Object.assign(c, { gold: 500, rice: 9999, disaster: 99, gov: 99, pop: 5000, land: 500, industry: 500 });
   return { g, f, c, o: c.officers.map((id) => g.officers[id]) };
 }
-// needCity: 3 officers; a frontier city (march reserve 400, which only conscription keeps).
+// needCity: 3 officers; a frontier city (march reserve 400, also kept for upper-tier surplus rewards).
 test('reward first, then equip, flood, charity, study, develop', () => {
   const { g, f, c, o } = needCity(0);
   o[1].loyalty = 69;
@@ -240,7 +240,7 @@ function rearCity(level) {
   for (const n of G.roads(r.c.id)) if (r.g.cities[n].faction !== r.f) r.g.cities[n].faction = G.NONE;
   return r;
 }
-test('march reserve (conscription only): 100 in a rear city, officers × 100 + 100 on the frontier', () => {
+test('march reserve: 100 in a rear city, officers × 100 + 100 on the frontier', () => {
   const { g, f, c } = rearCity(0);
   assert.equal(marchReserve(g, c), 100);
   c.gold = 23; assert.equal(pickDomestic(g, f, c, null), 'industry');
@@ -260,6 +260,56 @@ test('population at 9999 is never developed: the other field, else nothing', () 
   c.pop = 9999; c.industry = 999; g.month = 9; assert.equal(pickDomestic(g, f, c, null), 'land');
   c.land = 999; assert.equal(pickDomestic(g, f, c, null), null);
   c.industry = 500; assert.equal(pickDomestic(g, f, c, null), 'industry');
+});
+test('上级 builds to 99 before each local disaster season, ahead of rewards and equipment', () => {
+  for (const [cities, first, last] of [[D2.rules.flood_cities, 1, 4], [D2.rules.drought_cities, 4, 7]]) {
+    const { g, f, o } = needCity(2);
+    const c = { ...G.citiesOf(g, f)[0], id: cities[0], disaster: 98 };
+    o[1].loyalty = 70;
+    for (let month = 0; month < 12; month++) {
+      g.month = month;
+      assert.equal(pickDomestic(g, f, c, 50), month >= first && month <= last ? 'flood' : 'reward');
+    }
+    g.month = last; c.disaster = 99;
+    assert.equal(pickDomestic(g, f, c, 50), 'reward');
+    c.disaster = 85; c.gold = 19;
+    assert.equal(pickDomestic(g, f, c, null), 'flood', 'rebuild after the first strike');
+    c.gold = 18;
+    assert.equal(pickDomestic(g, f, c, null), null);
+  }
+});
+test('上级 rewards the least loyal through the domestic loop, keeping march funds for the second step', () => {
+  for (const setup of [needCity, rearCity]) {
+    const { g, f, c, o } = setup(2), reserve = marchReserve(g, c);
+    const visit = () => { g.aiCursor[f] = c.id - 1; aiDomestic(g, f, 5, () => 0); };
+    o[1].loyalty = 76; o[2].loyalty = 75; c.gold = 29;
+    visit();
+    assert.deepEqual([o[1].loyalty, o[2].loyalty, c.gold], [76, 82, 9]);
+    c.gold = reserve + 28;
+    assert.notEqual(pickDomestic(g, f, c, null), 'reward');
+    c.gold++;
+    visit();
+    assert.deepEqual([o[1].loyalty, o[2].loyalty, c.gold], [83, 82, reserve + 9]);
+    o[1].loyalty = 96; o[2].loyalty = 94; c.gold = reserve + 29;
+    visit();
+    assert.deepEqual([o[1].loyalty, o[2].loyalty], [96, 95]);
+    c.gold = 9999;
+    assert.notEqual(pickDomestic(g, f, c, null), 'reward');
+  }
+});
+test('lower warlike tiers and original rewards keep their thresholds during disaster preparations', () => {
+  for (const level of [0, 1]) {
+    const { g, f, c, o } = needCity(level);
+    g.month = 4; c.disaster = 98; o[1].loyalty = 70;
+    assert.equal(pickDomestic(g, f, c, 50), 'equip');
+    assert.equal(DO.reward(g, c, () => 0), false);
+  }
+  const { g, c, o } = needCity(2);
+  g.warlike = false; o[1].loyalty = 70;
+  assert.equal(DO.reward(g, c, () => 0), false);
+  o[1].loyalty = 69;
+  assert.equal(DO.reward(g, c, () => 0), true);
+  assert.equal(o[1].loyalty, 76);
 });
 test('上级 development uses multiplier 2.2', () => {
   const { g, c } = needCity(2);

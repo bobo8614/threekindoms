@@ -72,7 +72,7 @@ if (PHONE && globalThis.document) {
   // The phone's stylesheet is fetched here, on a phone only. A desktop window never loads it: its rules would match nothing there,
   // but they still cost the browser a little on every redraw of the HUD (its :has() selectors, before src/hasstate.js took their
   // place, made tests/strategyflat's title-to-record ease a frame late, 2026-11-14).
-  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./phone.css?v=16', import.meta.url).href }));
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: new URL('./phone.css?v=17', import.meta.url).href }));
   applyMargins();
   for (const t of ['resize', 'orientationchange']) addEventListener(t, () => { applyMargins(); setTimeout(applyMargins, 300); });
   // (Double-tap zoom is turned off in src/phone.css with touch-action, which leaves a quick second tap its click.)
