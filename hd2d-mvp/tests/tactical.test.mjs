@@ -486,3 +486,36 @@ test('commandAll gives every troop type the one order', () => {
   b.withdrawAll('a'); assert.ok(Object.values(b.side.a.cmd).every((c) => c === 'retreat'));
   assert.throws(() => b.commandAll('a', 'charge'), /unknown command/);
 });
+
+// 围降 (S19, D067): only a general the computer runs is taken by encirclement. The original checks $0562/$0563 and rolls
+// only for a side whose control value is 3, so the general the player commands, attacking or defending, is never taken
+// this way; the computer's falls under the difficulty gate (45/40/30) and is taken on a roll under 55/50/30 (D213, ra1995@B站).
+function ringBoard({ level, target, human, hp, roll, loyalty = 80 }) {
+  const g = G.newGame(4, 1, 1); g.level = level;
+  const ids = g.officers.filter((o) => o.status === 2).map((o) => o.id);
+  const t = new Tactical(g, ids[0], ids[1], 2, () => roll, { human });
+  t.map = Array.from({ length: GH }, () => Array(GW).fill(0));
+  const foe = target === 'a' ? 'd' : 'a';
+  t.units = [{ side: target, kind: 'gen', idx: 0, x: 7, y: 5, hp, id: t.side[target].id }, { side: foe, kind: 'gen', idx: 0, x: 15, y: 1, hp: 100, id: t.side[foe].id },
+    { side: foe, kind: 'inf', idx: 1, x: 6, y: 5, hp: 100 }, { side: foe, kind: 'inf', idx: 2, x: 8, y: 5, hp: 100 }];
+  t.side[target].hp = hp; t.side[target].o.loyalty = loyalty; t.round = 4;
+  return t;
+}
+for (const target of ['a', 'd']) for (const level of [0, 1, 2]) {
+  const gate = [45, 40, 30][level], p = [55, 50, 30][level];
+  test(`围降: the player's general (side ${target}, difficulty ${level}) is never taken, the computer's is at the gate`, () => {
+    const mine = ringBoard({ level, target, human: target, hp: 1, roll: 0 });
+    assert.equal(mine.captureGate(target), null);
+    assert.notEqual(mine.endRound().type, 'capture'); assert.notEqual(mine.side[target].fate, 'captured');
+    // auto-run (委任 or a skipped battle) keeps the side the player's
+    const auto = ringBoard({ level, target, human: target, hp: 1, roll: 0 }); auto.aiCommands(target);
+    assert.notEqual(auto.endRound().type, 'capture');
+    for (const human of [null, target === 'a' ? 'd' : 'a']) {
+      assert.equal(ringBoard({ level, target, human, hp: gate, roll: 0 }).endRound().type, 'round', 'at the gate: not taken');
+      assert.equal(ringBoard({ level, target, human, hp: gate - 1, roll: p }).endRound().type, 'round', 'roll at the chance: not taken');
+      const t = ringBoard({ level, target, human, hp: gate - 1, roll: p - 1 });
+      assert.equal(t.endRound().type, 'capture'); assert.equal(t.side[target].fate, 'captured'); assert.equal(t.over.why, 'capture');
+      assert.equal(ringBoard({ level, target, human, hp: 1, roll: 0, loyalty: 100 }).endRound().type, 'round', 'loyalty 100 never yields');
+    }
+  });
+}

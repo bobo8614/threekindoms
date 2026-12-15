@@ -113,6 +113,24 @@ test('赏赐 with 15 金: 赏金 10, and 5 金 left', async () => {
   assert.ok((await offs([b], 'loyalty'))[0] > 70, 'loyalty rose');
 });
 
+// Officers at 90 or more cannot be rewarded, so the list leaves them out; with no one below 90 it does not open (poacherg@bilibili, 2026-12-11).
+test('赏赐 lists only those below 90', async () => {
+  const { cid, ids } = await stock();
+  const [b, c3] = ids.slice(1, 3);
+  await page.evaluate(({ cid, b, c3 }) => { const { g } = window.__game; for (const id of g.cities[cid].officers) g.officers[id].loyalty = 95; g.officers[b].loyalty = 70; g.officers[c3].loyalty = 89; }, { cid, b, c3 });
+  await cmd(page, '仓', '赏赐');
+  const listed = await page.locator('.modal tr[data-id]').evaluateAll((rows) => rows.map((r) => Number(r.dataset.id)));
+  assert.deepEqual(listed.sort(), [b, c3].sort(), `only the two below 90: ${listed}`);
+  await page.keyboard.press('Escape'); await idle(); await closeAll();
+  await page.evaluate((cid) => { const { g } = window.__game; for (const id of g.cities[cid].officers) g.officers[id].loyalty = 95; }, cid);
+  const before = await books();
+  await cmd(page, '仓', '赏赐');
+  await page.waitForFunction(() => /无需赏赐/.test([...document.querySelectorAll('.toast, .log li, .log p')].map((x) => x.textContent).join('|')), null, { timeout: 5000 });
+  assert.equal(await page.locator('.modal tr[data-id]').count(), 0, 'no list opens');
+  assert.equal(await books(), before, 'no book spent');
+  await idle(); await closeAll();
+});
+
 test('赈济 three times, 离间 three times, 搜索 three times: three books each', async () => {
   await stock();
   await page.evaluate(() => { const { g } = window.__game; g.cities[g.factions[g.player].city].gov = 10; });

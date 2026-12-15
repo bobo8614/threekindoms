@@ -56,6 +56,7 @@
  "tactical.fate_defected": "归降",
  "tactical.fate_out": "撤出",
  "tactical.from_round4": "（第4回合起）",
+ "tactical.hp_tip_mine": "体力（由你指挥，不会被包围擒获）",
  "tactical.hp_tip_never": "体力（忠诚 100，宁死不降）",
  "tactical.hp_tip_gate": "体力：低于 {gate} 时，第4回合起被两部以上相邻包围可能被擒",
  "tactical.hp_short": "体 {hp}",

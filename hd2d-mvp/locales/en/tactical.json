@@ -58,6 +58,7 @@
  "tactical.fate_defected": "Defected",
  "tactical.fate_out": "Withdrew",
  "tactical.from_round4": " (from round 4)",
+ "tactical.hp_tip_mine": "HP (under your command, he cannot be captured by encirclement)",
  "tactical.hp_tip_never": "HP (Loyalty 100: he would rather die than yield)",
  "tactical.hp_tip_gate": "HP: below {gate}, from round 4, two or more adjacent squads surrounding him may capture him",
  "tactical.hp_short": "HP {hp}",

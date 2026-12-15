@@ -46,7 +46,7 @@ for (const [width, height] of [[1024, 600], [1100, 650], [1101, 650], [1280, 720
   test(`${width}×${height}: no HUD panel covers another, whichever group is open`, async () => {
     await page.setViewportSize({ width, height });
     await page.waitForTimeout(100); // the resize event places the panels
-    for (const tab of ['城', '军', '仓', '町']) {
+    for (const tab of ['城', '军', '仓', '町', '谋']) {
       await openCmds(page, tab);
       await page.mouse.move(3, 3);
       const r = await look();

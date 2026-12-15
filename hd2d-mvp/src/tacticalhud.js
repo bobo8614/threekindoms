@@ -198,7 +198,7 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
     // before round 4 no one is taken yet: the tag says from when, where a pad or a touch has no title to read
     const soon = battle.round < 4 ? t('tactical.from_round4') : '';
     return h('div', { class: `tq-bar hp ${low ? 'low' : ''}`, style: gate != null ? `--gate:${gate}%` : null,
-      title: gate == null ? t('tactical.hp_tip_never') : t('tactical.hp_tip_gate', { gate }) },
+      title: gate == null ? t(battle.isHuman(s) ? 'tactical.hp_tip_mine' : 'tactical.hp_tip_never') : t('tactical.hp_tip_gate', { gate }) },
     h('i', { style: { width: `${Math.max(0, X.hp)}%` } }), gate != null ? h('b', { class: 'gate' }) : null,
     h('span', {}, t('tactical.hp_short', { hp: X.hp }), fate ? h('em', {}, t('tactical.hp_fate', { fate })) : low ? h('em', {}, t(mine ? 'tactical.hp_low_mine' : 'tactical.hp_low_foe', { soon })) : gate == null && !mine ? h('em', {}, t('tactical.hp_never')) : null));
   };

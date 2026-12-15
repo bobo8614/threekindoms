@@ -55,12 +55,32 @@ test('each row says what the player needs before choosing it, or why it cannot b
   await tabBtn('军').click();
 });
 
-test('no row\'s note is cut short, in any group', async () => {
-  for (const t of ['城', '军', '仓', '町', '谋']) {
+test('compact groups keep notes and free marks in full, and centre a names-only list', async () => {
+  const list = page.locator('.dock .acts');
+  const clips = () => list.evaluate((a) => [...a.querySelectorAll('.cmd > *')].filter((s) => s.scrollWidth > s.clientWidth).map((s) => s.textContent));
+  for (const [t, width] of Object.entries({ 城: 144, 军: 264, 仓: 240, 町: 232, 谋: 208 })) {
     await openCmds(page, t);
-    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.dock .acts .cmd small')].filter((s) => s.scrollWidth > s.clientWidth).map((s) => s.textContent)), [], t);
+    assert.equal((await list.boundingBox()).width, width, t);
+    assert.deepEqual(await clips(), [], t);
+    if (t === '城') assert.ok(await list.evaluate((a) => [...a.querySelectorAll('b')].every((b) => getComputedStyle(b).textAlign === 'center')));
   }
   await tabBtn('谋').click();
+});
+
+test('城 makes room for the disabled reason and 免令 together, then shrinks on redraw', async () => {
+  const saved = await page.evaluate(() => { const { g } = window.__game; return { books: g.books, freeSave: g.freeSave }; });
+  const set = (state) => page.evaluate((s) => { Object.assign(window.__game.g, s); window.__game.debug.hud(); }, state);
+  try {
+    await set({ books: 0, freeSave: true });
+    await openCmds(page, '城');
+    const row = page.locator('.dock .cmd[data-act=save]');
+    assert.equal(await row.locator('em').textContent(), '免令');
+    assert.equal(await row.locator('small').textContent(), '命令书已用完');
+    assert.ok(await row.evaluate((b) => [...b.children].every((s) => s.clientWidth > 0 && s.scrollWidth <= s.clientWidth)));
+    assert.ok((await page.locator('.dock .acts').boundingBox()).width >= 200);
+    await set(saved);
+    assert.equal((await page.locator('.dock .acts').boundingBox()).width, 144);
+  } finally { await set(saved); if (await shown()) await tabBtn('城').click(); }
 });
 
 // The menu as 阿拉神丁@qq laid it out (2026-11-18): one character for a group, two for a command; since 2026-11-20 the five

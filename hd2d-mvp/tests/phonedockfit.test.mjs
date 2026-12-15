@@ -10,13 +10,16 @@ const fits = (page) => page.evaluate(() => {
     more: a.classList.contains('more'), h: Math.round(a.querySelector('.cmd').getBoundingClientRect().height) };
 });
 
-test('phone: every row of 军 and 町 shows on a 360 px high screen', async () => {
+test('phone: all five groups fit their contents on a 360 px high screen', async () => {
   const game = await startGame({ width: 800, height: 360 });
   try {
     const page = await game.open('&phone');
     await newCampaign(page);
-    for (const t of ['军', '町']) {
+    for (const [t, width] of Object.entries({ 城: 136, 军: 248, 仓: 224, 町: 216, 谋: 192 })) {
       await openCmds(page, t);
+      const list = page.locator('.dock .acts');
+      assert.equal((await list.boundingBox()).width, width, t);
+      assert.ok(await list.evaluate((a) => [...a.querySelectorAll('.cmd > *')].every((s) => s.scrollWidth <= s.clientWidth)), t);
       const f = await fits(page);
       assert.deepEqual(f.rows, [], `${t}: rows below the list's edge`);
       assert.equal(f.more, false);

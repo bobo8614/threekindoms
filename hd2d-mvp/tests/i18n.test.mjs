@@ -10,6 +10,11 @@ import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { readTables } from '../tools/i18n_build.mjs';
 import { CJK } from '../tools/i18n_lint.mjs';
+import { setData, name, nameMatches } from '../src/core/game.js';
+import { fromLegacy } from '../src/core/pack.js';
+import { setLocale, nameOf } from '../src/core/i18n.js';
+import { makeConverter } from '../src/zh.js';
+import TABLE from '../src/zhtable.js';
 
 const MVP = fileURLToPath(new URL('..', import.meta.url));
 const json = (rel) => JSON.parse(readFileSync(join(MVP, rel), 'utf8'));
@@ -53,6 +58,41 @@ test('officers, cities, houses and equipment are named by a key of their own, ne
   }
   assert.deepEqual(B.cities.filter((c) => 'name' in c).map((c) => c.id), [], 'base-map cities with a name field');
   assert.deepEqual(B.cities.map((c) => c.key), D.cities.map((c) => c.key), 'the map\'s cities are the data\'s, by key');
+});
+
+test('corrected officer names keep their IDs, old roster queries and format-1 pack references', () => {
+  const hant = makeConverter(TABLE);
+  setData(structuredClone(D));
+  const cases = [
+    [53, 'yiqu', '义渠', '蒋义渠', '蔣義渠', 'Yiqu', 'Jiang Yiqu'],
+    [60, 'jinhuanjie', '金环结', '金环三结', '金環三結', 'Jinhuanjie', 'Jinhuansanjie'],
+    [115, 'ren_shuang', '任双', '任夔', '任夔', 'Ren Shuang', 'Ren Kui'],
+    [123, 'cao_rui', '曹睿', '曹叡', '曹叡', 'Cao Rui', 'Cao Rui'],
+    [172, 'dongtunu', '董荼奴', '董荼那', '董荼那', 'Dongtunu', 'Dongtuna'],
+    [188, 'mi_zhu', '糜竺', '麋竺', '麋竺', 'Mi Zhu', 'Mi Zhu'],
+    [189, 'mi_fang', '糜芳', '麋芳', '麋芳', 'Mi Fang', 'Mi Fang'],
+    [215, 'li_zhan', '李湛', '李堪', '李堪', 'Li Zhan', 'Li Kan'],
+  ];
+  try {
+    for (const [id, key, old, zh, tw, oldEn, en] of cases) {
+      assert.equal(D.officers[id].key, key);
+      setLocale('zh-Hans');
+      assert.equal(name(id), zh);
+      assert.equal(hant(name(id)), tw);
+      setLocale('en');
+      assert.equal(name(id), en);
+      for (const q of [old, zh, oldEn.toLowerCase(), en]) {
+        assert.deepEqual(D.officers.filter((o) => nameMatches(o.id, q)).map((o) => o.id), [id], q);
+      }
+      const { officers } = fromLegacy({ meta: { game: 1 }, officers: { edit: [old, zh].map((officer) => ({ officer })) } });
+      assert.deepEqual(officers.edit.map((o) => o.officer), [key, key]);
+    }
+    setLocale('ja');
+    for (const [key, expected] of Object.entries({ xiahou_dun: '夏侯惇', xu_chu: '許褚', yu_fan: '虞翻', xing_daorong: '邢道栄',
+      zhu_huan: '朱桓', xiang_chong: '向寵', cheng_bing: '程秉', pan_zhang: '潘璋', dongtunu: '董荼那' })) {
+      assert.equal(nameOf('officer', key), expected);
+    }
+  } finally { setLocale('zh-Hans'); }
 });
 
 test('every symbol the data uses has a zh-Hans and an English name', () => {

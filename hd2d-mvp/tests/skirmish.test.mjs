@@ -296,8 +296,9 @@ test('the next 白兵 plays at the speed its button shows, not the last one\'s',
 });
 
 // The capture gate is on screen (devlog comment #29 of 2026-10-31: "看不见敌对武将血量，抓人容易打死"): both
-// cards and both generals' plaques carry it, under it the bar reads 可擒 / 可能被擒 (with 第4回合起 before then), and the log tells once
-// that 围 stops the squads striking him. A general of loyalty 100 never surrenders and has no gate.
+// generals' plaques carry 体力 and the foe's card the gate, under it the bar reads 可擒 (with 第4回合起 before then), and the log tells once
+// that 围 stops the squads striking him. A general of loyalty 100 never surrenders and has no gate; nor has the player's own, whom
+// encirclement never takes (D213: the original rolls only for the computer's side).
 test('the 白兵 shows each general\'s 体力 against the capture gate, and says once when he can be taken', async () => {
   const page = await open('a');
   await page.locator('.tq-btn', { hasText: '4×' }).click();
@@ -307,14 +308,16 @@ test('the 白兵 shows each general\'s 体力 against the capture gate, and says
   await page.waitForFunction(() => document.querySelector('.tq-feed')?.textContent.includes('可能擒获'), null, { timeout: 60000 });
   const r = await page.evaluate(() => ({
     round: window.__tq.round, foe: document.querySelector('.tq-card.foe .tq-bar.hp').textContent, low: document.querySelector('.tq-card.foe .tq-bar.hp').classList.contains('low'),
-    gates: document.querySelectorAll('.tq-card .tq-bar.hp .gate').length, plaques: [...document.querySelectorAll('.tk.gen i')].map((i) => i.dataset.n),
+    gates: document.querySelectorAll('.tq-card .tq-bar.hp .gate').length, mineGate: !!document.querySelector('.tq-card.me .tq-bar.hp .gate'),
+    mineTip: document.querySelector('.tq-card.me .tq-bar.hp').title, mineGateV: window.__tq.captureGate('a'), plaques: [...document.querySelectorAll('.tk.gen i')].map((i) => i.dataset.n),
     told: [...document.querySelectorAll('.tq-feed p')].filter((p) => p.textContent.includes('可能擒获')).length,
     loyal: (() => { const b = window.__tq, o = b.side.d.o, l = o.loyalty; o.loyalty = 100; const v = b.captureGate('d'); o.loyalty = l; return v; })(),
   }));
   assert.match(r.foe, /可擒/); assert.ok(r.low, 'the bar turns gold');
   // no title on a pad or a touch: before round 4 the tag itself says from when
   assert.match(r.foe, r.round < 4 ? /可擒（第4回合起）/ : /可擒$/, `round ${r.round}: ${r.foe}`);
-  assert.equal(r.gates, 2, 'both cards mark the gate');
+  assert.equal(r.gates, 1, 'only the foe\'s card marks the gate'); assert.equal(r.mineGate, false);
+  assert.equal(r.mineGateV, null); assert.match(r.mineTip, /由你指挥/);
   assert.ok(r.plaques.every((n) => /^\d+/.test(n)), `plaques show 体力: ${r.plaques}`);
   assert.equal(r.told, 1, 'told once');
   assert.equal(r.loyal, null, 'loyalty 100: no gate');

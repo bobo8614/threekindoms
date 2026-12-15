@@ -113,9 +113,9 @@ body.phone.city-mini .citypanel header::after { content: '▸'; font-size: 15px;
 body.phone .dock { position: fixed; top: calc(var(--gt) + 40px); bottom: calc(var(--gb) + var(--hit) + 8px); left: auto !important; right: var(--gr); transform: none; width: auto; max-width: none; padding: 4px; }
 body.phone .dock .tabs { flex-direction: column; height: 100%; gap: 4px; }
 body.phone .dock .tabs .btn { flex: 1 1 0; min-height: 30px; min-width: 52px; padding: 0 6px; font-size: 16px; }
-body.phone .dock .acts { bottom: auto; top: 0; left: auto; right: calc(100% + 8px); width: min(310px, calc(100vw - var(--g) - var(--gr) - 80px)); max-height: calc(var(--vh) - var(--gt) - 44px - var(--gb)); overflow-y: auto; overscroll-behavior: contain; }
+body.phone .dock .acts { bottom: auto; top: 0; left: auto; right: calc(100% + 8px); --fly-limit: calc(100vw - var(--g) - var(--gr) - 80px); min-width: min(var(--phone-min), var(--fly-limit)); max-width: var(--fly-limit); max-height: calc(var(--vh) - var(--gt) - 44px - var(--gb)); overflow-y: auto; overscroll-behavior: contain; }
 body.phone .dock .acts::after { display: none; }
-body.phone .cmd { --cmd-h: var(--hit); font-size: 17px; grid-template-columns: 3.4em 1fr auto; gap: 8px; padding: 0 10px; }
+body.phone .cmd { --cmd-h: var(--hit); font-size: 17px; gap: 8px; padding: 0 10px; }
 body.phone .cmd small { font-size: 12.5px; }
 body.phone .endturn { right: var(--gr); bottom: var(--gb); min-height: var(--hit); }
 /* The tag itself stays as slim as the desktop's, a little wider: on a phone's small map a padded one hid the town it names (2026-11-20). The finger's
@@ -131,6 +131,12 @@ body.phone .warbar, body.phone.flat2d .warbar { top: var(--gt); left: var(--g); 
 body.phone .warbar .day, body.phone.flat2d .warbar .day { font-size: 16px; }
 body.phone .warbar .side b, body.phone.flat2d .warbar .side b { font-size: 14px; }
 body.phone .warbar .side { gap: 5px; }
+/* Two rows, the day over the turn and our figures over the enemy's: in one line the enemy's 机动力, 兵 and 米 ran past the bar's end and
+   were cut off below 780 wide (D214, bili_20035525053@B站). Still under the toasts and the 攻击 / 计略 panel's head (--gt + 38px). */
+body.phone .warbar, body.phone.flat2d .warbar { display: grid; grid-template: auto auto / auto auto; grid-auto-flow: column; justify-content: start; align-items: center; gap: 0 12px; }
+body.phone .warbar .day, body.phone.flat2d .warbar .day { line-height: 16px; }
+body.phone .warbar .turn { justify-self: start; padding: 0 6px; font-size: 12px; line-height: 15px; }
+body.phone .warbar .side { line-height: 16px; } body.phone .warbar .side b { line-height: 14px; }
 body.phone .warbar .viewmode { display: none; }
 body.phone[data-screen="war"] .logbox { display: none; }
 
@@ -262,7 +268,7 @@ body.phone .tq-tactics { grid-column: 2; grid-row: 1; grid-template-columns: rep
 body.phone .tq-ctrl { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; }
 body.phone .tq-console { gap: 4px 8px; }
 body.phone .tq-kind { min-width: 1.9em; text-align: right; }
-/* (narrow phones) the bars stay one line: the figures give way, the buttons never do */
+/* (narrow phones) the status bar stays one line: the figures give way, the buttons never do; the war's bar keeps each of its cells to one */
 body.phone .warbar, body.phone.flat2d .warbar { flex-wrap: nowrap; white-space: nowrap; }
 body.phone .topbar > * { flex: none; } body.phone .topbar .res { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 body.phone .topbar .res > span { white-space: nowrap; }
@@ -552,4 +558,4 @@ body.phone .end-stats { grid-template-columns: repeat(4, minmax(0, 1fr)); paddin
 body.phone .end-stats b { font-size: 22px; }
 body.phone .end-heading.small { top: 2vh; font-size: 18px; }
 /* English (?lang=en): a command's name in the phone's list is up to "Sell Treasure" (3.4em held 卖宝). */
-:lang(en) body.phone .cmd { grid-template-columns: 6.4em 1fr auto; letter-spacing: 0; }
+:lang(en) body.phone .cmd { --cmd-name: 6.4em; letter-spacing: 0; }

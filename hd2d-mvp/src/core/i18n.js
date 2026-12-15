@@ -39,7 +39,12 @@ export function tn(key, n, vars = {}) {
 // The name of a thing the data names by symbol: nameOf('officer', o.key), nameOf('village', v.kind).
 export const nameOf = (ns, key) => (key == null ? '' : t(`${ns}.${key}`));
 // Every language's name for it (a search box matches any of them: 曹操, Cao Cao, 曹操 in the Japanese release).
-export const namesOf = (ns, key) => [...new Set(LOCALES.map((l) => look(l, `${ns}.${key}`)).filter((s) => s != null))];
+export function namesOf(ns, key) {
+  const names = LOCALES.map((l) => look(l, `${ns}.${key}`));
+  // Keep pre-correction spellings searchable without ever showing them as an officer's name.
+  if (ns === 'officer') for (const l of LOCALES) names.push(BASE[l][`officer_alias.${key}`]);
+  return [...new Set(names.filter((s) => s != null))];
+}
 // The symbol whose name, in any language, is `text` (exact): for reading what a player typed, or an older pack's names.
 export function symbolOf(ns, text, l = null) {
   const pre = `${ns}.`;

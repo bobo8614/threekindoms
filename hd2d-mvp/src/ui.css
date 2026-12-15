@@ -265,11 +265,20 @@ body:not(.phone) .rulers { flex: 0 1 calc(var(--rows, 1) * 312px - 12px); min-he
 .acts .btn { min-width: 64px; } .acts .btn small.free { margin-left: 4px; font-size: 14px; color: var(--good); letter-spacing: 0; }
 .tabs .btn.dim:not(.on) { opacity: .55; }
 /* The command list of the open group (app.js commandDock): above the dock, its notch on the group's button. placeFly
-   sets --fly-x (from the dock's left edge) and --fly-caret. --cmd-h and the side it opens on are all a touch layout changes. */
-.dock .acts { position: absolute; bottom: calc(100% + 12px); left: var(--fly-x, 0px); width: 330px; max-width: none; padding: 6px; display: grid; gap: 2px; justify-content: stretch; }
+   sets --fly-x and --fly-caret. Each group has a minimum width; longer notes and translations widen it. */
+.dock .acts { position: absolute; bottom: calc(100% + 12px); left: var(--fly-x, 0px); width: max-content; min-width: var(--fly-min); max-width: calc(100vw - 24px); padding: 6px; display: grid; gap: 2px; justify-content: stretch; }
+.dock .acts[data-group=city]   { --fly-min: 200px; --phone-min: 184px; }
+.dock .acts[data-group=army]   { --fly-min: 264px; --phone-min: 248px; }
+.dock .acts[data-group=supply] { --fly-min: 240px; --phone-min: 224px; }
+.dock .acts[data-group=town]   { --fly-min: 232px; --phone-min: 216px; }
+.dock .acts[data-group=plot]   { --fly-min: 208px; --phone-min: 192px; }
+.dock .acts.names-only { --fly-min: 144px; --phone-min: 136px; }
+.dock .acts.names-only .cmd { grid-template-columns: 1fr; text-align: center; }
+.dock .acts.names-only small { display: none; }
 .dock .acts[hidden] { display: none; }
 .dock .acts::after { content: ''; position: absolute; bottom: -7px; left: calc(var(--fly-caret, 40px) - 6px); width: 12px; height: 12px; background: var(--lacquer); border: solid var(--gold2); border-width: 0 1px 1px 0; transform: rotate(45deg); }
-.cmd { display: grid; grid-template-columns: 4.2em 1fr auto; align-items: center; gap: 10px; height: var(--cmd-h, 38px); padding: 0 12px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; font-size: 18px; letter-spacing: 1px; text-align: left; cursor: pointer; transition: background .12s; }
+/* Only a row with a free mark gets a third column and a second gap. */
+.cmd { display: grid; grid-auto-flow: column; grid-template-columns: var(--cmd-name, 2.7em) 1fr; align-items: center; gap: 10px; height: var(--cmd-h, 38px); padding: 0 12px; border: 0; border-radius: 3px; background: none; color: var(--ink); font: inherit; font-size: 18px; letter-spacing: 1px; text-align: left; cursor: pointer; transition: background .12s; }
 .cmd + .cmd { border-top: 1px solid #ffffff0d; }
 .cmd b { font-weight: 500; white-space: nowrap; }
 .cmd small { font-size: 14px; letter-spacing: 0; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1537,9 +1546,8 @@ body.picking .record-hints { opacity: .55; }
   :lang(en) .ruler small, :lang(en) .ruler .rstat { font-size: 12px; }
   :lang(en) .ruler .meta { padding-left: 8px; padding-right: 8px; }
 }
-/* The command list: a command's name is up to "Sell Treasure" (4.2em held 卖宝), so the list widens a little for its notes. */
-:lang(en) .cmd { grid-template-columns: 6.7em 1fr auto; letter-spacing: 0; }
-:lang(en) body:not(.phone) .dock .acts { width: 384px; }
+/* Leave room for "Sell Treasure" in the first column. */
+:lang(en) .cmd { --cmd-name: 6.7em; letter-spacing: 0; }
 /* An officer's row (city panel, pickers): a little air between War / Int / Vir / Loy and their numbers. */
 :lang(en) .off .sub { gap: 0 6px; } :lang(en) .off .sub b { margin-left: 2px; }
 /* The officer card's meters: "Loyalty" and "Virtue" in the label column (40px held 忠诚). */

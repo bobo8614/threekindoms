@@ -2004,7 +2004,8 @@ function placeStrategyHud() {
   if (document.body.dataset.screen !== 'strategy') return;
   const GAP = 10, EDGE = 12, W = innerWidth;
   const bar = $('.topbar'), panel = $('.citypanel'), dock = $('.dock'), end = $('.endturn');
-  const els = [bar, panel, dock, end].filter(Boolean);
+  // The list is out of flow: a font load can change its width without resizing the dock.
+  const els = [bar, panel, dock, end, !PHONE && dock?.querySelector('.acts')].filter(Boolean);
   if (hudWatch && (els.length !== hudWatched.length || els.some((e, i) => e !== hudWatched[i]))) { hudWatch.disconnect(); for (const e of els) hudWatch.observe(e); hudWatched = els; }
   if (bar && !PHONE) fitTopbar(bar, GAP, EDGE);
   const top = visibleRect(bar);
@@ -2406,12 +2407,18 @@ const FREE = new Set(['troops', 'appoint']);
 const freeAct = (a) => FREE.has(a) || (a === 'save' && g.freeSave);
 // A command that spends no 命令书: 免令 on the row, read out in full.
 const freeMark = () => h('em', { class: 'free', role: 'img', 'aria-label': t('cmdmenu.free_aria') }, t('cmdmenu.free'));
+// Centre only a whole list of bare names. A live settings change can add a note or a free mark without redrawing the dock.
+function fitCommandList(acts) {
+  acts.classList.toggle('names-only', !$('.cmd small:not(:empty), .cmd .free', acts));
+  placeFly();
+}
 // The switch sits in 系统, which stays open over the dock: only the 记录 row's 免令 changes (when the 城 list is open).
 function markFreeSave() {
   const b = $$('.dock .acts .cmd').find((x) => x.dataset.act === 'save'); if (!b) return;
   const em = b.querySelector('em.free');
   if (freeAct('save') && !em) b.append(freeMark());
   else if (!freeAct('save') && em) em.remove();
+  fitCommandList(b.parentElement);
 }
 // 武将不能读书 is switched the same way, in 系统 over the dock: the 书馆 row (when its list is open) and the 町
 // group's dimming follow at once, without drawing the dock again.
@@ -2419,7 +2426,10 @@ function markNoStudy() {
   const cid = tabCity, b = $$('.dock .acts .cmd').find((x) => x.dataset.act === 'school');
   if (cid == null || !g.cities[cid]) return;
   const why = blocked(cid, 'school');
-  if (b) { b.disabled = !!why; b.title = rowTitle('school', why); b.querySelector('small').textContent = why ?? noteOf('school'); }
+  if (b) {
+    b.disabled = !!why; b.title = rowTitle('school', why); b.querySelector('small').textContent = why ?? noteOf('school');
+    fitCommandList(b.parentElement);
+  }
   $('.dock .tabs .btn[data-tab="town"]')?.classList.toggle('dim', TABS.town.every((x) => blocked(cid, x)));
 }
 // Why a command cannot run here right now (null when it can), so the dock can grey it out up front.
@@ -2490,9 +2500,10 @@ function commandDock(cid) {
         onmouseenter: () => show(a), onmouseleave: hide, onfocus: () => show(a), onblur: hide },
         h('b', {}, actName(a)), h('small', {}, why ?? noteOf(a)), freeAct(a) ? freeMark() : null);
     }), preview);
-    acts.hidden = !tabOpen; acts.setAttribute('aria-label', groupName(tab));
+    acts.hidden = !tabOpen; acts.dataset.group = tab; acts.setAttribute('aria-label', groupName(tab));
     hide(); unwatch(); if (tabOpen) addEventListener('pointerdown', outside, true);
-    placeFly(); more();
+    if (tabOpen) fitCommandList(acts);
+    more();
   };
   // Whether rows are left below the list's edge (a short phone screen): its foot fades then (phone.css).
   const more = () => acts.classList.toggle('more', !acts.hidden && acts.scrollTop + acts.clientHeight < acts.scrollHeight - 2);
@@ -3007,8 +3018,9 @@ async function command(cid, act) {
       return spend(G.transport(g, cid, to, v.gold, v.rice, v.t), cid);
     }
     case 'reward': {
-      const id = await executor(c, t('act.reward_who')); if (id == null) return;
-      if (g.officers[id].loyalty >= 90) return toast(t('act.reward_needless'));
+      // Only those below 90 are listed: no one higher can be rewarded (poacherg@bilibili).
+      const low = c.officers.filter((x) => g.officers[x].loyalty < 90); if (!low.length) return toast(t('act.reward_needless'));
+      const id = await executor(c, t('act.reward_who'), low); if (id == null) return;
       const kind = await modal(actName(act), (close) => [h('div', { class: 'cities' }, h('button', { class: 'btn', disabled: c.gold < 10, onclick: () => close('gold') }, t('act.reward_gold')), h('button', { class: 'btn', disabled: c.treasure < 1, onclick: () => close('t') }, t('act.reward_treasure')))]); if (!kind) return;
       const treasure = kind === 't';
       const v = treasure ? { gold: 0 } : await sliders(t('act.reward_gold'), [{ key: 'gold', label: t('act.gold'), min: 10, max: Math.min(100, Math.floor(c.gold / 10) * 10), step: 10, value: 50 }], c.gold < 20 ? { note: t('act.reward_gold_note') } : {}); if (!v) return;
@@ -3306,8 +3318,9 @@ async function fieldWar(w, humanSide, { after = { kind: humanSide === 'att' ? 'a
   audio.playBgm('bgm-result');
   const ledger = (side) => h('div', { class: `ledger ${side === humanSide ? 'me' : 'foe'}` },
     h('h4', {}, h('i', { class: 'dot', style: { background: colorOf(side === 'att' ? w.attacker : w.defender) } }), t('warui.army_of', { house: factionName(side === 'att' ? w.attacker : w.defender) }), h('small', {}, side === humanSide ? t('warui.our_side') : t('warui.foe_side'))),
+    // The fallen keep the plain face on either side, not the army's joy or grief (D212).
     ...before[side].map((id) => { const [fate, cls, dead] = warFate(g, w, res, id), now = dead ? 0 : g.officers[id].soldiers, lost = start[id] - now;
-      return h('div', { class: 'lrow' }, avatar(id, side === over.loser ? 'grief' : 'joy'), h('span', { class: 'nm' }, `${id === before[side][0] ? '★' : ''}${name(id)}`),
+      return h('div', { class: 'lrow' }, avatar(id, dead ? 'calm' : side === over.loser ? 'grief' : 'joy'), h('span', { class: 'nm' }, `${id === before[side][0] ? '★' : ''}${name(id)}`),
         h('span', { class: 'tr' }, `${start[id]} → ${now}`, lost > 0 ? h('em', {}, ` −${lost}`) : null), h('span', { class: `fate ${cls}` }, fate)); }));
   await modal('', (close) => [
     h('div', { class: `result ${win ? 'win' : 'lose'}` }, h('h2', {}, win ? t('warui.result_win') : t('warui.result_lose')), h('p', {}, t('warui.result_line', { city: cityName(w.city), day: field.day, why: t(`warui.why_${over.why}`) })),

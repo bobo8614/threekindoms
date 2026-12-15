@@ -137,10 +137,13 @@ export class Tactical {
     return this.act(u);
   }
   // The HP a side's general must fall under to be taken (S19, by difficulty); null when he never surrenders.
-  captureGate(s) { return this.side[s].o.loyalty === 100 ? null : [45, 40, 30][this.g.level]; }
+  // The original (D067) only rolls for a side the computer runs ($0562/$0563 = 3): the general the player
+  // commands is never taken by encirclement, even with 委任 on, as that only hands his orders to the AI
+  // (feedback D213, 2026-12-12).
+  captureGate(s) { return this.isHuman(s) || this.side[s].o.loyalty === 100 ? null : [45, 40, 30][this.g.level]; }
   endRound() {
     const ev = { type: 'round', round: this.round };
-    // capture (S19): from round 4, HP below the difficulty gate, ≥2 adjacent enemies, loyalty ≠100
+    // capture (S19): computer side only, from round 4, HP below the difficulty gate, ≥2 adjacent enemies, loyalty ≠100
     if (this.round >= 4) for (const s of ['a', 'd']) {
       const gu = this.gen(s), S = this.side[s];
       if (gu.dead || gu.out) continue;

@@ -93,7 +93,8 @@ export function legacySymbol(ns, name) {
     for (const [k, v] of Object.entries(table('zh-Hans'))) if (k.startsWith(pre) && !m.has(v)) m.set(v, k.slice(pre.length));
     legacyIndex.set(ns, m);
   }
-  return legacyIndex.get(ns).get(name) ?? null;
+  // Format 1 refers to officers by the Chinese name printed in the release the author used.
+  return legacyIndex.get(ns).get(name) ?? (ns === 'officer' ? legacySymbol('officer_alias', name) : null);
 }
 export function fromLegacy(pack, symbolOf = legacySymbol) {
   const meta = pack.meta ?? {}, id = String(meta.id ?? 'pack').replace(/[^a-z0-9]/g, '_').replace(/^[^a-z]/, 'p$&');
