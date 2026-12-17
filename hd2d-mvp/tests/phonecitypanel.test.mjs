@@ -101,13 +101,19 @@ for (const [w, h, two, safe] of [[800, 360, true], [667, 360, true], [667, 360, 
       const rr = r(roster), seen = rows.filter((o) => { const b = o.getBoundingClientRect(); return b.top >= rr.top - 1 && b.bottom <= rr.bottom + 1; }).length;
       const dock = document.querySelector('.dock .tabs'), end = [...document.querySelectorAll('.endturn')].find((e) => e.getClientRects().length);
       const cut = rows.filter((o) => [...o.querySelectorAll('.sub, .tr')].some((e) => e.getBoundingClientRect().right > rr.right + 1)).length;
-      return { end: end && r(end), cut, panel: r(p), stats: r(p.querySelector('.stats')), roster: rr, rows: rows.length, seen, dock: dock && r(dock), vh: innerHeight, panelScrolls: p.scrollHeight > p.clientHeight + 1 };
+      const cells = [...rows[0].querySelectorAll('.sub > span')].map((e) => { const b = e.getBoundingClientRect(); return { cls: e.className, top: Math.round(b.top), left: Math.round(b.left) }; });
+      return { end: end && r(end), cut, panel: r(p), stats: r(p.querySelector('.stats')), roster: rr, rows: rows.length, seen, dock: dock && r(dock), vh: innerHeight, panelScrolls: p.scrollHeight > p.clientHeight + 1, narrow: document.body.classList.contains('city-narrow'), cells };
     });
     const before = await read();
     assert.equal(before.rows, 10);
     assert.ok(before.panel.bottom <= before.vh + 1 && (!before.dock || before.panel.right <= before.dock.left), `in the screen, clear of the dock: ${JSON.stringify(before)}`);
     assert.ok(!before.end || before.panel.right <= before.end.left || before.panel.bottom <= before.end.top, `结束本月行动 stays clear: ${JSON.stringify(before)}`);
     assert.equal(before.cut, 0, 'no officer row is cut off at the column\'s edge');
+    const [war, int, virtue, loyalty, lv, exp] = before.cells;
+    const sameRow = (a, b) => Math.abs(a.top - b.top) <= 2;
+    assert.ok(sameRow(war, int) && sameRow(virtue, loyalty) && sameRow(lv, exp), `each pair stays together: ${JSON.stringify(before.cells)}`);
+    if (before.narrow) assert.ok(lv.top > virtue.top && Math.abs(lv.left - war.left) <= 2 && exp.left > lv.left, `narrow roster: 武 智 / 德 忠 / 等级 经验: ${JSON.stringify(before.cells)}`);
+    else assert.ok(sameRow(war, virtue) && lv.top > war.top && exp.left > lv.left, `wide roster: 武 智 德 忠 / 等级 经验: ${JSON.stringify(before.cells)}`);
     assert.ok(!before.panelScrolls && before.roster.bottom <= before.panel.bottom + 1, `only the list scrolls, inside the panel: ${JSON.stringify(before)}`);
     if (two) {
       assert.ok(before.roster.left >= before.stats.right - 1, `the officers stand right of the numbers: ${JSON.stringify(before)}`);

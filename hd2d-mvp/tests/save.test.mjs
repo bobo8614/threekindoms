@@ -79,8 +79,9 @@ test('a version-1 record loads with the 兵种 as symbols (山 → mountain), no
   assert.ok(r, 'it loads');
   assert.deepEqual(r.officers.slice(0, 3).map((o) => o.army), ['mountain', 'water', 'plain']);
   assert.deepEqual(r.officers, g.officers, 'every officer as he was saved');
-  const { slot, version, ...rest } = r, { version: v0, ...was } = g;
+  const { slot, version, turnBooks: _turnBooks, ...rest } = r, { version: v0, turnBooks: _savedBooks, ...was } = g;
   assert.equal(version, G.SAVE_VERSION); assert.deepEqual(rest, was);
+  assert.equal(r.turnBooks, G.bookAllowance(g, g.player), 'an old record receives the allowance fallback without changing the game');
   // Saved again, it is a version-2 record.
   G.save(r, 2);
   const back = JSON.parse(store.get(`${KEY}:2`));
@@ -126,7 +127,7 @@ test('a version-1 export written straight to a slot (the editor\'s 导入) is mi
   const stored = JSON.parse(store.get(`${KEY}:4`));
   assert.equal(stored.version, G.SAVE_VERSION);
   assert.equal(stored.officers[hill].army, 'mountain');
-  assert.deepEqual({ ...stored, officers: null, version: null, savedAt: null, slot: null }, { ...raw, officers: null, version: null, savedAt: null, slot: null }, 'nothing else changed');
+  assert.deepEqual({ ...stored, officers: null, version: null, savedAt: null, slot: null, turnBooks: null }, { ...raw, officers: null, version: null, savedAt: null, slot: null, turnBooks: null }, 'nothing else changed');
   assert.deepEqual(stored.officers.map(({ army, ...o }) => o), raw.officers.map(({ army, ...o }) => o));
   // The 山 officer marches: the war map prices his moves without a throw.
   const g = G.load(4), D = G.data();
@@ -137,4 +138,51 @@ test('a version-1 export written straight to a slot (the editor\'s 导入) is mi
   const u = f.units.find((x) => x.id === hill);
   assert.ok(u, 'he is on the field');
   assert.ok(f.reach(u).dist.size > 1, 'his moves are priced');
+});
+
+test('a turn records its book allowance and keeps it when the realm changes mid-turn', async () => {
+  const g = G.newGame(4, 0, 1);
+  g.current = null; g.books = 0; g.turnBooks = null;
+  let seen = null;
+  const io = {
+    event: async () => {}, chooseHeir: async (_f, ids) => ids[0], aiTurn: async () => {},
+    playerTurn: async () => {
+      const before = { books: g.books, turnBooks: g.turnBooks, allowance: G.bookAllowance(g, g.player) };
+      g.cities[g.factions[g.player].city].faction = G.NONE;
+      g.books--;
+      seen = { before, after: { books: g.books, cities: G.citiesOf(g, g.player).length, allowance: G.bookAllowance(g, g.player) } };
+      g.over = { type: 'stop' };
+    },
+  };
+  await G.run(g, io);
+  assert.deepEqual(seen.before, { books: 3, turnBooks: 3, allowance: 3 });
+  assert.deepEqual(seen.after, { books: 2, cities: 0, allowance: 3 }, 'the denominator stays at the turn-start allowance after cities are lost');
+});
+
+test('save and load preserve the turn allowance independently of the current city count', () => {
+  const g = G.newGame(4, 0, 1);
+  for (const c of g.cities.slice(0, 6)) c.faction = g.player;
+  g.turnBooks = 7; g.books = 5;
+  for (const c of g.cities.slice(1, 6)) c.faction = G.NONE;
+  assert.equal(G.books(g, g.player), 3, 'the realm now has a smaller city allowance');
+  assert.equal(G.bookAllowance(g, g.player), 7);
+  assert.equal(G.save(g, 1), true);
+  const r = G.load(1);
+  assert.equal(r.turnBooks, 7);
+  assert.equal(r.books, 5);
+  assert.equal(G.bookAllowance(r, r.player), 7, 'the spent turn keeps its original denominator after loading');
+});
+
+test('an old record without turnBooks gets a fallback that covers both remaining books and the current allowance', () => {
+  const g = G.newGame(4, 0, 1);
+  for (const c of g.cities.slice(0, 6)) c.faction = g.player;
+  delete g.turnBooks;
+  g.books = 5;
+  const r = G.upgrade(structuredClone(g));
+  assert.equal(r.turnBooks, 7, 'the max of remaining books and the current city allowance');
+  assert.equal(G.bookAllowance(r, r.player), 7);
+  const low = G.newGame(4, 0, 1);
+  delete low.turnBooks;
+  low.books = 1;
+  assert.equal(G.upgrade(low).turnBooks, 3, 'a nearly spent old record falls back to its current allowance');
 });

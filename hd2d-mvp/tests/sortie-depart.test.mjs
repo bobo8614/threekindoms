@@ -43,9 +43,9 @@ test('出阵 on an empty city plays the depart picture and phrase once, spends o
 
 test('出阵 plays the depart picture with its phrase once, spends one book, then the war opens', { timeout: 90000 }, async () => {
   const at = await own();
-  const { to, books } = await page.evaluate((at) => {
+  const { to, books, total } = await page.evaluate((at) => {
     const { g, G } = window.__game;
-    return { to: G.cityName(G.roads(at).find((n) => g.cities[n].faction !== g.player && g.cities[n].faction !== G.NONE)), books: g.books };
+    return { to: G.cityName(G.roads(at).find((n) => g.cities[n].faction !== g.player && g.cities[n].faction !== G.NONE)), books: g.books, total: G.books(g, g.player) };
   }, at);
   await spy(); await openCity(at);
   await cmd(page, '军', '出阵');
@@ -62,7 +62,7 @@ test('出阵 plays the depart picture with its phrase once, spends one book, the
   const during = await page.evaluate(() => ({ cues: window.__cues, books: window.__game.g.books, shown: document.querySelector('.topbar .books + b')?.textContent, cap: document.querySelector('.vig-cap')?.textContent }));
   assert.ok('出阵……'.startsWith(during.cap), during.cap);
   assert.deepEqual(during.cues, ['cue-sortie']);
-  assert.equal(String(during.shown), String(books - 1), 'the counter told the book spent');
+  assert.equal(String(during.shown), `${books - 1}/${total}`, 'the counter told the book spent and kept the capacity visible');
   assert.equal(during.books, books, 'the book is taken once the picture has played, as spend() does');
   await page.waitForTimeout(3500);
   if (OUT) await page.screenshot({ path: `${OUT}/depart-late.png` });

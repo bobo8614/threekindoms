@@ -27,7 +27,6 @@
  "game.territory": "Territory",
  "game.roster_tip": "Roster: look up any officer's house, whereabouts and origin (R)",
  "game.roster": "Roster",
- "game.pad_record_hints": "Gamepad save/load shortcuts",
  "game.legend_tip": "{house}: {n} cities{moving}. Click to see its territory alone",
  "game.legend_tip.one": "{house}: {n} city{moving}. Click to see its territory alone",
  "game.legend_moving": " (moving)",

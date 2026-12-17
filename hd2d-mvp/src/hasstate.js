@@ -40,7 +40,6 @@ const ON = [
   ['.unitpanel', 'h-acts', kid('.acts:not(:empty)')],
   ['.actpanel', 'h-run', has('.ap-run')],
   ['.ap-btns', 'h-aim', has('.ap-aim')],
-  ['.topbar', 'h-hints', has('.record-hints:not(:empty)')],
   ['.citypanel', 'h-noroster', kid('.roster:empty')],
   ['.modal .row', 'h-nudge', has('.nudge')],
 ];

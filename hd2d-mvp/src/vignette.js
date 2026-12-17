@@ -129,7 +129,8 @@ export const showSpan = (duration) => duration - 320 * Math.min(1, duration / 32
 // Plays framed in the middle of the screen. books: how many 命令书 the show tells as spent. onBook(), when given, makes it a 命令书 command's show at the
 // original's beats: the book blinks 2.13 s and onBook() fires halfway, the picture plays 4.24 s with its text
 // typed at the original's rate, and at 原版 it then waits for a key (▼) as the original does; a key during the
-// show jumps to that end. At 快速 / 最快 the beats divide and it closes by itself.
+// show jumps to that end. At 快速 / 最快 the beats divide and it closes by itself. blinkPips(), when given, names
+// the pips that are about to change from unused to used, so the same pips blink before onBook() burns them.
 // Without onBook (war-map 计略, tax, AI war) the picture opens at once.
 // Resolves false (without showing anything) when vignettes are off or the scene has no art yet.
 // result, when given, takes the caption's place once the scene has played (all its frames told, the last one resting),
@@ -141,7 +142,7 @@ export const showSpan = (duration) => duration - 320 * Math.min(1, duration / 32
 // onShow() runs on the picture's first frame: the command's or 计略's phrase starts there, with the picture, not
 // before the book's blink or while the art loads (playtest of 2026-10-31, F07). No select blip opens it (F06).
 // part: which frames of a storyboard to play (see story()), so the picture never tells an outcome the game did not reach.
-export async function playVignette({ scene, caption, onBook, books = 1, onShow, audio, text, result, duration, force, part }) {
+export async function playVignette({ scene, caption, onBook, books = 1, blinkPips, onShow, audio, text, result, duration, force, part }) {
   const S = (enabled || force) && scene ? await load(scene) : null;
   if (!S) return false;
   const start = performance.now();
@@ -164,13 +165,14 @@ export async function playVignette({ scene, caption, onBook, books = 1, onShow, 
   // 1. The spent book blinks, then burns (the original drops the count halfway through its timer).
   const cmd = !!onBook;
   if (cmd) {
-    const pip = [...document.querySelectorAll('.topbar .books i:not(.used)')].pop(), num = document.querySelector('.topbar .books + b');
-    pip?.classList.add('blink'); num?.classList.add('blink');
+    const pips = blinkPips ? (blinkPips() ?? []) : [...document.querySelectorAll('.topbar .books i:not(.used)')].slice(-1);
+    const num = document.querySelector('.topbar .books + b');
+    for (const pip of pips) pip.classList.add('blink'); num?.classList.add('blink');
     // The same beat told large in the middle, where the picture then opens: the books spent, then what is left (D63).
     const left = h('small', {}), tag = h('div', { class: 'vig-book', role: 'status' }, h('i'), h('span', {}, tn('vignette.books_spent', books)), left);
     document.body.append(tag); requestAnimationFrame(() => tag.classList.add('in'));
-    await wait(paced(ORIGINAL.command / 2)); pip?.classList.remove('blink'); onBook();
-    const now = Number(num?.textContent);
+    await wait(paced(ORIGINAL.command / 2)); for (const pip of pips) pip.classList.remove('blink'); onBook();
+    const now = Number.parseInt(num?.textContent ?? '', 10);
     tag.classList.add('spent'); if (num && Number.isFinite(now)) left.replaceChildren(...(now ? tn('vignette.books_left', now, { n: '\u0000' }).split('\u0000').flatMap((s, i) => (i ? [h('b', {}, now), s] : [s])) : [t('vignette.books_out')]));
     await wait(paced(ORIGINAL.command / 2)); num?.classList.remove('blink');
     tag.remove();

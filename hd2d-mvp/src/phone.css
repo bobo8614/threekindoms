@@ -53,6 +53,7 @@ body.phone[data-screen="strategy"] .topbar { max-width: calc(100vw - var(--g) - 
 body.phone .topbar .date { font-size: 17px; }
 body.phone .topbar .season { font-size: 12px; margin-left: 4px; padding: 0 4px; }
 body.phone .topbar .who > :not(.books) { display: none; } /* whose turn: the AI turn's plaque says it */
+body.phone .topbar .who > .books + b { display: inline; } /* exact books left / capacity stays beside the pips where they fit */
 body.phone .topbar .who.turn { display: none; } /* (its words are a span since D88: as bare text they stayed and pushed the figures out) */
 /* the figures never go under the bar's edge (会吹管的松鼠@bilibili, D88): short of room they break onto a second line, 金 and 米
    under 城 将 兵, in the bar's own height */
@@ -62,10 +63,14 @@ body.phone .topbar .res .resg { display: flex; gap: 8px; }
 @media (max-width: 600px) {
   body.phone .topbar { gap: 6px; padding: 1px 7px; }
   body.phone .topbar .res, body.phone .topbar .res .resg { column-gap: 6px; }
-  body.phone .topbar .tbtns .btn { padding: 0 6px; }
+  /* Too narrow for three pips plus the exact count: one book icon and "left/capacity" keep the number readable. */
+  body.phone .topbar .who:not(.turn) { gap: 4px; }
+  body.phone .topbar .who:not(.turn)::before { content: ''; flex: none; width: 8px; height: 14px; border-radius: 1px; background: linear-gradient(#f2d48c, #a8803c); box-shadow: 0 0 0 1px #0008; }
+  body.phone .topbar .who .books { display: none; }
 }
 body.phone .topbar .tbtns { gap: 4px; column-gap: 4px; }
 body.phone .topbar .tbtns .btn { min-height: 28px; padding: 0 8px; font-size: 13px; }
+@media (max-width: 600px) { body.phone .topbar .tbtns .btn { padding: 0 4px; } }
 body.phone .rightcol { display: none; }
 
 body.phone .citypanel { top: auto; bottom: var(--gb); left: var(--g); width: 250px; max-height: calc(var(--vh) - var(--gt) - 40px - var(--gb)); overflow: hidden; }
@@ -94,6 +99,7 @@ body.phone.city-open .citypanel > .roster:empty { display: none; }
    to a line, none cut off at its edge. */
 @media (max-width: 749px) { body.phone.city-open #ui > .endturn { display: none; } }
 body.phone.city-narrow.city-open .citypanel .off .sub { grid-template-columns: repeat(2, max-content); } body.phone.city-narrow.city-open .citypanel .off .nm { white-space: normal; } /* body.city-narrow: src/phone.js applyMargins */
+body.phone.city-narrow.city-open .citypanel .off .sub :is(.lv, .exp) { grid-row: 3; } /* 德 忠 stay on row 2; level and exp follow on row 3 */
 /* ◂ tucks the panel away to a tab on the left edge, the city's name and ▸ (src/phone.js; bili_20035525053@bilibili, 2026-11-28).
    It stands after 详情 ▴ / 收起 ▾, and is put away on the tab itself; the tab comes back as the folded numbers. */
 body.phone .citypanel header::after { order: 1; }

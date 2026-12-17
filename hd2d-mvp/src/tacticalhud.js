@@ -301,7 +301,7 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
       const fold = con.querySelector('.tq-tacfold')?.getBoundingClientRect();
       return view.setInsets?.(30, Math.max(0, innerHeight - low.getBoundingClientRect().top + 2), left && left + 4, fold?.width ? innerWidth - fold.left + 4 : 0);
     }
-    view.setInsets?.(top.getBoundingClientRect().bottom + 8, Math.max(0, innerHeight - con.getBoundingClientRect().top + 8)); };
+    view.setInsets?.(top.getBoundingClientRect().bottom + 8, Math.max(0, innerHeight - con.getBoundingClientRect().top + 20)); }; // 20: the last row's tags hang some 12 px below its ground
   const log = (x) => { feed.prepend(h('p', { html: x })); while (feed.children.length > 7) feed.lastChild.remove(); };
   const update = () => {
     drawTop();

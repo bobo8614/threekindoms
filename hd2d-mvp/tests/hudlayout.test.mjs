@@ -94,3 +94,191 @@ test('the still stands beside the list, clear of the panels', async () => {
   assert.deepEqual(r, { over: [], beside: true, in: true });
   await page.mouse.move(3, 3);
 });
+
+test('many command books keep the strategy top bar to one row inside the screen', async () => {
+  const saved = await page.evaluate(() => {
+    const { g, G } = window.__game;
+    return { books: G.data().rules.books.slice(), owned: g.books, turnBooks: g.turnBooks };
+  });
+  try {
+    await page.setViewportSize({ width: 1463, height: 823 });
+    await page.waitForFunction(() => innerWidth === 1463);
+    await page.evaluate(() => {
+      const { g, debug, G } = window.__game;
+      G.data().rules.books.fill(13);
+      g.turnBooks = 13; g.books = 13;
+      debug.hud();
+    });
+    await page.waitForTimeout(150);
+    const r = await page.evaluate(() => {
+      const rect = (e) => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+      const bar = document.querySelector('.topbar'), sys = document.querySelector('.sysmenu-btn');
+      const date = bar.querySelector('.date'), views = bar.querySelector('.tbtns');
+      return {
+        bar: rect(bar), sys: rect(sys), dateTop: rect(date).top, viewsTop: rect(views).top,
+        pips: bar.querySelectorAll('.books i').length,
+        count: bar.querySelector('.books + b')?.textContent,
+        pipUsed: [...bar.querySelectorAll('.books i')].map((p) => p.classList.contains('used')),
+      };
+    });
+    assert.equal(r.pips, 3, 'the pips stay a compact proportion, while the exact number remains beside them');
+    assert.equal(r.count, '13/13', 'the numeric counter shows exact remaining / capacity while the pips summarize the proportion');
+    assert.deepEqual(r.pipUsed, [false, false, false], 'a full stock of books leaves every pip unused');
+    const states = await page.evaluate(() => {
+      const { g, debug } = window.__game;
+      const read = () => ({ count: document.querySelector('.topbar .books + b')?.textContent, used: [...document.querySelectorAll('.topbar .books i')].map((p) => p.classList.contains('used')) });
+      g.books = 5; debug.hud(); const half = read();
+      g.books = 1; debug.hud(); const one = read();
+      g.books = 13; debug.hud();
+      return { half, one };
+    });
+    assert.deepEqual(states.half, { count: '5/13', used: [true, false, false] }, 'the pips follow the spent proportion while the exact count stays visible');
+    assert.deepEqual(states.one, { count: '1/13', used: [true, true, false] }, 'one remaining book shows its exact count and still leaves one unused pip');
+    assert.ok(Math.abs(r.viewsTop - r.dateTop) < 10, `the view buttons stay on the bar's first row: ${JSON.stringify(r)}`);
+    assert.ok(r.bar.left >= 0 && r.bar.right <= 1463, `the bar stays inside the window: ${JSON.stringify(r)}`);
+    assert.ok(r.bar.right <= r.sys.left - 9 || r.bar.bottom <= r.sys.top, `the bar stays clear of ☰ 系统: ${JSON.stringify(r)}`);
+    await page.evaluate(() => {
+      document.body.dataset.input = 'pad';
+      document.querySelector('.topbar .res').style.minWidth = '700px';
+      dispatchEvent(new Event('resize'));
+    });
+    await page.waitForTimeout(100);
+    const pad = await page.evaluate(() => {
+      const bar = document.querySelector('.topbar').getBoundingClientRect();
+      const date = document.querySelector('.topbar .date').getBoundingClientRect();
+      const views = document.querySelector('.topbar .tbtns').getBoundingClientRect();
+      return { barH: bar.height, viewsTop: views.top, dateTop: date.top, zoom: getComputedStyle(document.querySelector('.topbar')).zoom };
+    });
+    assert.equal(await page.locator('.topbar .record-hints').count(), 0, 'the removed record-shortcut legend leaves no hidden row in the top bar');
+    assert.ok(pad.barH < 50, `a gamepad does not make the top bar taller: ${JSON.stringify(pad)}`);
+    assert.ok(Math.abs(pad.viewsTop - pad.dateTop) < 10, `a gamepad keeps the view buttons on the first row: ${JSON.stringify(pad)}`);
+    assert.ok(+pad.zoom < 1, `a wide gamepad bar shrinks only when needed: ${JSON.stringify(pad)}`);
+    const frames = await page.evaluate(async () => {
+      const bar = document.querySelector('.topbar'), out = [];
+      for (let i = 0; i < 12; i++) {
+        dispatchEvent(new Event('resize'));
+        await new Promise((r) => requestAnimationFrame(r));
+        const b = bar.getBoundingClientRect();
+        out.push([b.left, b.width, b.height, +getComputedStyle(bar).zoom]);
+      }
+      return out;
+    });
+    for (let i = 1; i < frames.length; i++) assert.deepEqual(frames[i], frames[0], 'the fitted gamepad bar stays put instead of breathing');
+    const extreme = await page.evaluate(async () => {
+      const bar = document.querySelector('.topbar');
+      document.querySelector('.topbar .res').style.minWidth = '1600px';
+      dispatchEvent(new Event('resize'));
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const b = bar.getBoundingClientRect(), sys = document.querySelector('.sysmenu-btn').getBoundingClientRect();
+      return { right: b.right, sysLeft: sys.left, left: b.left, zoom: +getComputedStyle(bar).zoom };
+    });
+    assert.ok(extreme.left >= 0 && extreme.right <= 1463, `an extreme bar stays on screen: ${JSON.stringify(extreme)}`);
+    assert.ok(extreme.right <= extreme.sysLeft - 9, `at the zoom floor it wraps inside the room instead of covering ☰ 系统: ${JSON.stringify(extreme)}`);
+    const cleared = await page.evaluate(async () => {
+      const bar = document.querySelector('.topbar'), sys = document.querySelector('.sysmenu-btn');
+      sys.style.display = 'none'; dispatchEvent(new Event('resize'));
+      await new Promise((r) => requestAnimationFrame(r));
+      const state = { wrap: bar.classList.contains('wrap'), zoom: bar.style.zoom, room: bar.style.getPropertyValue('--bar-room') };
+      sys.style.removeProperty('display'); dispatchEvent(new Event('resize'));
+      return state;
+    });
+    assert.deepEqual(cleared, { wrap: false, zoom: '', room: '' }, 'losing the system button clears the fitted state');
+  } finally {
+    await page.evaluate((saved) => {
+      const { g, G } = window.__game;
+      G.data().rules.books.splice(0, saved.books.length, ...saved.books);
+      g.books = saved.owned; g.turnBooks = saved.turnBooks;
+      document.body.dataset.input = 'mouse';
+      document.querySelector('.topbar .res').style.removeProperty('min-width');
+      window.__game.debug.hud();
+    }, saved);
+    await page.setViewportSize({ width: 1600, height: 900 });
+  }
+});
+
+test('the command-book denominator stays at the turn-start allowance when cities change mid-turn', async () => {
+  const saved = await page.evaluate(() => {
+    const { g } = window.__game;
+    return { owners: g.cities.map((c) => c.faction), books: g.books, turnBooks: g.turnBooks };
+  });
+  try {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    const r = await page.evaluate(() => {
+      const { g, G, debug } = window.__game;
+      const gained = g.cities.filter((c) => c.faction !== g.player).slice(0, 5);
+      for (const c of gained) c.faction = g.player;
+      g.turnBooks = 7; g.books = 6;
+      const before = G.books(g, g.player);
+      gained[0].faction = G.NONE;
+      const after = G.books(g, g.player);
+      debug.hud();
+      const read = () => ({ count: document.querySelector('.topbar .books + b')?.textContent, used: [...document.querySelectorAll('.topbar .books i')].map((p) => p.classList.contains('used')) });
+      const full = read();
+      g.books = 4; debug.hud();
+      return { before, after, full, lower: read() };
+    });
+    assert.ok(r.after < r.before, 'losing a city lowers the current city allowance');
+    assert.equal(r.full.count, '6/7', 'losing a city does not change the displayed denominator');
+    assert.deepEqual(r.full.used, [false, false, false], 'the remaining count uses the fixed turn allowance for pip proportions');
+    assert.equal(r.lower.count, '4/7', 'spending books changes only the numerator');
+    assert.deepEqual(r.lower.used, [true, false, false], 'pips still use the turn-start allowance after the city count changed');
+  } finally {
+    await page.evaluate((saved) => {
+      const { g, debug } = window.__game;
+      g.cities.forEach((c, i) => { c.faction = saved.owners[i]; });
+      g.books = saved.books; g.turnBooks = saved.turnBooks;
+      debug.hud();
+    }, saved);
+  }
+});
+
+test('a command vignette blinks the pip it is about to burn, and blinks only the number when no pip changes', async () => {
+  const saved = await page.evaluate(() => {
+    const { g, G } = window.__game, c = g.cities[g.factions[g.player].city];
+    return { books: G.data().rules.books.slice(), owned: g.books, turnBooks: g.turnBooks, gold: c.gold, industry: c.industry };
+  });
+  try {
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await page.evaluate(async () => { (await import('./src/pace.js')).setPace(4); });
+    const runDevelop = async (total, left) => {
+      await page.evaluate(({ total, left }) => {
+        const { g, debug, G } = window.__game, c = g.cities[g.factions[g.player].city];
+        G.data().rules.books.fill(total); g.turnBooks = total; g.books = left; c.gold = 3000; c.industry = 0; debug.hud();
+      }, { total, left });
+      await openCmds(page, '城');
+      await page.locator('.dock .acts .cmd', { hasText: '开发' }).click();
+      await page.locator('.modal [data-k="industry"]').click();
+      await page.locator('.modal tr[data-id]').first().click();
+      await page.locator('.modal .runok').click();
+      await page.waitForSelector('.vig-book');
+      const blinking = await page.evaluate(() => ({
+        pips: [...document.querySelectorAll('.topbar .books i')].map((p) => p.classList.contains('blink')),
+        number: document.querySelector('.topbar .books + b')?.classList.contains('blink'),
+      }));
+      await page.waitForSelector('.vig-book.spent');
+      const spent = await page.evaluate(() => ({
+        pips: [...document.querySelectorAll('.topbar .books i')].map((p) => ({ used: p.classList.contains('used'), burn: p.classList.contains('burn'), blink: p.classList.contains('blink') })),
+        count: document.querySelector('.topbar .books + b')?.textContent,
+      }));
+      await page.waitForFunction(() => !document.querySelector('.vig, .vig-book, .shade, .banner'), null, { timeout: 15000 });
+      return { blinking, spent };
+    };
+
+    const none = await runDevelop(13, 13);
+    assert.deepEqual(none.blinking, { pips: [false, false, false], number: true }, 'at 13/13 one book spent crosses no pip: only the number blinks');
+    assert.deepEqual(none.spent, { pips: [{ used: false, burn: false, blink: false }, { used: false, burn: false, blink: false }, { used: false, burn: false, blink: false }], count: '12/13' }, 'no pip is burned when the proportional state does not change');
+
+    const one = await runDevelop(3, 3);
+    assert.deepEqual(one.blinking, { pips: [true, false, false], number: true }, 'at 3/3 the same first pip that becomes used blinks');
+    assert.deepEqual(one.spent, { pips: [{ used: true, burn: true, blink: false }, { used: false, burn: false, blink: false }, { used: false, burn: false, blink: false }], count: '2/3' }, 'the blinked pip is the one that burns, and the count is remaining / capacity');
+  } finally {
+    await page.evaluate(async ({ saved }) => {
+      const { g, debug, G } = window.__game, c = g.cities[g.factions[g.player].city];
+      G.data().rules.books.splice(0, saved.books.length, ...saved.books); g.books = saved.owned;
+      g.turnBooks = saved.turnBooks;
+      c.gold = saved.gold; c.industry = saved.industry;
+      (await import('./src/pace.js')).setPace(1);
+      debug.hud();
+    }, { saved });
+  }
+});

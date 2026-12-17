@@ -83,6 +83,49 @@ test('城 makes room for the disabled reason and 免令 together, then shrinks o
   } finally { await set(saved); if (await shown()) await tabBtn('城').click(); }
 });
 
+// 含辛@devblog #1095: what is at its cap shows so before it is chosen.
+test('at the cap: the number is green, its field and its command are greyed with the reason', async () => {
+  const KEYS = ['land', 'industry', 'pop', 'disaster', 'gov'];
+  const saved = await page.evaluate((ks) => { const { g } = window.__game, c = g.cities[g.factions[g.player].city]; return Object.fromEntries(ks.map((k) => [k, c[k]])); }, KEYS);
+  const set = (state) => page.evaluate((s) => { const { g } = window.__game; Object.assign(g.cities[g.factions[g.player].city], s); window.__game.debug.hud(); }, state);
+  const full = () => page.evaluate(() => [...document.querySelectorAll('.citypanel .stats .full')].map((d) => d.dataset.k));
+  const row = async (name) => { const r = (await rows()).find((x) => x.name === name); return [r.note, r.off]; };
+  await pick(names[0]);
+  try {
+    // One short of each cap: nothing is marked.
+    await set({ land: 998, industry: 998, pop: 9998, disaster: 98, gov: 99 });
+    await openCmds(page, '城');
+    assert.deepEqual(await full(), []);
+    assert.deepEqual([await row('开发'), await row('防灾')], [['', false], ['', false]]);
+
+    // 土地 above the cap (the 秘技 city's 9999) is full as well; 开发 stays open for the other two.
+    await set({ land: 9999 });
+    assert.deepEqual(await full(), ['land']);
+    const [green, plain] = await page.evaluate(() => ['land', 'industry'].map((k) => getComputedStyle(document.querySelector(`.citypanel .stats [data-k="${k}"] b`)).color));
+    assert.notEqual(green, plain);
+    assert.deepEqual(await row('开发'), ['', false]);
+    await page.locator('.dock .cmd[data-act=develop]').click();
+    assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll('.modal [data-k]')].map((b) => [b.dataset.k, b.disabled, b.title])),
+      [['land', true, '已经达到上限'], ['industry', false, ''], ['pop', false, '']]);
+    // 产业 becomes the field of last time; once it is full the keys start on the first field that is not.
+    await page.locator('.modal [data-k=industry]').click();
+    await page.locator('.modal tr[data-id]').first().waitFor();
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.shade'));
+    await set({ industry: 999 });
+    await openCmds(page, '城');
+    await page.locator('.dock .cmd[data-act=develop]').click();
+    assert.equal(await page.evaluate(() => document.activeElement.dataset.k), 'pop');
+    await page.keyboard.press('Escape');
+
+    await set({ pop: 9999, disaster: 99, gov: 100 });
+    assert.deepEqual((await full()).sort(), [...KEYS].sort());
+    assert.deepEqual([await row('开发'), await row('防灾')], [['已经达到上限', true], ['防灾已满', true]]);
+    await openCmds(page, '仓');
+    assert.deepEqual(await row('赈济'), [await page.evaluate(async () => (await import('./src/core/game.js')).charity(window.__game.g, window.__game.g.factions[window.__game.g.player].city, 10, 0).msg), true]);
+  } finally { await set(saved); if (await shown()) await page.locator('.dock .tabs .btn.on').click(); }
+});
+
 // The menu as 阿拉神丁@qq laid it out (2026-11-18): one character for a group, two for a command; since 2026-11-20 the five
 // groups are 原版's five: 记录 back in 城, 原版's 外交 as 谋 with its three commands straight in the list.
 test('the groups and their commands', async () => {

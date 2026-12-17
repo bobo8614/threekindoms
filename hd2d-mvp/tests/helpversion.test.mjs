@@ -24,7 +24,10 @@ test('dev server: the 说明 shows desktop/package.json\'s version as 开发版'
     assert.equal(await helpVersion(page), `版本 ${version} 开发版`);
     // 不战死 takes rulers too since 2026-11-26 (capturedruler.test.mjs settles it); the help said otherwise until 2026-12-01.
     const help = await page.locator('.modal .help').textContent();
-    assert.ok(help.includes('「武将不战死」（开启后，体力归零的武将（含君主）会被俘，体力回复至 30。斩首照旧。）'), help);
+    assert.ok(help.includes('「武将不战死」（开启后，体力归零的武将（含君主）会被俘，体力回复至 30）'), help);
+    // The game has no order to execute a captive: no hint of one in the help (暮成雪@devblog, 2026-12-15) or the options' tips.
+    assert.doesNotMatch(help, /斩首/);
+    for (const loc of ['zh-Hans', 'en']) for (const [k, v] of Object.entries((await import(`../src/core/locales/${loc}.js`)).default)) if (/^(setup|title|shell)\./.test(k)) assert.doesNotMatch(v, /斩首|execution/i, `${loc} ${k}`);
     assert.doesNotMatch(help, /君主照常阵亡/);
     assert.deepEqual(page.errors, []);
   } finally { await page.context().close(); }

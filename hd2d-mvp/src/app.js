@@ -594,6 +594,7 @@ const padKbd = (k) => `<kbd class="pg" data-glyph="${k}" data-label="${padKey(k)
 const padPress = (b) => { b.click(); b.classList.add('padhit'); setTimeout(() => b.classList.remove('padhit'), 160); };
 const pad = createPad({
   onActivate() {
+    placeStrategyHud();
     // Picked up after the mouse: a button the mouse left focused on the HUD would take the directions from the map.
     const a = document.activeElement;
     if (onMap() && isControl(a) && root().contains(a)) a.blur();
@@ -604,6 +605,7 @@ const pad = createPad({
     cursorShow();
   },
   onMouse(event) {
+    placeStrategyHud();
     const menu = $('.sysmenu-list.pad-pages:not([hidden])');
     if (!menu) return;
     const refresh = () => { if (menu.isConnected && !menu.hidden && !pad.active && menu.cyclePage) menu.refreshPages(); };
@@ -1298,13 +1300,10 @@ if (desk) {
   // 界面大小's row names the zoom in use, which the window changes too (maximize, full screen, another screen).
   onUiZoom(() => { for (const b of $$('.uisize-row')) b.textContent = uiSizeLabel(); });
 }
+// The record-shortcut legend lived in the top bar and was removed; those shortcuts stay in ☰ 系统. This still
+// records which top-bar actions duplicate the pad's record keys, so their kbd badges can hide.
 function syncPadHints() {
   document.body.dataset.padRecordKeys = ['x', 'view'].filter(recordAction).join(' ');
-  const hints = $('.topbar .record-hints');
-  if (hints) hints.replaceChildren(...Object.entries(RECORD_ACTIONS).flatMap(([action, label]) => {
-    const key = recordKey(action);
-    return key ? [h('span', {}, h('kbd', { 'data-glyph': key, 'aria-label': padKey(key) }), label)] : [];
-  }));
 }
 syncPadHints();
 function useRecordAction(action, close) {
@@ -1950,13 +1949,24 @@ async function begin(state, loaded, resume = null, { keepSuspend = false, notice
 
 // Phone: the log box is put away (src/phone.css); each line shows as a toast instead, and the whole log is under ☰ 系统.
 const log = (html) => { const box = $('.logbox'); if (box) box.prepend(h('p', { html })); if (PHONE && !/^<small|^\s*$/.test(html)) toast(html, 2400); };
-const bookPips = () => h('span', { class: 'books' }, Array.from({ length: G.books(g, g.player) }, (_, i) => h('i', { class: i < G.books(g, g.player) - g.books ? 'used' : '' })));
+// The number beside the pips is exact: books left / this turn's capacity. The pips only show their rough proportion.
+// The largest rule grants 13 命令书 (11+ cities); drawing every one made the middle bar much wider than its neighbours.
+const BOOK_PIPS = 3;
+const bookPipUsed = (total, left, shown = Math.min(total, BOOK_PIPS)) => total
+  ? Math.max(0, Math.min(shown, Math.floor((total - left) / total * shown)))
+  : 0;
+const bookAllowance = () => G.bookAllowance(g, g.player);
+const bookPips = () => {
+  const total = bookAllowance(), shown = Math.min(total, BOOK_PIPS), used = bookPipUsed(total, g.books, shown);
+  return h('span', { class: 'books' }, Array.from({ length: shown }, (_, i) => h('i', { class: i < used ? 'used' : '' })));
+};
 
 function hud() {
   if (!g || document.body.dataset.screen !== 'strategy') return;
   // Once the player's faction has fallen (its ruler cleared) there is no realm to show; ending() takes over.
   if (g.factions[g.player].ruler == null) { clear(); root().append(sysButtons()); return; }
   const pf = g.player, mine = G.citiesOf(g, pf);
+  const bookTotal = bookAllowance();
   const sum = (k) => mine.reduce((a, c) => a + c[k], 0);
   const troops = mine.reduce((a, c) => a + G.troopsOf(g, c), 0);
   const turnF = g.current;
@@ -1967,7 +1977,7 @@ function hud() {
       h('span', { class: 'date' }, t('game.date_bar', { y: g.year, m: g.month + 1 }), h('span', { class: `season s${Math.floor(g.month / 3)}`, title: t('game.season_tip', { month: MONTH_NAMES[g.month], weather: WEATHER_OF(g.month) }) }, SEASON_OF(g.month), h('small', {}, WEATHER_OF(g.month)))),
       // the words sit in their own spans: a phone puts them away (src/phone.css), which it cannot do to bare text (D88)
       h('span', { class: 'who turn' }, h('i', { class: 'dot', style: { background: colorOf(turnF ?? pf) } }), h('span', {}, turnF === pf ? t('game.turn_mine', { ruler: name(g.factions[pf].ruler) }) : turnF == null ? t('game.turn_wait') : t('game.turn_other', { house: factionName(turnF) }))),
-      turnF === pf ? h('span', { class: 'who' }, h('span', {}, t('game.orders')), bookPips(), h('b', {}, g.books)) : null,
+      turnF === pf ? h('span', { class: 'who' }, h('span', {}, t('game.orders')), bookPips(), h('b', {}, `${g.books}/${bookTotal}`)) : null,
       // two groups, one line on a wide screen (.resg is display: contents); a narrow phone puts 金 米 under 城 将 兵 (D88)
       // data-k: which number it is (showDeltas badges it), not text
       h('span', { class: 'res' }, h('span', { class: 'resg' }, h('span', {}, `${t('game.res_cities')} `, h('b', {}, mine.length)), h('span', {}, `${t('game.res_officers')} `, h('b', {}, mine.reduce((a, c) => a + c.officers.length, 0))),
@@ -1975,7 +1985,7 @@ function hud() {
       h('span', { class: 'tbtns' }, h('button', { class: `btn roadsbtn ${strategy.roadsOn ? 'on' : ''}`, 'aria-pressed': String(strategy.roadsOn), title: t('game.roads_tip'), 'data-pad': 'view', onclick: toggleRoads }, t('game.roads'), h('kbd', { class: 'pad-only' })),
       h('button', { class: `btn terrbtn ${strategy.territoryOn && strategy.territoryOnly == null ? 'on' : ''}`, 'aria-pressed': String(strategy.territoryOn && strategy.territoryOnly == null), title: t('game.territory_tip'), onclick: toggleTerritory }, t('game.territory')),
       h('button', { class: 'btn wikibtn', title: t('game.roster_tip'), 'data-pad': 'x', onclick: () => roster() }, t('game.roster'), h('kbd', { class: 'pad-only' }))),
-      turnF === pf ? h('span', { class: 'record-hints', 'aria-label': t('game.pad_record_hints') }) : null),
+    ),
     // The faction standings over the log (阿拉神丁@qq, 2026-11-19): they stay put however long the log grows. A ruler there is a
     // button: his 势力范围 alone on the map (territoryOf); the log folds to its newest line, as last left (PREF.logFold).
     h('div', { class: 'rightcol' },
@@ -2005,7 +2015,7 @@ function placeStrategyHud() {
   const GAP = 10, EDGE = 12, W = innerWidth;
   const bar = $('.topbar'), panel = $('.citypanel'), dock = $('.dock'), end = $('.endturn');
   // The list is out of flow: a font load can change its width without resizing the dock.
-  const els = [bar, panel, dock, end, !PHONE && dock?.querySelector('.acts')].filter(Boolean);
+  const els = [bar, panel, dock, end, $('.sysmenu-btn'), !PHONE && dock?.querySelector('.acts')].filter(Boolean);
   if (hudWatch && (els.length !== hudWatched.length || els.some((e, i) => e !== hudWatched[i]))) { hudWatch.disconnect(); for (const e of els) hudWatch.observe(e); hudWatched = els; }
   if (bar && !PHONE) fitTopbar(bar, GAP, EDGE);
   const top = visibleRect(bar);
@@ -2047,11 +2057,70 @@ addEventListener('resize', () => placeStrategyHud());
 // button itself, not its .sysbtns wrapper: the open menu sits in that wrapper and widens it leftward and down, and a placement while
 // it is open (a resize, the bar's own text changing) would have fitted the bar to the menu and left it so once the menu closed.
 function fitTopbar(bar, GAP, EDGE) {
-  bar.classList.remove('wrap');
   const sys = visibleRect($('.sysmenu-btn')), r = visibleRect(bar);
-  if (!sys || !r || (r.left >= EDGE && (r.right <= sys.left - GAP || r.top >= sys.bottom))) return;
-  bar.style.setProperty('--bar-room', `${Math.max(0, Math.floor(sys.left - GAP - EDGE))}px`);
-  bar.classList.add('wrap');
+  const reset = () => {
+    if (bar.classList.contains('wrap')) bar.classList.remove('wrap');
+    if (bar.style.zoom) bar.style.removeProperty('zoom');
+    if (bar.style.getPropertyValue('--bar-room')) bar.style.removeProperty('--bar-room');
+  };
+  if (!sys || !r) { reset(); return; }
+  // Measure unwrapped and unzoomed: reading the live bar after it has wrapped or shrunk cannot reveal that the content
+  // is too wide in the first place. A hidden clone avoids changing the visible bar.
+  const probe = bar.cloneNode(true);
+  probe.classList.remove('wrap');
+  probe.style.cssText = 'position:fixed;left:0;top:0;width:max-content;max-width:none;visibility:hidden;pointer-events:none;transform:none;zoom:1;';
+  document.body.append(probe);
+  const natural = probe.getBoundingClientRect().width;
+  const room = Math.max(0, Math.floor(sys.left - GAP - EDGE));
+  // Width that still fits with the bar centred and clear of ☰ 系统.
+  const centredRoom = Math.max(0, 2 * Math.min(innerWidth / 2 - EDGE, sys.left - GAP - innerWidth / 2));
+  const wrap = natural > centredRoom + 0.5;
+  if (!wrap) { probe.remove(); reset(); return; }
+  const oneLine = (el) => {
+    const boxes = [...el.children].map((c) => c.getBoundingClientRect()).filter((b) => b.width && b.height);
+    return boxes.length < 2 || Math.max(...boxes.map((b) => b.top)) - Math.min(...boxes.map((b) => b.top)) < 10;
+  };
+  // Shrink only for the pad. CSS zoom rounds text and borders slightly, so a hidden clone can fit at a zoom where the
+  // real bar still wraps. Estimate once from the natural width, then verify that estimate on the live bar and step down
+  // only if it wraps: measuring every zoom on the live bar forces a full layout each time and stalls a frame.
+  // The floor is 0.80: with fallback fonts, 13 books and wide resource totals, 1024 is otherwise just below one row.
+  const MIN_ZOOM = 0.8;
+  const fitRoom = Math.max(0, room - 1);
+  probe.remove();
+  // max-width lives inside the zoomed coordinate system, so it must be in unscaled pixels.
+  const apply = (z) => {
+    const zRoom = z < 1 ? Math.floor(fitRoom / z) : room;
+    if (z < 1) {
+      const zoom = Number.parseFloat(bar.style.zoom) || 1;
+      if (Math.abs(zoom - z) > 0.0001) bar.style.zoom = String(z);
+    } else if (bar.style.zoom) bar.style.removeProperty('zoom');
+    if (bar.style.getPropertyValue('--bar-room') !== `${zRoom}px`) bar.style.setProperty('--bar-room', `${zRoom}px`);
+    if (!bar.classList.contains('wrap')) bar.classList.add('wrap');
+  };
+  const realFits = () => bar.getBoundingClientRect().width <= fitRoom + 0.5 && oneLine(bar);
+  if (document.body.dataset.input !== 'pad') { apply(1); return; }
+  // A 0.002 grid is conservative against zoom rounding. It is only a starting point: every applied value is checked
+  // on the live bar, and a wrapped result keeps stepping down as the reviewer asked.
+  const round3 = (z) => Number(z.toFixed(3));
+  const estimate = Math.min(1, Math.max(MIN_ZOOM, Math.floor(fitRoom / natural * 500) / 500));
+  apply(estimate);
+  if (realFits()) return;
+  if (estimate <= MIN_ZOOM) { apply(1); return; } // the floor still wraps: keep full text size and wrap only
+  // Rounding is usually only a few thousandths: try those first, then verify the floor before a cheaper coarse walk.
+  let z = estimate;
+  for (let i = 0; i < 8 && z > MIN_ZOOM + 0.0001; i++) {
+    z = round3(Math.max(MIN_ZOOM, z - 0.002));
+    apply(z);
+    if (realFits()) return;
+  }
+  if (z <= MIN_ZOOM + 0.0001) { apply(1); return; }
+  apply(MIN_ZOOM);
+  if (!realFits()) { apply(1); return; }
+  for (z = round3(Math.max(MIN_ZOOM, z - 0.01)); z > MIN_ZOOM + 0.0001; z = round3(z - 0.01)) {
+    apply(z);
+    if (realFits()) return;
+  }
+  apply(MIN_ZOOM);
 }
 hud.log = [];
 function addLog(x) { hud.log.push(x); if (hud.log.length > 80) hud.log.shift(); log(x); }
@@ -2291,12 +2360,14 @@ async function roster({ city = null } = {}) {
 
 // 武将 and 正规军 (the soldiers his officers lead, 预备兵 apart) close the list (阿拉神丁@qq, 2026-11-19): a city's strength at a
 // glance, one's own and a scouted rival's alike (off the phone the panel is 侦察's report; the phone's 侦察 window shows the same list).
+// What 开发, 防灾 and 赈济 raise is green once at its cap (含辛@devblog #1095); 金, 米, 宝 and 预备兵 are spent, not developed.
+const STAT_FULL = new Set(['land', 'industry', 'pop', 'disaster', 'gov']);
 function cityStats(c) {
   // data-k: which number it is (showDeltas counts it up), not text; the label is game.stat_<k>, in the page's language.
   return h('div', { class: 'stats' },
     ...[['gold', c.gold], ['rice', c.rice], ['treasure', c.treasure], ['pop', c.pop * 100], ['land', c.land], ['industry', c.industry], ['gov', c.gov], ['disaster', c.disaster], ['reserve', c.reserve],
       ['officers', c.officers.length], ['troops', G.troopsOf(g, c)]]
-      .map(([k, v]) => h('div', { 'data-k': k }, h('span', {}, t(`game.stat_${k}`)), h('b', {}, v))));
+      .map(([k, v]) => { const full = STAT_FULL.has(k) && G.statFull(c, k); return h('div', { 'data-k': k, class: full ? 'full' : null, title: full ? t('rules.at_cap') : null }, h('span', {}, t(`game.stat_${k}`)), h('b', {}, v)); }));
 }
 
 // What the player knows of a city: all of his own and of an empty one; of a rival's, what 侦察 found this month or the three before.
@@ -2336,12 +2407,53 @@ function cityPanel(cid) {
 // Experience as the original shows it (raw / 50, research/experience-evidence.md) with the next level's mark,
 // so a player can see who is close to a level; 等级 8 is the last.
 const expText = (o) => o.level >= 8 ? t('game.exp_max', { exp: Math.floor(o.exp / 50) }) : t('game.exp_next', { exp: Math.floor(o.exp / 50), next: D.rules.level_exp[o.level - 1] / 50 });
+const SVG = 'http://www.w3.org/2000/svg';
+const sEl = (tag, attrs = {}, ...kids) => {
+  const el = document.createElementNS(SVG, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) el.setAttribute(k, v);
+  for (const k of kids.flat()) if (k != null && k !== false) el.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return el;
+};
+let radarUid = 0;
+// The detail sheet's four-stat reading: 体力 is this officer's maximum-HP attribute (体力上限), not the
+// current health shown by the adjacent meter; 武力, 智力 and 人德 are each against 100. The two-field
+// battle profiles keep their compact meters and leave the chart out.
+function officerRadar(id) {
+  const o = g.officers[id], cx = 100, cy = 101, r = 61;
+  const dims = [
+    { key: 'hp', label: t('game.hp'), v: Math.max(0, Math.min(1, G.maxHp(o, id) / 100)) },
+    { key: 'war', label: t('game.war'), v: Math.max(0, Math.min(1, o.war / 100)) },
+    { key: 'int', label: t('game.int'), v: Math.max(0, Math.min(1, o.int / 100)) },
+    { key: 'virtue', label: t('game.virtue'), v: Math.max(0, Math.min(1, o.virtue / 100)) },
+  ];
+  const at = (i, d) => {
+    const a = -Math.PI / 2 + i * Math.PI / 2;
+    return [cx + Math.cos(a) * r * d, cy + Math.sin(a) * r * d];
+  };
+  const ring = (d) => dims.map((_, i) => at(i, d).map((v) => v.toFixed(2)).join(',')).join(' ');
+  const shape = dims.map((d, i) => at(i, d.v).map((v) => v.toFixed(2)).join(',')).join(' ');
+  const labels = [[cx, 22, 'middle'], [192, cy + 5, 'end'], [cx, 190, 'middle'], [8, cy + 5, 'start']];
+  const fillId = `radar-fill-${id}-${++radarUid}`;
+  return h('div', { class: 'ocard-radar' },
+    sEl('svg', { class: 'radar-chart', viewBox: '0 0 200 200', role: 'img', 'aria-label': dims.map((d) => d.label).join(t('game.dot_sep')) },
+      sEl('defs', {}, sEl('linearGradient', { id: fillId, x1: '0', y1: '0', x2: '1', y2: '1' },
+        sEl('stop', { offset: '0', 'stop-color': '#f2d48c', 'stop-opacity': '.42' }),
+        sEl('stop', { offset: '1', 'stop-color': '#c8402f', 'stop-opacity': '.18' }))),
+      sEl('g', { class: 'radar-grid' }, ...[0.25, 0.5, 0.75, 1].map((d) => sEl('polygon', { points: ring(d), class: d === 1 ? 'outer' : null }))),
+      sEl('g', { class: 'radar-axes' }, ...dims.map((_, i) => { const [x, y] = at(i, 1); return sEl('line', { x1: cx, y1: cy, x2: x, y2: y }); })),
+      sEl('polygon', { class: 'radar-area', points: shape, fill: `url(#${fillId})`, 'data-values': dims.map((d) => d.v.toFixed(3)).join(',') }),
+      sEl('path', { class: 'radar-line', d: `M ${shape.split(' ').join(' L ')} Z`, fill: 'none' }),
+      sEl('g', { class: 'radar-dots' }, ...dims.map((d, i) => { const [x, y] = at(i, d.v); return sEl('circle', { cx: x, cy: y, r: 3.6, class: `radar-dot ${d.key}` }); })),
+      sEl('g', { class: 'radar-labels' }, ...dims.map((d, i) => sEl('text', { x: labels[i][0], y: labels[i][1], 'text-anchor': labels[i][2], class: 'radar-label' }, d.label)))),
+  );
+}
 // One officer's particulars: the 人物志 card, and the 白兵 / 单挑 资料, where `live` carries the battle's own 体力 and
 // soldiers (written back to the record only when the battle ends) and `foot` is left out.
 function officerSheet(id, { live = null, foot = null } = {}) {
   const o = g.officers[id], d = D.officers[id], eq = D.equipment, f = live?.faction ?? G.factionOf(g, id), w = eq[o.weapon], a = eq[24 + o.armor];
   const hp = live?.hp ?? o.hp, soldiers = live?.soldiers ?? o.soldiers;
   const meter = (k, v, max = 100, cls = '') => h('div', { class: `meter ${cls}` }, h('span', {}, k), h('div', { class: 'track' }, h('i', { style: { width: `${Math.max(0, Math.min(100, (100 * v) / max))}%` } })), h('b', {}, max === 100 ? v : `${v}/${max}`));
+  const meters = [meter(t('game.hp'), hp, G.maxHp(o, id), hp < G.maxHp(o, id) / 2 ? 'low' : ''), meter(t('game.war'), o.war, 100, 'war'), meter(t('game.int'), o.int, 100, 'int'), meter(t('game.virtue'), o.virtue, 100, 'vir'), meter(t('game.loyalty'), o.loyalty, 100, o.loyalty < 60 ? 'low' : 'loy')];
   return h('div', { class: 'ocard' },
     face(id),
     h('div', { class: 'ocard-info' },
@@ -2350,7 +2462,7 @@ function officerSheet(id, { live = null, foot = null } = {}) {
         live?.side ? h('span', { class: `tagc ocard-side ${live.mine ? 'me' : 'foe'}` }, t(`game.side_${live.mine ? 'ours' : 'theirs'}_${live.side === 'a' ? 'attack' : 'defend'}`)) : null,
         o.status === G.SERVING ? h('span', { class: 'owner', style: { background: colorOf(f) } }, factionName(f)) : h('span', { class: 'owner' }, { [G.RONIN]: t('game.state_ronin'), [G.UNAPPEARED]: t('game.state_unseen'), [G.DEAD]: t('game.state_dead') }[o.status]),
         G.isRuler(g, id) ? h('span', { class: 'tagc' }, t('game.ruler')) : null, h('span', { class: 'tagc' }, t('game.army_tag', { army: G.armyName(o.army) })), h('span', { class: 'tagc' }, t('game.level_tag', { n: o.level }))),
-      meter(t('game.hp'), hp, G.maxHp(o, id), hp < G.maxHp(o, id) / 2 ? 'low' : ''), meter(t('game.war'), o.war, 100, 'war'), meter(t('game.int'), o.int, 100, 'int'), meter(t('game.virtue'), o.virtue, 100, 'vir'), meter(t('game.loyalty'), o.loyalty, 100, o.loyalty < 60 ? 'low' : 'loy'),
+      live ? meters : h('div', { class: 'ocard-ability' }, officerRadar(id), h('div', { class: 'ocard-meters' }, ...meters)),
       h('div', { class: 'stats ocard-gear' },
         h('div', {}, h('span', {}, t('game.troops')), h('b', {}, soldiers)), h('div', {}, h('span', {}, t('game.exp')), h('b', {}, expText(o))),
         h('div', {}, h('span', {}, t('game.weapon')), h('b', {}, w ? h('img', { class: 'eqi', src: equipIcon(o.weapon), alt: '' }) : null, `${w ? G.equipName(o.weapon) : '—'}`, w ? h('small', {}, t('game.atk', { n: w.atk })) : null)),
@@ -2432,12 +2544,16 @@ function markNoStudy() {
   }
   $('.dock .tabs .btn[data-tab="town"]')?.classList.toggle('dim', TABS.town.every((x) => blocked(cid, x)));
 }
+const DEV_FIELDS = ['land', 'industry', 'pop'];
 // Why a command cannot run here right now (null when it can), so the dock can grey it out up front.
 function blocked(cid, act) {
   const c = g.cities[cid], f = D.cities[cid].facilities, [sell, buy] = D.cities[cid].rice_rate;
   const near = (pred) => G.roads(cid).some((n) => pred(g.cities[n]));
   if (!FREE.has(act) && g.books <= 0) return t('cmdmenu.no_books');
   switch (act) {
+    case 'develop': return DEV_FIELDS.every((k) => G.statFull(c, k)) ? t('rules.at_cap') : null;
+    case 'prevent': return G.statFull(c, 'disaster') ? t('rules.prevent_full') : null;
+    case 'alms': return G.statFull(c, 'gov') ? t('rules.gov_full') : null;
     case 'move': return near((n) => (n.faction === g.player || n.faction === NONE) && n.officers.length < 10) ? null : t('cmdmenu.no_dispatch_city');
     case 'march': return near((n) => n.faction !== g.player) ? null : t('cmdmenu.no_march_city');
     case 'conscript': return G.conscriptMax(c) ? null : t('cmdmenu.no_conscript');
@@ -2559,9 +2675,13 @@ const DOING = { land: 'cmd.doing_land', industry: 'cmd.doing_industry', pop: 'cm
 const doing = (act, sub) => t('cmd.doing', { what: act === 'develop' && DOING[sub] ? t(DOING[sub]) : actName(act) });
 function cmdVignette(result, cid, sub, onShow, part, books = 1) {
   const text = curAct === 'save' ? recordText(g.year, g.month, name(g.factions[g.player].ruler)) : null;
-  return playVignette({ scene: sceneFor(curAct, sub), caption: doing(curAct, sub), result, audio, text, onShow, part, books, onBook: () => {
-    for (const pip of [...$$('.topbar .books i:not(.used)')].slice(-books)) pip.classList.add('used', 'burn');
-    const n = $('.topbar .books + b'); if (n) n.textContent = Math.max(0, g.books - books);
+  const total = bookAllowance(), shown = Math.min(total, BOOK_PIPS);
+  const usedBefore = bookPipUsed(total, g.books, shown), usedAfter = bookPipUsed(total, Math.max(0, g.books - books), shown);
+  const pips = [...$$('.topbar .books i')], burning = pips.slice(usedBefore, usedAfter);
+  return playVignette({ scene: sceneFor(curAct, sub), caption: doing(curAct, sub), result, audio, text, onShow, part, books, blinkPips: () => burning, onBook: () => {
+    pips.forEach((pip, i) => pip.classList.toggle('used', i < usedAfter));
+    for (const pip of burning) pip.classList.add('burn');
+    const n = $('.topbar .books + b'); if (n) n.textContent = `${Math.max(0, g.books - books)}/${total}`;
   } });
 }
 // voice { title, text = res.msg, who, mood }: the original tells this result in a window, with the speaker's
@@ -2840,7 +2960,13 @@ function showDeltas(cid, before) {
     const parts = Object.entries(o).map(([k, v]) => [k, v - b[k]]).filter(([, d]) => d);
     if (parts.length && row) { row.classList.add('flash', parts[0][1] > 0 ? 'up' : 'down'); row.querySelector('.nm')?.append(...parts.map(([k, d]) => h('i', { class: `delta ${d > 0 ? 'up' : 'down'}` }, t('cmd.delta', { stat: t(OFF_STAT[k]), d: `${d > 0 ? '+' : ''}${d}` })))); changed = true; }
   }
-  if (after.books < before.books && !vignettesOn()) $$('.topbar .books i.used').slice(-(before.books - after.books)).forEach((p) => p.classList.add('burn'));
+  if (after.books < before.books && !vignettesOn()) {
+    const total = bookAllowance(), shown = Math.min(total, BOOK_PIPS);
+    const beforeUsed = bookPipUsed(total, before.books, shown), afterUsed = bookPipUsed(total, after.books, shown);
+    const pips = [...$$('.topbar .books i')];
+    pips.forEach((pip, i) => pip.classList.toggle('used', i < afterUsed));
+    for (const pip of pips.slice(beforeUsed, afterUsed)) pip.classList.add('burn');
+  }
   if (changed) strategy.pulse?.(cid, colorOf(g.player));
 }
 // Only inside the player's open turn. The lock holds through the hand-off (the 命令书用尽 banner), so no
@@ -2870,10 +2996,10 @@ async function command(cid, act) {
   switch (act) {
     case 'develop': {
       const was = devField, FIELD = { land: t('act.field_land'), industry: t('act.field_industry'), pop: t('act.field_pop') };
-      // The keys start on the field developed last (marked 上次), so the same again is one press.
-      const field = await modal(actName(act), (close) => [h('div', { class: 'cities' }, ...Object.entries(FIELD).map(([k, label]) => h('button', { class: 'btn', 'data-k': k, onclick: () => { devField = k; close(k); } }, t('act.develop_field', { field: label, n: k === 'pop' ? c.pop * 100 : c[k] }), k === was ? h('i', { class: 'lasttag' }) : null))),
+      // The keys start on the field developed last (marked 上次), so the same again is one press; once that one is full, on the first that is not.
+      const field = await modal(actName(act), (close) => [h('div', { class: 'cities' }, ...Object.entries(FIELD).map(([k, label]) => h('button', { class: 'btn', 'data-k': k, disabled: G.statFull(c, k), title: G.statFull(c, k) ? t('rules.at_cap') : null, onclick: () => { devField = k; close(k); } }, t('act.develop_field', { field: label, n: k === 'pop' ? c.pop * 100 : c[k] }), k === was ? h('i', { class: 'lasttag' }) : null))),
         PHONE ? h('div', { class: 'foot' }, h('button', { class: 'btn', onclick: () => close(null) }, t('act.cancel'))) : null], // no Esc on a phone
-        { focus: (box) => (was ? box.querySelector(`[data-k="${was}"]`) : null) });
+        { focus: (box) => (was ? box.querySelector(`[data-k="${was}"]:not(:disabled)`) ?? box.querySelector('[data-k]:not(:disabled)') : null) });
       if (!field) return;
       const id = await executor(c, t('act.develop_who')); if (id == null) return;
       const cost = G.devCost(g, id);

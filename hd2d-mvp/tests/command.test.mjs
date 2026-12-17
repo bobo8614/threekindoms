@@ -150,4 +150,29 @@ test('the phrase starts with the picture, and no select blip opens or closes it'
   assert.deepEqual(r.sounds, [], 'the picture makes no sound of its own');
 });
 
+test('the pip that blinks is the pip blinkPips marks for the book spend, not simply the rightmost unused one', async () => {
+  const r = await page.evaluate(async () => {
+    const V = await import('./src/vignette.js'), P = await import('./src/pace.js'); P.setPace(4);
+    const top = document.createElement('div'); top.className = 'topbar';
+    const books = document.createElement('span'); books.className = 'books';
+    const pips = [0, 1, 2].map((i) => { const p = document.createElement('i'); if (i === 0) p.classList.add('used'); books.append(p); return p; });
+    const num = document.createElement('b'); num.textContent = '2/3'; top.append(books, num); document.body.append(top);
+    let before = [], during = [], after = [], done = false;
+    V.playVignette({ scene: 'land', caption: '开发', books: 1, blinkPips: () => [pips[1]], onBook: () => {
+      during = pips.map((p) => p.classList.contains('blink'));
+      pips[1].classList.add('used', 'burn'); num.textContent = '1/3';
+    } }).then(() => { done = true; after = pips.map((p) => p.classList.contains('blink')); });
+    while (!document.querySelector('.vig-book') && !done) await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setTimeout(r, 80));
+    before = pips.map((p) => p.classList.contains('blink'));
+    while (!done) await new Promise((r) => setTimeout(r, 30));
+    P.setPace(1); top.remove();
+    return { before, during, after, count: num.textContent, used: pips.map((p) => p.classList.contains('used')) };
+  });
+  assert.deepEqual(r.before, [false, true, false], 'the pip about to become used blinks; the rightmost unused pip stays still');
+  assert.deepEqual(r.during, [false, false, false], 'blink stops before onBook marks the pip used');
+  assert.deepEqual(r.after, [false, false, false]);
+  assert.deepEqual({ count: r.count, used: r.used }, { count: '1/3', used: [true, true, false] });
+});
+
 test('no page errors', () => assert.deepEqual(page.errors, []));

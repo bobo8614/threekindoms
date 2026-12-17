@@ -82,7 +82,7 @@ const areaWhen = (areas) => {
 };
 // Any change to ui.css: the tests that read its layout or its text (csscompat parses the stylesheets; the phone ones run at 667x360).
 const CSS_TESTS = ['csscompat', 'hudlayout', 'warcardfit', 'seasonui', 'sysmenu', 'titlelayout', 'strategyhud', 'phonecitypanel', 'phonetopbar',
-  'phonehelpbar', 'phonetactical', 'phone-input'];
+  'phonehelpbar', 'phonetactical', 'phone-input', 'shortwindowtactical'];
 const RULES = [
   { path: /^hd2d-mvp\/(tests\/game\.mjs|tools\/(headless\.mjs|serve\.py))$/, tests: ALL },
   { path: /^hd2d-mvp\/data\/thanks\.txt$/, tests: ['ending', 'doccheck', 'staticcheck'] }, // read by the credits and tools/doc_check.mjs only
