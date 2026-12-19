@@ -19,7 +19,7 @@ const KIND = ['forest', 'sand', 'grass', 'river', 'hill', 'castle'];
 // A phone has no strips (src/phone.css): the board takes the whole height and the HUD floats in the corners over it; the
 // player drags and pinches the board to bring a cell out from under a corner.
 export const FLAT_INSET = PHONE ? { top: 4, get bottom() { return Math.max(4, margins().b - 4); }, get side() { return Math.min(margins().l, margins().r); } }
-  : { top: 46, get bottom() { return innerWidth <= 1200 ? 196 : 128; }, side: 12 };
+  : { top: 46 /* at least: setInsets() below, as the bar takes more lines */, get bottom() { return innerWidth <= 1200 ? 196 : 128; }, side: 12 };
 
 // --- The painted map ---
 export function paintFlatMap(G, field, { px = 80 } = {}) {
@@ -635,6 +635,7 @@ export function flatten(war, G, blankScene) {
     orbit() {}, zoom(d, ndc) { if (TOUCH) zoomAt(d, ndc); }, pan() {}, resetView() { if (TOUCH) { view.z = 1; view.x = view.y = 0; place(); } }, frame() {}, overview() { war.overview(); },
     ...(TOUCH ? { slide, centreOn } : {}),
     rotate: undefined, turn: undefined, turnEnd: undefined, tactical: undefined, viewState: undefined, dof: undefined, setTerrainView: undefined, // the flat map has no turn, zoom step or overview of its own
-    setInsets() {},
+    // The war bar's bottom edge as it stands (app.js frameWar): the board starts under it however many lines it takes. 0: the bar is away (a cut-in).
+    setInsets(top) { const v = Math.max(46, Math.ceil(top)); if (PHONE || !top || v === FLAT_INSET.top) return; FLAT_INSET.top = v; place(); },
   });
 }

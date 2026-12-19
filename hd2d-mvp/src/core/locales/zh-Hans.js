@@ -2059,6 +2059,8 @@ export default {
 "shell.placenames_row":"地名 {mode}",
 "shell.placenames_title":"考据：{n}座以州、关或县为名的城改用更具体的地名（{pairs}）。{note}只换名字，位置、规则与记录不变。现在是{mode}",
 "shell.records_key_wait_turn":"请在己方回合完成当前动作后使用存读档快捷键",
+"shell.relayout":"重新载入以适配屏幕，进度保留",
+"shell.relayout_later":"先不用",
 "shell.reload":"重新载入",
 "shell.tip_city_force":"{n}将　兵{troops}",
 "shell.tip_city_store":"金{gold} 米{rice}",

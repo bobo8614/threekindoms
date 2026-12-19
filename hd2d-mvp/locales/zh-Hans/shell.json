@@ -3,6 +3,8 @@
  "shell.webgl_fail_body": "未能创建 WebGL 2 图形环境。请更新浏览器或显卡驱动，并检查硬件加速是否开启。",
  "shell.error_detail": "错误信息：{msg}",
  "shell.reload": "重新载入",
+ "shell.relayout": "重新载入以适配屏幕，进度保留",
+ "shell.relayout_later": "先不用",
  "shell.gpu_reset": "<em>显卡驱动重置</em>，正在恢复画面…",
  "shell.gpu_stuck_title": "画面未能恢复",
  "shell.gpu_stuck_body": "显卡驱动重置后，画面没有恢复。可以继续等待，或重新载入游戏：已有的记录都在，上次记录之后的进度会丢失。",

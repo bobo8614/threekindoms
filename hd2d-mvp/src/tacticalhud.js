@@ -302,6 +302,15 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
       return view.setInsets?.(30, Math.max(0, innerHeight - low.getBoundingClientRect().top + 2), left && left + 4, fold?.width ? innerWidth - fold.left + 4 : 0);
     }
     view.setInsets?.(top.getBoundingClientRect().bottom + 8, Math.max(0, innerHeight - con.getBoundingClientRect().top + 20)); }; // 20: the last row's tags hang some 12 px below its ground
+  // Closed up (.tight, src/ui.css) whenever the full console and cards leave less than the board fills at this width (about half of it):
+  // asked of the space itself, so there is no window size at which a little more room makes the field smaller. Always measured in the full form,
+  // or it would flip back and forth. Wider than 1100 px the console is one row already.
+  const fit = () => {
+    if (PHONE || !con.isConnected || root.classList.contains('dueling')) return;
+    root.classList.remove('tight');
+    if (innerWidth <= 1100 && con.getBoundingClientRect().top - top.getBoundingClientRect().bottom < innerWidth / 2) root.classList.add('tight');
+  };
+  const reframe = () => { fit(); frame(); };
   const log = (x) => { feed.prepend(h('p', { html: x })); while (feed.children.length > 7) feed.lastChild.remove(); };
   const update = () => {
     drawTop();
@@ -516,7 +525,7 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
   window.__tq = battle;
   drawTop(); drawConsole();
   // The console rises in with an animation; measure once it settles, and again on every resize.
-  setTimeout(frame, 700); addEventListener('resize', frame);
+  fit(); setTimeout(reframe, 700); addEventListener('resize', reframe);
   log(log0 ?? t('tactical.log_formation', { who: name(S.id), form: FORMATIONS[S.formation] }));
   await banner(t('tactical.banner_start'), looks[hs] === 'attacker' ? '#6ab8ff' : '#ff8a70');
   if (paused) {
@@ -613,6 +622,6 @@ export async function runTactical({ battle, hs, looks, troopLooks = {}, view, du
   con.inert = true; // The orders fade out under the result and must leave keyboard and pad navigation.
   root.append(sum);
   let done; await new Promise((r) => { done = r; setTimeout(r, auto ? 2500 : 60000); });
-  root.remove(); removeEventListener('resize', frame); view.setInsets?.(0, 0);
+  root.remove(); removeEventListener('resize', reframe); view.setInsets?.(0, 0);
   return res;
 }

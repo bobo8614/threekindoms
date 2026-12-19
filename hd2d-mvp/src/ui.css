@@ -46,7 +46,7 @@ body[data-screen=title] .labels, body[data-screen=setup] .labels { display: none
 #ui-top { z-index: 11; }
 #fade { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity .45s; z-index: 50; } #fade.on { opacity: 1; }
 button { font: inherit; color: var(--ink); cursor: pointer; }
-.btn { background: linear-gradient(var(--btn-a), var(--btn-b)); border: 1px solid var(--gold2); box-shadow: inset 0 0 0 1px #00000080, 0 0 0 1px #0008; padding: 6px 14px; border-radius: 3px; letter-spacing: 1px; transition: .12s; }
+.btn { background: linear-gradient(var(--btn-a), var(--btn-b)); border: 1px solid var(--gold2); box-shadow: inset 0 0 0 1px #00000080, 0 0 0 1px #0008; padding: 6px 14px; border-radius: 3px; letter-spacing: 1px; transition: color .12s, background-color .12s, border-color .12s, box-shadow .12s, opacity .12s, transform .12s; } /* never its size: the HUD measures itself to place its panels */
 .btn:hover:not(:disabled) { border-color: var(--gold); background: linear-gradient(var(--btn-hi-a), var(--btn-hi-b)); color: #fff4d8; }
 .btn:disabled, .btn[aria-disabled=true] { opacity: .4; cursor: default; }
 .btn.primary { background: linear-gradient(#8a2c1e, #5a1a10); border-color: #e0a060; }
@@ -450,6 +450,9 @@ body.phone .modal > .help-version { top: 14px; right: 14px; }
 .toast .ic { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font: 900 13px/1 var(--serif); color: #1a1009; background: var(--gold); }
 .toast.good .ic { background: var(--good); } .toast.bad .ic { background: var(--bad); }
 .toast strong { color: var(--good); font-weight: 600; } .toast em { color: var(--bad); font-style: normal; }
+/* A folded or opened screen asks for the other layout (app.js relayout): under the top bar, over the map. */
+.relayout { position: fixed; top: 84px; left: 50%; transform: translateX(-50%); z-index: 24; display: flex; align-items: center; gap: 10px; width: max-content; max-width: calc(100vw - 24px); padding: 8px 10px 8px 16px; font-size: 15px; }
+.relayout .btn.btn { flex: none; min-height: 40px; white-space: nowrap; }
 .toast.out { opacity: 0; transform: translate(-50%, -8px); }
 /* Command results: changed numbers flash and float a +/− badge. */
 .delta { position: relative; display: inline-block; margin-left: 4px; font: 700 13px/1 var(--serif); font-style: normal; pointer-events: none; animation: deltaUp 2.2s ease forwards; }
@@ -667,7 +670,7 @@ body.cine .citypanel, body.cine .logbox, body.cine .warcards, body.cine .wardock
 .sysmenu-list .sysmenu-quick .btn { flex: 1 0 auto; padding: 4px 5px; font-size: 12px; white-space: nowrap; }
 .sysmenu-list .sysrange { display: flex; align-items: center; gap: 8px; cursor: default; }
 .sysrange input { width: 96px; accent-color: #d8b46a; } .sysrange small { min-width: 34px; text-align: right; opacity: .8; }
-body[data-screen="war"] .sysbtns { --sys-top: 64px; right: auto; left: 12px; align-items: flex-start; }
+body[data-screen="war"] .sysbtns { --sys-top: max(64px, calc(var(--warbar-b, 0px) + 8px)); /* under the bar, however many lines it takes (app.js frameWar) */ right: auto; left: 12px; align-items: flex-start; }
 /* A short window (the desktop's 1024x600): the rules between groups close up and the rows lose 2px top and bottom, so
    the taller column (15 rows in a war since 武将读书) needs no scrolling. */
 @media (max-height: 640px) { .sysmenu-col { gap: 4px; } .sysmenu-group + .sysmenu-group { padding-top: 4px; } .sysmenu-list .btn { padding-top: 2px; padding-bottom: 2px; } }
@@ -698,7 +701,7 @@ body[data-screen="war"] .sysbtns { --sys-top: 64px; right: auto; left: 12px; ali
 .lg.me { background: #ffffff12; } .lg.now { box-shadow: inset 0 0 0 1px #ffd890; }
 .logbox:empty { display: none; }
 .help h4 { margin: 12px 0 4px; font: 20px var(--brush); color: var(--gold); letter-spacing: 2px; } .help p { margin: 4px 0; line-height: 1.8; color: #e8dcc0; }
-.deploybtn { position: fixed; bottom: 76px; right: 12px; padding: 12px 14px; display: flex; gap: 14px; align-items: center; animation: lift .3s ease; }
+.deploybtn { position: fixed; bottom: 122px; /* over the dock and the 3D map's turn pair riding on it */ right: 12px; padding: 12px 14px; display: flex; gap: 14px; align-items: center; animation: lift .3s ease; }
 @keyframes lift { from { opacity: 0; transform: translateY(10px); } }
 .deploybtn b { font: 22px var(--brush); color: var(--good); letter-spacing: 4px; } .deploybtn p { margin: 2px 0 0; line-height: 1.6; }
 @media (max-width: 1100px) { .legend { display: none; } .deploybtn { bottom: auto; top: 96px; } }
@@ -851,7 +854,7 @@ body.h-tq #ui-top.h-shade { z-index: 15; }
 .tq-tac-live { position: absolute; top: -9px; right: -6px; padding: 0 6px; border-radius: 999px; text-decoration: none; white-space: nowrap; font: 700 12px/16px var(--serif); color: #14100a; background: var(--fx); box-shadow: 0 2px 6px rgba(0,0,0,.6); }
 .tq-ctrl { display: flex; gap: 6px; align-items: center; margin-left: 6px; }
 .tq-speed { display: inline-flex; gap: 2px; padding: 2px; border-radius: 9px; background: rgba(0,0,0,.4); }
-.tq-btn { white-space: nowrap; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--tq-line); background: rgba(40,28,16,.8); color: var(--ink); font: 15px var(--serif); letter-spacing: .08em; cursor: pointer; transition: all .15s; }
+.tq-btn { white-space: nowrap; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--tq-line); background: rgba(40,28,16,.8); color: var(--ink); font: 15px var(--serif); letter-spacing: .08em; cursor: pointer; transition: color .15s, background-color .15s, border-color .15s, box-shadow .15s, opacity .15s, transform .15s; } /* not its size: tacticalhud.js fit() measures the console */
 .tq-speed .tq-btn { border: 0; background: transparent; padding: 5px 9px; }
 .tq-btn:hover:not(:disabled) { border-color: var(--tq-gold); color: #fff3d6; }
 .tq-btn.on { background: linear-gradient(180deg, #f6dc9c, #d8a650); color: #1a1009; border-color: transparent; }
@@ -1024,24 +1027,27 @@ body[data-screen="strategy"] .topbar.wrap { left: 12px; transform: none; max-wid
   .tq-ctrl { margin-top: 6px; }
 }
 @media (max-width: 1100px) { .tq-row { grid-template-columns: 46px 1fr; } .tq-kind { white-space: nowrap; } .tq-kind small { font-size: 11px; margin-left: 1px; } }
-/* A short narrow window on a computer (D217, CarlCarlXie@bilibili): wrapped to three rows under full-size cards, the console left
-   the field some 70 px, less than the camera can pull back for, and stood over the last row of squads. The orders and the
-   tactics keep one line each and the cards close up. A phone has its own layout (phone.css). */
-@media (max-width: 1100px) and (max-height: 600px) {
-  body:not(.phone) .tq-console { bottom: 6px; gap: 4px; padding: 5px 8px; }
-  body:not(.phone) :is(.tq-orders, .tq-side) { gap: 4px 8px; }
-  body:not(.phone) .tq-row { margin: 0; } body:not(.phone) .tq-kind { font-size: 16px; } body:not(.phone) .tq-seg { width: auto; }
-  body:not(.phone) .tq-cmd { padding: 3px 5px; letter-spacing: 0; } body:not(.phone) .tq-cmd i { display: none; }
-  body:not(.phone) .tq-tactics { grid-template-columns: repeat(6, auto); }
-  body:not(.phone) .tq-tac { flex-direction: row; gap: 3px; padding: 3px 5px; } body:not(.phone) .tq-tac span { min-width: 18px; height: 18px; font-size: 12px; }
-  body:not(.phone) .tq-ctrl { margin-top: 0; gap: 4px; } body:not(.phone) .tq-ctrl .tq-btn { padding: 3px 4px; font-size: 14px; letter-spacing: 0; }
-  body:not(.phone) .tq-top { top: 6px; left: 8px; right: 8px; gap: 8px; }
-  body:not(.phone) .tq-card { padding: 5px 8px; gap: 8px; } body:not(.phone) .tq-face { width: 48px; height: 60px; }
-  body:not(.phone) .tq-card:not(.r) { grid-template-columns: 48px 1fr; } body:not(.phone) .tq-card.r { grid-template-columns: 1fr 48px; }
+/* The closed-up 白兵 HUD (.tq.tight). src/tacticalhud.js fit() sets it by measure: whenever the full console and cards leave the field
+   less height than the board fills at this width. It was a (max-height: 600px) rule (D217, CarlCarlXie@bilibili), and at 829×620, 20 px
+   taller, the board came out 37% smaller than at 829×600. The orders and the tactics keep one line each and the cards close up.
+   A phone has its own layout (phone.css). */
+@media (max-width: 1100px) {
+  .tq.tight .tq-console { bottom: 6px; gap: 4px; padding: 5px 8px; }
+  .tq.tight :is(.tq-orders, .tq-side) { gap: 4px 8px; }
+  .tq.tight .tq-row { margin: 0; } .tq.tight .tq-kind { font-size: 16px; } .tq.tight .tq-seg { width: auto; }
+  .tq.tight .tq-cmd { padding: 3px 5px; letter-spacing: 0; } .tq.tight .tq-cmd i { display: none; }
+  .tq.tight .tq-tactics { grid-template-columns: repeat(6, auto); }
+  .tq.tight .tq-tac { flex-direction: row; gap: 3px; padding: 3px 5px; } .tq.tight .tq-tac span { min-width: 18px; height: 18px; font-size: 12px; }
+  .tq.tight .tq-ctrl { margin-top: 0; gap: 4px; } .tq.tight .tq-ctrl .tq-btn { padding: 3px 4px; font-size: 14px; letter-spacing: 0; }
+  .tq.tight .tq-top { top: 6px; left: 8px; right: 8px; gap: 8px; }
+  .tq.tight .tq-card { padding: 5px 8px; gap: 8px; } .tq.tight .tq-face { width: 48px; height: 60px; }
+  .tq.tight .tq-card:not(.r) { grid-template-columns: 48px 1fr; } .tq.tight .tq-card.r { grid-template-columns: 1fr 48px; }
   /* 开始交战 at half the window's width wrapped down over the orders (English) */
-  body:not(.phone) .tq-start { width: max-content; max-width: calc(100vw - 24px); padding: 8px 14px; } body:not(.phone) .tq-start p { margin-bottom: 6px; font-size: 16px; }
-  body:not(.phone) .tq-name { font-size: 20px; } body:not(.phone) .tq-bar { margin-top: 3px; } body:not(.phone) .tq-tp { margin-top: 3px; }
+  .tq.tight .tq-start { width: max-content; max-width: calc(100vw - 24px); padding: 8px 14px; } .tq.tight .tq-start p { margin-bottom: 6px; font-size: 16px; }
+  .tq.tight .tq-name { font-size: 20px; } .tq.tight .tq-bar { margin-top: 3px; } .tq.tight .tq-tp { margin-top: 3px; }
 }
+/* ... under a finger the closed-up console saves its rows, not its buttons: each stays a thumb's height, as on a phone. */
+body.touch .tq.tight :is(.tq-cmd, .tq-tac, .tq-ctrl .tq-btn) { min-height: 40px; }
 .tq.h-result .tq-console, .tq.h-result .tq-feed { opacity: 0; pointer-events: none; transition: opacity .3s; }
 /* 单挑 scene: the field HUD gives way to the letterbox; commands sit just above the bottom bar. */
 .tq.dueling .tq-top { opacity: 0; transition: opacity .3s; }
@@ -1200,7 +1206,7 @@ body.flat2d .unitpanel.h-acts .gear .eqi { width: 18px; height: 18px; vertical-a
 body.flat2d .unitpanel .acts { grid-column: 2; max-width: none; gap: 4px; justify-content: flex-start; } body.flat2d .unitpanel .acts .btn { font-size: 13px; padding: 2px 12px; min-width: 0; white-space: nowrap; }
 /* Two cards in a row on a window this size: the particulars close up so they stay inside their cards. */
 @media (min-width: 1201px) and (max-width: 1300px) { body.flat2d .unitpanel { padding: 6px 8px; column-gap: 8px; } body.flat2d .unitpanel dl { font-size: 11.5px; column-gap: 3px; } }
-body.flat2d .wardock { bottom: 8px; right: 12px; padding: 6px; }
+body.flat2d .wardock { bottom: 8px; left: auto; right: 12px; padding: 6px; } /* left: at 900 px and under the 3D map's dock spans the window, its cards standing above it; here the cards stand beside it and were over 撤销 and 地形 */
 .wardock .turnpair { bottom: calc(100% + 6px); right: 0; padding: 6px; display: flex; gap: 6px; }
 .wardock .turnbtn { padding: 5px 7px; }
 body.flat2d .wardock .turnpair { display: none; } /* the flat map has no turn */
@@ -1589,13 +1595,13 @@ body[data-input=pad][data-screen=strategy][data-pad-record-keys~="view"] .roadsb
 :lang(en) body:not(.phone) .tq-tac { gap: 5px; padding: 4px 6px 4px 8px; font-size: 14px; letter-spacing: 0; }
 :lang(en) body:not(.phone) .tq-btn { letter-spacing: 0; }
 :lang(en) body:not(.phone) .tq-label { font-size: 10.5px; letter-spacing: 0; padding-right: 6px; }
-/* ... and in the short window (D217) the orders keep one line too, and the round's words fit their disc. */
-@media (max-width: 1100px) and (max-height: 600px) {
-  :lang(en) body:not(.phone) :is(.tq-orders, .tq-side) { gap: 4px 5px; } :lang(en) body:not(.phone) .tq-row { gap: 2px; } :lang(en) body:not(.phone) .tq-seg { padding: 1px; gap: 0; grid-template-columns: repeat(4, auto); }
-  :lang(en) body:not(.phone) .tq-kind, :lang(en) body:not(.phone) .tq-all .tq-kind { font-size: 13px; } :lang(en) body:not(.phone) .tq-kind small { font-size: 10px; margin-left: 0; }
-  :lang(en) body:not(.phone) .tq-cmd { padding: 4px 3px; font-size: 12px; }
-  :lang(en) body:not(.phone) .tq-tactics { gap: 3px; } :lang(en) body:not(.phone) .tq-tac { gap: 2px; padding: 3px 4px; font-size: 12px; } :lang(en) body:not(.phone) .tq-ctrl .tq-btn { padding: 3px 4px; font-size: 12px; }
-  :lang(en) body:not(.phone) .tq-round :is(small, em) { font-size: 11px; letter-spacing: 0; padding-left: 0; } :lang(en) body:not(.phone) .tq-round b { font-size: 26px; }
+/* ... and closed up (.tight) the orders keep one line too, and the round's words fit their disc. */
+@media (max-width: 1100px) {
+  :lang(en) .tq.tight :is(.tq-orders, .tq-side) { gap: 4px 5px; } :lang(en) .tq.tight .tq-row { gap: 2px; } :lang(en) .tq.tight .tq-seg { padding: 1px; gap: 0; grid-template-columns: repeat(4, auto); }
+  :lang(en) .tq.tight .tq-kind, :lang(en) .tq.tight .tq-all .tq-kind { font-size: 13px; } :lang(en) .tq.tight .tq-kind small { font-size: 10px; margin-left: 0; }
+  :lang(en) .tq.tight .tq-cmd { padding: 4px 3px; font-size: 12px; }
+  :lang(en) .tq.tight .tq-tactics { gap: 3px; } :lang(en) .tq.tight .tq-tac { gap: 2px; padding: 3px 4px; font-size: 12px; } :lang(en) .tq.tight .tq-ctrl .tq-btn { padding: 3px 4px; font-size: 12px; }
+  :lang(en) .tq.tight .tq-round :is(small, em) { font-size: 11px; letter-spacing: 0; padding-left: 0; } :lang(en) .tq.tight .tq-round b { font-size: 26px; }
 }
 /* The war map's stratagem list: a long name ("Tenfold Ambush") puts its cost on the next line instead of past the button. */
 :lang(en) .actpanel .ap-body.strats .btn { display: flex; } :lang(en) .actpanel .ap-body.strats .btn small { margin-left: auto; }

@@ -30,7 +30,7 @@ import { createWarNav } from './warnav.js';
 import { createWarRoster } from './warroster.js';
 import { loadWarGround } from './warplate.js';
 import { FLAT_INSET } from './warmap2d.js';
-import { PHONE, phoneTouch, cityFold, hint } from './phone.js';
+import { PHONE, TOUCH, layoutStale, phoneTouch, cityFold, hint } from './phone.js';
 import { unitCard } from './warcard.js';
 import * as G from './core/game.js';
 import { genericArt } from './core/pack.js';
@@ -971,6 +971,7 @@ function frameWar() {
   // The action panel's column (D32) is always kept out of the 3D frame on the war map, panel up or not, so the camera never
   // shifts as it comes and goes; in a cut-in the HUD is away and the frame is the whole screen.
   const left = war.flat || document.body.classList.contains('cine') ? 0 : panelWidth() + 20;
+  document.body.style.setProperty('--warbar-b', `${Math.round(top)}px`); // ui.css: 系统 stands under it on the 3D map
   war.setInsets(top, bottom, left);
 }
 
@@ -1779,7 +1780,7 @@ async function title() {
   const demo = G.newGame(4, 1, 7); strategy.refresh(demo); strategy.select(null);
   setMode(strategy); audio.playBgm('bgm-title');
   clear();
-  const list = G.saves(), quick = G.loadQuick(), auto = PHONE ? G.loadAuto() : null; // auto: what a page the phone threw away left behind (自动续玩 below)
+  const list = G.saves(), quick = G.loadQuick(), auto = TOUCH ? G.loadAuto() : null; // auto: what a page the phone threw away left behind (自动续玩 below), or a reload for a folded screen that never came back (relayout)
   const records = [...list, quick, auto].filter(Boolean), saved = G.latest(records), count = records.filter((r) => r !== auto).length, held = peekSuspend();
   // The opening (arrow, flash, band) plays once per visit; coming back from 选择君主 shows the finished title.
   const screen = createTitle({ audio, intro: !titleSeen, sys: sysButtons(),
@@ -4250,6 +4251,62 @@ async function ending() {
   if (stage) { await fade(true); stage.close(); title(); await fade(false); } else title();
 }
 
+// ---------- 折叠屏 (tests/relayout.test.mjs) ----------
+// Folded or opened with the game running, the screen asks for the other layout (phone.js layoutStale): a bar offers to load the page
+// again. Only the player starts it, and it shows only while the game can be put down whole, where 自动续玩 (autoPut) would put it: the
+// title, the player's own turn on the 战略地图, his idle turn on the war map. After a 白兵 or the enemy's turn it comes up then.
+const RELAYOUT_KEY = 'hd2d-relayout';
+const canRelayout = () => {
+  if (blocking() || $('#fade.on')) return false;
+  const screen = document.body.dataset.screen;
+  if (screen === 'title') return !g && !!$('.tt.done, .tt.instant, .tt.menu-on');
+  return screen === 'war' ? !suspendBlocked() && !peekSuspend() : mapCalm() && !busy && !mapPick;
+};
+async function relayout() {
+  if (!canRelayout()) return;
+  let put = 'title';
+  if (inWar()) {
+    const { w, field } = warCtx;
+    const ok = await withSuspendLock(() => warCtx?.w === w && warCtx?.field === field && canRelayout() && suspend(g, w, field, { ...warCtx, yaw: war.yaw }), { legacyFallback: true });
+    if (ok !== true) return toast(`<em>${t('records.save_failed')}</em>`, 3500);
+    put = 'war';
+  } else if (g) {
+    if (!G.saveAuto(g)) return toast(`<em>${t('records.save_failed')}</em>`, 3500);
+    put = 'auto';
+  }
+  // Without the mark the title still offers what was put down, as after 自动续玩 or 中断战斗.
+  try { sessionStorage.setItem(RELAYOUT_KEY, put); sessionStorage.setItem('hd2d-title-seen', '1'); } catch {}
+  location.reload(); // at once: a fade would leave time for a move that is not in what was put down
+}
+// On the way back (the boot below): straight into the game put down. True when it was taken up.
+async function backFromRelayout() {
+  let put = null; try { put = sessionStorage.getItem(RELAYOUT_KEY); sessionStorage.removeItem(RELAYOUT_KEY); } catch {}
+  if (put === 'war') {
+    const rec = await withSuspendLock(() => takeSuspend(), { legacyFallback: true });
+    if (rec?.g) { begin(rec.g, true, rec); return true; }
+  } else if (put === 'auto') {
+    const state = G.loadAuto();
+    if (state) { begin(state, true, null, { keepSuspend: true }); return true; }
+  }
+  return false;
+}
+if (TOUCH) {
+  let bar = null, declined = false;
+  setInterval(() => {
+    const stale = layoutStale();
+    if (!stale) declined = false; // the next fold asks again
+    const want = stale && !declined && !document.hidden && canRelayout();
+    if (want === !!bar) return;
+    if (bar) { bar.remove(); bar = null; return; }
+    bar = h('div', { class: 'panel relayout', role: 'status' }, h('span', {}, t('shell.relayout')),
+      h('button', { class: 'btn', onclick: () => { declined = true; bar?.remove(); bar = null; } }, t('shell.relayout_later')),
+      h('button', { class: 'btn primary', onclick: () => relayout() }, t('shell.reload')));
+    document.body.append(bar); // not #ui, which every redraw of the HUD clears
+    const top = [...document.querySelectorAll('.topbar, .warbar')].map((e) => e.getBoundingClientRect().bottom).filter(Boolean);
+    if (top.length) bar.style.top = `${Math.max(...top) + 8}px`; // under the top bar as it stands: it may wrap to a second row
+  }, 500);
+}
+
 // Debug: open a 白兵 directly (no war map) — window.__game.debug.quickTactical(38, 51, 2)
 // month / city: the season and place to stage it in (default: the current month at 洛阳); siege: the castle
 // holder's { color, look } to fight the 单挑 before the city gate (default: on 城 terrain); human: the side the
@@ -4279,7 +4336,7 @@ window.__game = { qualityIdle, get g() { return g; }, get mode() { return docume
 {
   const pending = await pendingLoad();
   if (pending) begin(pending.state, true, null, pending);
-  else {
+  else if (!(await backFromRelayout())) {
     if (!titleSeen && (window.__splash ?? !navigator.webdriver)) { document.body.dataset.screen = 'boot'; await bootSplash({ audio }).done; }
     if (artUnchosen()) await chooseArtFirst();
     title();

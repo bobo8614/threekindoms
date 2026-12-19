@@ -3,6 +3,8 @@
  "shell.webgl_fail_body": "Couldn't create a WebGL 2 graphics context. Update your browser or graphics driver, and check that hardware acceleration is turned on.",
  "shell.error_detail": "Error: {msg}",
  "shell.reload": "Reload",
+ "shell.relayout": "Reload to fit this screen? Progress is kept.",
+ "shell.relayout_later": "Not now",
  "shell.gpu_reset": "<em>Graphics driver reset</em>, restoring the display...",
  "shell.gpu_stuck_title": "Display not restored",
  "shell.gpu_stuck_body": "The display didn't come back after the graphics driver reset. You can keep waiting, or reload the game: your records are safe, but progress since your last save will be lost.",

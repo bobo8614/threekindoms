@@ -405,3 +405,7 @@ export const puffTex = (() => {
   t.magFilter = t.minFilter = THREE.LinearFilter; t.generateMipmaps = false;
   return t;
 })();
+
+// A scene's haze is tuned for one framing. Where the camera backs off to fit the window (a squarish one: a foldable's inner screen),
+// the band goes back by as much, or the same board fades into it (D218). back: how far past the tuned framing the camera stands.
+export function hazeBack(fog, { near, far }, back) { const b = Math.max(0, back); fog.near = near + b; fog.far = far + b; }

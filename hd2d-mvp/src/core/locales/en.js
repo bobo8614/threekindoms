@@ -2101,6 +2101,8 @@ export default {
 "shell.placenames_row":"Place names: {mode}",
 "shell.placenames_title":"Historical: {n} cities named after a province, pass or county take more specific place names ({pairs}). {note} Only the names change; positions, rules and records stay the same. Now: {mode}",
 "shell.records_key_wait_turn":"Save/Load shortcuts work on your turn, once the current action is done",
+"shell.relayout":"Reload to fit this screen? Progress is kept.",
+"shell.relayout_later":"Not now",
 "shell.reload":"Reload",
 "shell.tip_city_force":"{n} officers · {troops} troops",
 "shell.tip_city_force.one":"{n} officer · {troops} troops",

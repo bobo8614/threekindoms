@@ -17,7 +17,7 @@ import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { unitTex, treeTex, canvasTex, rng } from './pixel.js';
-import { edgeOcclusion, scatterTufts, backdrop, lightShafts, slash, thrust, sparkBurst, dustPuff, ring as groundRing, skyLit, release, shakeOffset, shakeLevel } from './fx.js';
+import { edgeOcclusion, scatterTufts, backdrop, lightShafts, slash, thrust, sparkBurst, dustPuff, ring as groundRing, skyLit, release, shakeOffset, shakeLevel, hazeBack } from './fx.js';
 import { seasonalize } from './seasons.js';
 import { genericArt } from './core/pack.js';
 import { seasonEnv } from './seasonenv.js';
@@ -89,7 +89,8 @@ const resolve = (has, name) => { for (let n = name, i = 0; n && i < 4; n = ALIAS
 
 export function createDuelView(T, sprites = {}, audio) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#d6c6ae', 24, 75);
+  const FOG = { near: 24, far: 75 }; // for the 16:9 shots; it goes back with the camera (update(), hazeBack)
+  scene.fog = new THREE.Fog('#d6c6ae', FOG.near, FOG.far);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 120);
   const sun = new THREE.DirectionalLight('#ffe2b8', 2.6); sun.position.set(-10, 9, 7); sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 12, bottom: -12, far: 60 });
@@ -1148,6 +1149,7 @@ export function createDuelView(T, sprites = {}, audio) {
       camera.position.copy(cam.pos).sub(cam.look).multiplyScalar(pull).add(cam.look).add(shakeOffset(time, shake, shakeV, 0.5));
       camera.position.x += kickX * shakeLevel(); camera.position.y -= Math.abs(kickX) * 0.25 * shakeLevel();
       camera.lookAt(cam.look);
+      hazeBack(scene.fog, FOG, (pull - 1) * cam.pos.distanceTo(cam.look));
       if (vignette.material.opacity > 0) {
         const d = camera.near * 1.5, h = 2 * d * Math.tan((camera.fov * Math.PI) / 360);
         vignette.position.copy(camera.position).addScaledVector(camera.getWorldDirection(shakeV.clone()), d); vignette.quaternion.copy(camera.quaternion); vignette.scale.set(h * camera.aspect, h, 1);

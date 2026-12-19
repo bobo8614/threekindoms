@@ -9,7 +9,7 @@ import { PHONE } from './phone.js';
 import * as THREE from 'three';
 import { CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
 import { unitTex, canvasTex, rng } from './pixel.js';
-import { backdrop, lightShafts, slash, sparkBurst, dustPuff, flare, flames, embers, glowTex, animate, skyLit, drop, release, shakeOffset } from './fx.js';
+import { backdrop, lightShafts, slash, sparkBurst, dustPuff, flare, flames, embers, glowTex, animate, skyLit, drop, release, shakeOffset, hazeBack } from './fx.js';
 import { seasonalize } from './seasons.js';
 import { seasonEnv } from './seasonenv.js';
 import { buildTerrain, dressBoard, azureWaterTex, vnoise } from './diorama.js';
@@ -85,7 +85,8 @@ function troopLit(material, texel, face, line) {
 
 export function createTacticalView(T, sprites) {
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog('#d9c6a6', 26, 70);
+  const FOG = { near: 26, far: 70, dist: 25 }; // tuned for the 16:10 framing, the camera up to 25 from the field; update() moves the band back with it
+  scene.fog = new THREE.Fog('#d9c6a6', FOG.near, FOG.far);
   const camera = new THREE.PerspectiveCamera(30, 1, 0.3, 160);
   const sun = new THREE.DirectionalLight('#ffd49c', 2.9); sun.position.copy(SUN); sun.castShadow = true;
   sun.shadow.mapSize.set(4096, 4096); Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, far: 60 });
@@ -628,6 +629,8 @@ export function createTacticalView(T, sprites) {
       cam.pos.lerp(target, 1 - Math.exp(-dt * 3)); // eased by time, the same at 30 and 144 fps
       camera.position.copy(cam.pos);
       camera.lookAt(cam.look);
+      // A squarish window (a foldable's inner screen) sends the camera back to 32–40: the fog goes back as far, or it veils the board (D218).
+      hazeBack(scene.fog, FOG, cam.pos.distanceTo(cam.look) - FOG.dist);
       if (camera.view) camera.clearViewOffset();
       if (hud) {
         camera.updateMatrixWorld();

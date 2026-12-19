@@ -304,7 +304,10 @@ export function createWarRoster(war, host, { blocking = () => false } = {}) {
 
     const sysBottom = sysR ? sysR.bottom : (war.flat ? 38 : 96);
     const barBottom = barR && barR.left < ROSTER_CLEAR ? barR.bottom : 0;
-    const top = Math.max(war.flat ? FLAT_INSET.top : 0, Math.round(Math.max(sysBottom, barBottom) + 8));
+    // Folded with no room in the top strip (a window up to 1200 wide): in the band kept under the board for the foe's card, which comes and goes
+    // with the pointer. Under ☰ 系统 the tab lay on the plaque of the general in the board's corner, and the board fills its band: nothing to spare.
+    const below = war.flat && !open && innerWidth <= 1200;
+    const top = below ? innerHeight - FLAT_INSET.bottom + 4 : Math.max(war.flat ? FLAT_INSET.top : 0, Math.round(Math.max(sysBottom, barBottom) + 8));
     let bottomLimit;
     if (war.flat) {
       bottomLimit = innerHeight - FLAT_INSET.bottom - 8;
